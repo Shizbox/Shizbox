@@ -3139,7 +3139,7 @@ function runPDaiBacktest(){
      roundTripFrictionBps:friction,maxOpenPositions:best.maxOpenPositions,maxHoldBars:best.maxHoldBars}));
     const testProfitOnly=simulateHarvesterPool(test,Object.assign({},cfg,{entryStepBps:best.stepBps,targetNetBps:best.targetBps,
      roundTripFrictionBps:friction,maxOpenPositions:Number(cfg.slotCount)||10,maxHoldBars:0}));
-    const coreSatellite=[0,25,50,75].map(pct=>simulateHarvesterCoreSatellite(test,Object.assign({},cfg,{capitalUsd:100}),
+    const coreSatellite=[0,0.25,0.50,0.75].map(pct=>simulateHarvesterCoreSatellite(test,Object.assign({},cfg,{capitalUsd:100}),
      pct,{entryStepBps:best.stepBps,targetNetBps:best.targetBps,roundTripFrictionBps:friction,
       maxOpenPositions:best.maxOpenPositions,maxHoldBars:best.maxHoldBars})).filter(x=>x&&x.ok);
     coreSatellite.sort((a,b)=>b.excessVsHoldUsd-a.excessVsHoldUsd);
