@@ -2969,7 +2969,7 @@ async function loadPDaiHistory(force){
  if(!h.pools.length)await refreshPDaiPools(true);
  const selected=harvesterEligiblePools().slice().sort((a,b)=>harvesterPoolScore(b)-harvesterPoolScore(a));
  const current=h.pools.find(p=>String(p.pairAddress).toLowerCase()===String(h.selectedPoolAddress||"").toLowerCase());
- const list=(current?[current].concat(selected.filter(p=>p.pairAddress.toLowerCase()!==current.pairAddress.toLowerCase())):selected).slice(0,3);
+ const list=(current?[current].concat(selected.filter(p=>p.pairAddress.toLowerCase()!==current.pairAddress.toLowerCase())):selected).slice(0,5);
  if(!list.length)throw new Error("No pDAI pool meets the minimum liquidity/volume filters; history not requested.");
  h.historyInFlight=true;h.historyErrors=[];h.historyStatus="Loading 15m execution + 1h recovery candles · max 5 pools";renderHarvester();
  try{
