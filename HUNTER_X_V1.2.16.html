@@ -1217,7 +1217,7 @@ function createHandoff(){
  return lines.join("\n");
 }
 function refreshHandoff(){
- const t=createHandoff();$("handoffText").value=t;$("handoffCount").textContent=t.length.toLocaleString("en-US")+" / 8,000 chars";
+ const t=createHandoff();$("handoffText").value=t;$("handoffCount").textContent=t.length.toLocaleString("en-US")+" / 4,000 chars";
 }
 function buildCasebook(){
  const mr=state.marketResearch||{},pb=mr.paperBook||{},hf=state.historicalFlow||{};
@@ -1273,12 +1273,12 @@ async function copyFullCasebook(){
 }
 async function copyHandoff(){
  const txt=createHandoff(),activeRun=state.runId||"not-started";
- if(!txt.startsWith(BUILD+" | ROUTE-LEVEL MARKET INTELLIGENCE HANDOFF")||!txt.includes("BUILD="+BUILD+" | RUN="+activeRun+" |"))
-  throw new Error("Refusing to copy a report from a different build or run.");
+ if(!txt.startsWith("HUNTER X "+BUILD+" | COMPACT CHAT CAPSULE")||!txt.includes("RUN="+activeRun+" |"))
+  throw new Error("Refusing to copy a capsule from a different build or run.");
  $("handoffText").value=txt;
- $("handoffCount").textContent=txt.length.toLocaleString("en-US")+" / 8,000 chars";
- try{await navigator.clipboard.writeText(txt);$("copyBtn").textContent="Copied "+BUILD+" ✓";setTimeout(()=>$("copyBtn").textContent="Copy Chat handoff",1800);}
- catch(e){$("handoffText").focus();$("handoffText").select();document.execCommand("copy");$("copyBtn").textContent="Select + copy";setTimeout(()=>$("copyBtn").textContent="Copy Chat handoff",1800);}
+ $("handoffCount").textContent=txt.length.toLocaleString("en-US")+" / 4,000 chars";
+ try{await navigator.clipboard.writeText(txt);$("copyBtn").textContent="Copied "+BUILD+" capsule ✓";setTimeout(()=>$("copyBtn").textContent="Copy Chat Capsule",1800);}
+ catch(e){$("handoffText").focus();$("handoffText").select();document.execCommand("copy");$("copyBtn").textContent="Select + copy";setTimeout(()=>$("copyBtn").textContent="Copy Chat Capsule",1800);}
 }
 async function sha256Hex(text){
  const bytes=new TextEncoder().encode(text),digest=await crypto.subtle.digest("SHA-256",bytes);
