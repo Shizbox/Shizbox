@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#080d12">
+<title>HUNTER X V1.1.0 · Profit Intelligence Core</title>
+<style>
+:root{color-scheme:dark;--bg:#080d12;--panel:#101820;--panel2:#0c141b;--line:#21313a;--muted:#8b9aa5;--text:#edf5f6;--lime:#b9f36b;--cyan:#62d6d0;--red:#ff7f82;--amber:#f6c76a;--green:#83e6a3;--shadow:0 18px 60px #0007;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1b3836 0,transparent 35%),radial-gradient(ellipse at 0% 20%,#182332 0,transparent 32%),var(--bg);color:var(--text);min-height:100vh}
+button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;padding:22px 24px 44px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:24px}.brand{display:flex;align-items:center;gap:13px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,#c5f57d,#66d8be);display:grid;place-items:center;color:#071015;font-weight:1000;font-size:18px;box-shadow:0 8px 30px #8deaa633}.eyebrow{font-size:10px;letter-spacing:.24em;color:var(--lime);font-weight:900}.brand h1{font-size:22px;letter-spacing:-.05em;margin:2px 0 0}.brand p{margin:3px 0 0;color:var(--muted);font-size:11px}.top-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 10px;font-size:10px;color:#b9c6cc;background:#0c151c}.dot{width:6px;height:6px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px currentColor}.dot.good{background:var(--green)}.dot.bad{background:var(--red)}
+.btn{padding:11px 15px;border-radius:11px;font-size:12px;font-weight:800;letter-spacing:.01em;transition:.15s}.btn.primary{background:var(--lime);color:#10170c;box-shadow:0 6px 22px #b9f36b22}.btn.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}.btn.secondary{background:#18242c;border:1px solid #31414a;color:#e6eff1}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.hero{display:grid;grid-template-columns:1.55fr .8fr;gap:14px;margin-bottom:14px}.card{background:linear-gradient(145deg,#121d25,#0d151c);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:18px;min-width:0}.hero-main{position:relative;overflow:hidden;min-height:224px}.hero-main:after{content:"";position:absolute;width:260px;height:260px;border:1px solid #b9f36b16;border-radius:50%;right:-64px;top:-140px;box-shadow:0 0 0 34px #b9f36b08,0 0 0 70px #b9f36b05}.label{font-size:10px;color:var(--muted);letter-spacing:.16em;text-transform:uppercase;font-weight:800}.nav-value{display:flex;align-items:baseline;gap:12px;margin-top:9px}.nav-value strong{font-size:clamp(38px,5vw,56px);letter-spacing:-.07em;line-height:1.05;font-weight:750}.delta{font-size:12px;font-weight:800}.positive{color:var(--green)}.negative{color:var(--red)}.neutral{color:var(--muted)}.hero-foot{display:flex;gap:22px;flex-wrap:wrap;margin-top:24px}.mini-stat{display:flex;flex-direction:column;gap:4px}.mini-stat b{font-size:14px;font-variant-numeric:tabular-nums}.mini-stat span{font-size:10px;color:var(--muted)}
+.hero-side{display:flex;flex-direction:column;justify-content:space-between;gap:16px}.ring{width:39px;height:39px;border-radius:12px;border:1px solid #415343;background:#19271f;color:var(--lime);display:grid;place-items:center;font-size:17px}.side-head{display:flex;justify-content:space-between;align-items:flex-start}.side-value{font-size:26px;letter-spacing:-.05em;font-weight:750;margin-top:8px}.side-desc{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.45}.meter{height:5px;border-radius:9px;background:#26343b;overflow:hidden;margin-top:13px}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--lime),var(--cyan));border-radius:9px;transition:width .4s}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}.metric{padding:15px 16px}.metric .v{font-size:21px;font-weight:750;letter-spacing:-.04em;margin-top:8px;font-variant-numeric:tabular-nums}.metric small{display:block;color:var(--muted);font-size:10px;margin-top:4px}.metric .sub{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:10px;color:var(--muted)}
+.two{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;margin-bottom:14px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}.section-head h2{font-size:13px;margin:0;letter-spacing:-.02em}.section-head span{font-size:10px;color:var(--muted)}.chart-wrap{height:182px;position:relative}.chart-wrap svg{width:100%;height:100%;overflow:visible}.chart-grid{stroke:#24333b;stroke-width:1;stroke-dasharray:3 5}.chart-line{fill:none;stroke:var(--lime);stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px #b9f36b66)}.chart-area{fill:url(#area)}.chart-axis{font-size:9px;fill:#73848e}.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:5px}.legend span{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:10px}.swatch{width:7px;height:7px;border-radius:50%;background:var(--lime)}
+.breakdown{display:grid;gap:12px}.break-row{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px}.break-row span{color:var(--muted)}.break-row b{font-variant-numeric:tabular-nums}.break-note{padding:11px 12px;border-radius:11px;background:#17232a;border:1px solid #263840;color:#aebdc3;font-size:10px;line-height:1.5;margin-top:4px}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.scroll{overflow:auto;max-height:320px}table{border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap}th{text-align:left;color:#71838c;font-size:9px;text-transform:uppercase;letter-spacing:.1em;font-weight:800;padding:9px 8px;border-bottom:1px solid var(--line)}td{padding:10px 8px;border-bottom:1px solid #1b2931;color:#dce7e9}tbody tr:last-child td{border-bottom:0}.subtext{display:block;color:var(--muted);font-size:9px;margin-top:3px}.tag{display:inline-flex;border-radius:5px;padding:4px 6px;font-size:9px;font-weight:800;letter-spacing:.02em;background:#1b2a31;color:#9fb1b7}.tag.ok{background:#173329;color:var(--green)}.tag.warn{background:#382d1b;color:var(--amber)}.tag.bad{background:#3a2227;color:var(--red)}
+.opps{display:grid;gap:8px}.opp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:11px 12px;border:1px solid #26363e;border-radius:12px;background:#101a21}.opp strong{font-size:11px}.opp p{margin:4px 0 0;color:var(--muted);font-size:10px;line-height:1.45}.opp-right{text-align:right}.opp-right b{font-size:14px;font-variant-numeric:tabular-nums}.opp-right span{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.events{display:grid;gap:0;max-height:250px;overflow:auto}.event{display:grid;grid-template-columns:68px 7px 1fr;gap:9px;align-items:start;padding:8px 2px;border-bottom:1px solid #1d2a31;font-size:10px}.event time{color:#70818a;font-variant-numeric:tabular-nums}.event i{width:6px;height:6px;margin-top:3px;border-radius:50%;background:var(--cyan)}.event p{margin:0;color:#b8c7cb;line-height:1.45}.event b{color:#eef6f6;font-weight:700}
+.footer-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.handoff{width:100%;min-height:135px;resize:vertical;background:#081117;color:#c4d5d8;border:1px solid #263840;border-radius:11px;padding:12px;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none}.handoff:focus{border-color:#78995c}.count{font-size:10px;color:var(--muted)}.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.readiness{display:grid;gap:9px}.ready-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px}.ready-row span{color:var(--muted)}
+.note{font-size:10px;color:#84949c;line-height:1.55}.notice{border-left:2px solid var(--amber);padding:10px 12px;background:#211c13;border-radius:0 9px 9px 0;color:#cbb98f;font-size:10px;line-height:1.55}.research-link{color:var(--cyan);font-size:10px;text-decoration:none}.research-link:hover{text-decoration:underline}.bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:7px 2px;color:#62737d;font-size:9px}
+@media(max-width:900px){.hero,.two{grid-template-columns:1fr}.grid4{grid-template-columns:repeat(2,1fr)}.layout,.footer-grid{grid-template-columns:1fr}}@media(max-width:540px){.app{padding:15px 12px 30px}.top{align-items:flex-start;flex-direction:column}.top-actions{width:100%}.top-actions .btn{flex:1}.card{padding:14px}.hero-main{min-height:205px}.hero-foot{gap:14px}.grid4{gap:8px}.metric{padding:12px}.metric .v{font-size:18px}.nav-value strong{font-size:40px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="mark">H</div>
+      <div><div class="eyebrow">PULSECHAIN · AUTONOMOUS MARKET INTELLIGENCE</div><h1>HUNTER X <span style="color:var(--lime);font-size:13px">1.1.0</span></h1><p>Profit Intelligence Core · Observe / Quote / Stress-test / Paper</p></div>
+    </div>
+    <div class="top-actions">
+      <div class="pill"><i class="dot" id="statusDot"></i><span id="statusText">STANDBY · READ ONLY</span></div>
+      <button class="btn secondary" id="researchBtn">Research vault ↗</button>
+      <button class="btn primary" id="startBtn">Start 10-minute scan</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="card hero-main">
+      <div class="label">PAPER PORTFOLIO · LIVE USD REFERENCE VALUE</div>
+      <div class="nav-value"><strong id="navValue">—</strong><span class="delta neutral" id="navDelta">Awaiting price</span></div>
+      <div class="side-desc" id="navDescription">The $100 baseline is converted into PLS only after a usable reference price has been found.</div>
+      <div class="hero-foot">
+        <div class="mini-stat"><b id="plsBalance">— PLS</b><span>Simulated PLS balance</span></div>
+        <div class="mini-stat"><b id="plsPrice">—</b><span>PLS / USD reference</span></div>
+        <div class="mini-stat"><b id="timeLeft">10:00</b><span>Observation remaining</span></div>
+      </div>
+    </div>
+    <div class="card hero-side">
+      <div class="side-head"><div><div class="label">BEST PROPOSED ROUND-TRIP EDGE</div><div class="side-value" id="bestEdge">—</div><div class="side-desc" id="bestEdgeDesc">Waiting for two-sided venue quotes</div></div><div class="ring">↗</div></div>
+      <div><div class="break-row"><span>Quote-verified candidates</span><b id="quoteVerified">0</b></div><div class="meter"><i id="quoteMeter"></i></div><div class="break-row" style="margin-top:12px"><span>Booked strategy P&amp;L</span><b id="strategyPnl">$0.00</b></div></div>
+    </div>
+  </section>
+
+  <section class="grid4">
+    <div class="card metric"><div class="label">PLS MARKET EFFECT</div><div class="v" id="marketPnl">—</div><small>Change in value of original PLS holding</small><div class="sub" id="marketSub">Waiting for baseline</div></div>
+    <div class="card metric"><div class="label">STRATEGY CONTRIBUTION</div><div class="v" id="strategyPnl2">$0.00</div><small>Only completed modelled round trips</small><div class="sub" id="fillSub">0 conservative paper fills</div></div>
+    <div class="card metric"><div class="label">AUTOMATIC POOL DISCOVERY</div><div class="v" id="poolCount">0</div><small>Unique pools from indexed pairs + factory events</small><div class="sub" id="poolSub">Not yet scanned</div></div>
+    <div class="card metric"><div class="label">RPC / CHAIN HEALTH</div><div class="v" id="rpcLatency">—</div><small>Best verified endpoint latency</small><div class="sub" id="rpcSub">Chain ID not yet verified</div></div>
+  </section>
+
+  <section class="two">
+    <div class="card">
+      <div class="section-head"><h2>Portfolio value trace</h2><span id="chartCaption">Live NAV · USD reference</span></div>
+      <div class="chart-wrap"><svg id="navChart" viewBox="0 0 720 180" preserveAspectRatio="none" role="img" aria-label="Portfolio value chart"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b9f36b" stop-opacity=".22"/><stop offset="1" stop-color="#b9f36b" stop-opacity="0"/></linearGradient></defs><path class="chart-grid" d="M0 30H720 M0 80H720 M0 130H720"/><text class="chart-axis" x="2" y="12">USD</text><text class="chart-axis" x="2" y="174">SCAN START</text><text class="chart-axis" x="650" y="174">NOW</text></svg></div>
+      <div class="legend"><span><i class="swatch"></i>Portfolio NAV</span><span><i class="swatch" style="background:var(--cyan)"></i>Starting capital $100</span></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>What moved the portfolio?</h2><span>Attribution</span></div>
+      <div class="breakdown">
+        <div class="break-row"><span>Original PLS holding · market movement</span><b id="attributionMarket">—</b></div>
+        <div class="break-row"><span>Completed strategy cycles</span><b id="attributionStrategy">$0.00</b></div>
+        <div class="break-row"><span>Estimated gas consumed by model</span><b id="attributionGas">0.0000 PLS</b></div>
+        <div class="break-row"><span>Unbooked best proposed edge</span><b id="attributionProposed">—</b></div>
+        <div class="break-note" id="attributionNote">Market movement and strategy contribution are separated. A quote-only opportunity is never silently added to the account balance.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="layout">
+    <div class="card">
+      <div class="section-head"><h2>Discovered market universe</h2><span id="discoveryCaption">Automatic · no manual pools</span></div>
+      <div class="scroll"><table><thead><tr><th>Pool / asset</th><th>Venue</th><th>Liquidity</th><th>Validation</th></tr></thead><tbody id="poolRows"><tr><td colspan="4" class="note">Start a scan to discover PulseChain pools.</td></tr></tbody></table></div>
+      <p class="note" style="margin:12px 0 0">Pool discovery combines DEX Screener indexed pairs with recent factory events. Indexed discovery is not exhaustive, and a contract-code check is not a safety audit.</p>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Venue quote coverage</h2><span id="quoteCaption">PulseSwap · no API key</span></div>
+      <div class="scroll"><table><thead><tr><th>Quote platform</th><th>Requests</th><th>Accepted</th><th>State</th></tr></thead><tbody id="venueRows"></tbody></table></div>
+      <p class="note" style="margin:12px 0 0">Liberty Swap and SwitchX are independently discovered where possible but are not included in this quote API's published platform list. They are not marked quote-verified.</p>
+    </div>
+  </section>
+
+  <section class="layout">
+    <div class="card">
+      <div class="section-head"><h2>Proposed opportunities</h2><span id="oppCaption">Two-sided quote tests · not guaranteed</span></div>
+      <div class="opps" id="opportunityRows"><div class="note">No verified round-trip quotes yet. The scanner tests multiple sizes and venues.</div></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Run telemetry</h2><span id="blockCaption">Awaiting first block</span></div>
+      <div class="readiness">
+        <div class="ready-row"><span>Chain ID</span><b id="chainState">Pending</b></div>
+        <div class="ready-row"><span>RPC head / block progression</span><b id="blockState">—</b></div>
+        <div class="ready-row"><span>PLS/USD source confidence</span><b id="priceState">Pending</b></div>
+        <div class="ready-row"><span>Quote API</span><b id="apiState">Pending</b></div>
+        <div class="ready-row"><span>Execution / transfer-tax proof</span><b class="tag warn">Not yet verified</b></div>
+        <div class="ready-row"><span>Wallet / signatures / approvals / broadcasts</span><b class="tag ok">Disabled</b></div>
+      </div>
+      <div class="notice" style="margin-top:14px">A profitable two-leg quote is a conditional opportunity, not risk-free atomic arbitrage. Quotes can move between legs; token transfer taxes and final execution can differ. The 1% stress haircut is an extra buffer, not proof that unknown taxes are covered.</div>
+    </div>
+  </section>
+
+  <section class="footer-grid">
+    <div class="card">
+      <div class="section-head"><h2>Live event stream</h2><span id="eventCount">0 events</span></div>
+      <div class="events" id="eventRows"><div class="note">Scanner events will appear here.</div></div>
+    </div>
+    <div class="card">
+      <div class="section-head"><h2>Chat handoff · copy once</h2><span class="count" id="handoffCount">0 / 8,000 chars</span></div>
+      <textarea id="handoffText" class="handoff" readonly placeholder="The compact report is assembled automatically after the scan."></textarea>
+      <div class="actions" style="margin-top:10px">
+        <button class="btn primary" id="copyBtn">Copy Chat handoff</button>
+        <button class="btn secondary" id="jsonBtn">Export full JSON</button>
+        <button class="btn secondary" id="csvBtn">Export opportunities CSV</button>
+      </div>
+      <p class="note" style="margin:10px 0 0">Target under 8,000 characters. Includes top candidates, rejected routes, data gaps, balances and provenance. Full casebook remains available as a separate file.</p>
+    </div>
+  </section>
+
+  <div class="bottom"><span>HUNTER X V1.1.0 · READ-ONLY MARKET INTELLIGENCE · PAPER RESEARCH ONLY</span><span>NO WALLET · NO KEYS · NO SIGNATURES · NO APPROVALS · NO BROADCASTS</span></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const BUILD="HUNTER X V1.1.0";
+const CHAIN=369;
+const WPLS="0xA1077a294dDE1B09bB078844df40758a5D0f9a27";
+const PLSX="0x95B303987A60C71504D99Aa1b13B4DA07b0790ab";
+const INC="0x2fa878Ab3F87CC1C9737Fc071108F904c0B0C95d";
+const HEX="0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39";
+const USDC="0x15d38573d2feeb82e7ad5187ab8c1d52810b1f07";
+const DAI="0x6B175474E89094C44Da98b954EedeAC495271d0F";
+const NATIVE="0x0000000000000000000000000000000000000000";
+const QUOTE_BASE="https://quotes.pulseswap.io/api/v2/quotes";
+const DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/";
+const RPC_NODES=[
+ {name:"PublicNode",url:"https://pulsechain-rpc.publicnode.com"},
+ {name:"PulseChain RPC",url:"https://rpc.pulsechain.com"},
+ {name:"Pulsonic Builder",url:"https://builder.pulsonic.cloud/rpc"}
+];
+const PLATFORMS=[
+ {id:"pulsex_v1",name:"PulseX V1"},{id:"pulsex_v2",name:"PulseX V2"},{id:"pulsex_stable",name:"PulseX Stable"},
+ {id:"9inch_v2",name:"9inch V2"},{id:"9inch_v3",name:"9inch V3"},{id:"9mm_v3",name:"9mm V3"},
+ {id:"phux_v2",name:"PHUX V2"},{id:"tide_v3",name:"0xTide V3"},{id:"mixed",name:"Mixed router"}
+];
+const FACTORIES=[
+ {name:"PulseX V1",address:"0x1715a3E4A142d8b698131108995174F37aEBA10D",kind:"v2"},
+ {name:"PulseX V2",address:"0x29eA7545DEf87022BAdc76323F373EA1e707C523",kind:"v2"},
+ {name:"Liberty Swap V3",address:"0x796fcbDC956b85797EFe21145Aa97599B7FB36a6",kind:"v3"},
+ {name:"9inch V3",address:"0xCfd33C867C9F031AadfF7939Cb8086Ee5ae88c41",kind:"v3"},
+ {name:"SwitchX V4",address:"0xeF72cbCcF4A807DfA1fbecd61DdB488fF8a05fa3",kind:"switch"}
+];
+const SEEDS=[
+ {address:WPLS,symbol:"WPLS",name:"Wrapped Pulse"},
+ {address:PLSX,symbol:"PLSX",name:"PulseX"},
+ {address:INC,symbol:"INC",name:"Incentive"},
+ {address:HEX,symbol:"HEX",name:"HEX"},
+ {address:USDC,symbol:"USDC*",name:"USD Coin (PulseChain contract)"},
+ {address:DAI,symbol:"DAI*",name:"DAI-labelled token (not assumed $1)"}
+];
+const state={
+ running:false,startedAt:null,endedAt:null,runId:null,elapsedMs:0,headStart:null,headNow:null,
+ plsUsd:null,startPlsUsd:null,priceConfidence:"Pending",priceSources:[],gasPriceWei:"0",
+ initialPls:0,plsBalance:0,marketPnlUsd:0,strategyPnlUsd:0,gasSpentPls:0,navUsd:null,
+ rpc:{name:"—",url:"",latency:null,chainId:null,head:null,ok:false},rpcChecks:[],
+ pairs:[],verifiedPools:[],tokens:[],opportunities:[],events:[],history:[],venueStats:{},
+ totalQuoteRequests:0,acceptedQuotes:0,rejectedQuotes:0,lastQuoteAt:null,quoteApiState:"Not tested",
+ factoryPools:[],factoryScanHead:null,discoveryStatus:"Not started",errors:[],preflightComplete:false,
+ sweepCount:0,sessionStatus:"standby",currentCandidate:"—",currentSizeUsd:0,quoteAbort:null
+};
+PLATFORMS.forEach(p=>state.venueStats[p.id]={requests:0,accepted:0,failed:0,last:"Not tested"});
+let rpcId=1, activeRpc=RPC_NODES[0], lastQuoteAt=0, timer=null, healthTimer=null, priceTimer=null, factoryTimer=null, busy=false;
+
+const $=id=>document.getElementById(id);
+const fmtUsd=(n,d=2)=>Number.isFinite(n)?"$"+n.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"—";
+const fmtNum=(n,d=4)=>Number.isFinite(n)?n.toLocaleString("en-US",{maximumFractionDigits:d}):"—";
+const fmtPLS=n=>Number.isFinite(n)?fmtNum(n,2)+" PLS":"—";
+const short=a=>a?(a.slice(0,6)+"…"+a.slice(-4)):"—";
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const hexNum=h=>Number(BigInt(h||"0x0"));
+const toHex=n=>"0x"+BigInt(n).toString(16);
+const validAddr=a=>/^0x[a-fA-F0-9]{40}$/.test(a||"");
+const wordAddr=w=>"0x"+String(w||"").replace(/^0x/,"").slice(-40);
+const wordHex=(data,idx)=>"0x"+String(data||"0x").replace(/^0x/,"").slice(idx*64,(idx+1)*64);
+function log(msg,kind){
+ const item={at:new Date().toISOString(),msg,kind:kind||"info"};
+ state.events.unshift(item);if(state.events.length>140)state.events.length=140;
+ renderEvents();refreshHandoff();
+}
+function setStatus(text,kind){
+ $("statusText").textContent=text;
+ $("statusDot").className="dot"+(kind==="good"?" good":kind==="bad"?" bad":"");
+}
+function download(name,data,type){
+ const blob=new Blob([data],{type:type||"application/json"});
+ const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+async function rpcRaw(node,method,params,timeoutMs){
+ const controller=new AbortController();const t=setTimeout(()=>controller.abort(),timeoutMs||9000);
+ const started=performance.now();
+ try{
+  const res=await fetch(node.url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:rpcId++,method:method,params:params}),signal:controller.signal});
+  if(!res.ok)throw new Error("HTTP "+res.status);
+  const j=await res.json();if(j.error)throw new Error(j.error.message||"RPC error");
+  return {result:j.result,latency:performance.now()-started};
+ }finally{clearTimeout(t);}
+}
+async function rpc(method,params,timeoutMs){
+ const list=[activeRpc].concat(RPC_NODES.filter(n=>n.url!==activeRpc.url));
+ let last;
+ for(const n of list){try{const r=await rpcRaw(n,method,params,timeoutMs);if(n.url!==activeRpc.url)activeRpc=n;return r.result;}catch(e){last=e;}}
+ throw last||new Error("No RPC endpoint");
+}
+async function probeRpc(){
+ const checks=await Promise.all(RPC_NODES.map(async node=>{
+  const start=performance.now();
+  try{
+   const [chain,head,gas]=await Promise.all([
+    rpcRaw(node,"eth_chainId",[],7000),rpcRaw(node,"eth_blockNumber",[],7000),rpcRaw(node,"eth_gasPrice",[],7000)
+   ]);
+   return {name:node.name,url:node.url,chainId:hexNum(chain.result),head:hexNum(head.result),gasPriceWei:gas.result,latency:performance.now()-start,ok:hexNum(chain.result)===CHAIN};
+  }catch(e){return {name:node.name,url:node.url,ok:false,error:String(e.message||e),latency:performance.now()-start};}
+ }));
+ state.rpcChecks=checks;
+ const good=checks.filter(x=>x.ok).sort((a,b)=>b.head-a.head||a.latency-b.latency);
+ if(!good.length){state.rpc.ok=false;state.errors.push("No RPC returned PulseChain chain ID 369");throw new Error("No verified PulseChain RPC endpoint");}
+ const chosen=good[0];activeRpc=RPC_NODES.find(x=>x.url===chosen.url)||RPC_NODES[0];
+ state.rpc={name:chosen.name,url:chosen.url,latency:chosen.latency,chainId:chosen.chainId,head:chosen.head,ok:true};
+ state.headNow=chosen.head;state.gasPriceWei=chosen.gasPriceWei;
+ if(state.headStart===null)state.headStart=chosen.head;
+ $("chainState").innerHTML='<span class="tag ok">369 VERIFIED</span>';
+ $("blockState").textContent=chosen.head.toLocaleString("en-US");
+ $("blockCaption").textContent="Head "+chosen.head.toLocaleString("en-US");
+ $("rpcLatency").textContent=Math.round(chosen.latency)+" ms";
+ $("rpcSub").textContent=chosen.name+" · "+good.length+"/"+checks.length+" endpoints healthy";
+ log("RPC verified: "+chosen.name+" · chain 369 · block "+chosen.head.toLocaleString("en-US"),"good");
+ return chosen;
+}
+function addPair(pair,source){
+ if(!pair||!validAddr(pair.pairAddress))return;
+ const key=pair.pairAddress.toLowerCase();
+ const old=state.pairs.find(p=>p.pairAddress.toLowerCase()===key);
+ if(old){old.sources=Array.from(new Set((old.sources||[]).concat(source||"factory")));return;}
+ state.pairs.push(Object.assign({},pair,{sources:[source||"factory"],validation:"PENDING"}));
+}
+function usdPriceFromPair(pair,address){
+ const a=(pair.baseToken&&pair.baseToken.address||"").toLowerCase();
+ const b=(pair.quoteToken&&pair.quoteToken.address||"").toLowerCase();
+ const px=Number(pair.priceUsd),native=Number(pair.priceNative);
+ if(!Number.isFinite(px)||px<=0)return null;
+ if(a===address.toLowerCase())return px;
+ if(b===address.toLowerCase()&&Number.isFinite(native)&&native>0)return px/native;
+ return null;
+}
+function collectPrices(pairs,address){
+ const rows=[];
+ for(const p of pairs){
+  const px=usdPriceFromPair(p,address);
+  if(px&&Number(p.liquidity&&p.liquidity.usd||0)>250)rows.push({price:px,liquidity:Number(p.liquidity.usd),dex:p.dexId,pair:p.pairAddress,quote:(p.baseToken.address.toLowerCase()===address.toLowerCase()?p.quoteToken.symbol:p.baseToken.symbol)});
+ }
+ rows.sort((a,b)=>b.liquidity-a.liquidity);
+ return rows;
+}
+function median(nums){
+ const a=nums.filter(x=>Number.isFinite(x)&&x>0).sort((x,y)=>x-y);
+ if(!a.length)return null;
+ return a.length%2?a[(a.length-1)/2]:(a[a.length/2-1]+a[a.length/2])/2;
+}
+async function discoverMarkets(){
+ state.discoveryStatus="Scanning indexed markets";
+ const all=[];const sources=SEEDS.map(async seed=>{
+  try{
+   const res=await fetch(DEX_API+seed.address,{cache:"no-store"});
+   if(!res.ok)throw new Error("DEX Screener HTTP "+res.status);
+   const data=await res.json();
+   (Array.isArray(data)?data:[]).forEach(p=>addPair(p,"DexScreener:"+seed.symbol));
+   return {seed:seed.symbol,count:Array.isArray(data)?data.length:0,ok:true};
+  }catch(e){state.errors.push("Discovery "+seed.symbol+": "+String(e.message||e));return {seed:seed.symbol,count:0,ok:false};}
+ });
+ const results=await Promise.all(sources);
+ const wplsRows=collectPrices(state.pairs,WPLS);
+ const robust=wplsRows.filter(r=>r.liquidity>=5000);
+ const selected=robust.length?robust:wplsRows.slice(0,4);
+ state.plsUsd=median(selected.slice(0,7).map(r=>r.price));
+ state.priceSources=selected.slice(0,7);
+ state.priceConfidence=robust.length>=2?"Multi-pool reference":robust.length===1?"Single-pool reference":"Weak / low-liquidity reference";
+ const tokenMap=new Map();
+ for(const p of state.pairs){
+  const liq=Number(p.liquidity&&p.liquidity.usd||0);
+  for(const t of [p.baseToken,p.quoteToken]){
+   if(!t||!validAddr(t.address))continue;
+   const key=t.address.toLowerCase();
+   if(!tokenMap.has(key)){
+    const prs=collectPrices(state.pairs,t.address);
+    tokenMap.set(key,{address:t.address,symbol:t.symbol||"???",name:t.name||"",decimals:null,priceUsd:median(prs.slice(0,5).map(x=>x.price)),liquidity:liq,priceSources:prs.length,validation:"DISCOVERED"});
+   }else tokenMap.get(key).liquidity=Math.max(tokenMap.get(key).liquidity,liq);
+  }
+ }
+ state.tokens=Array.from(tokenMap.values());
+ const candidates=[];
+ const wplsPairs=state.pairs.filter(p=>[p.baseToken&&p.baseToken.address,p.quoteToken&&p.quoteToken.address].some(x=>String(x||"").toLowerCase()===WPLS.toLowerCase()));
+ for(const p of wplsPairs){
+  const token=[p.baseToken,p.quoteToken].find(t=>t&&t.address.toLowerCase()!==WPLS.toLowerCase());
+  if(!token)continue;
+  const liq=Number(p.liquidity&&p.liquidity.usd||0);
+  const px=median(collectPrices(state.pairs,token.address).slice(0,5).map(x=>x.price));
+  if(liq>=1000&&px&&token.address.toLowerCase()!==USDC.toLowerCase()&&token.address.toLowerCase()!==DAI.toLowerCase()){
+   const old=candidates.find(x=>x.address.toLowerCase()===token.address.toLowerCase());
+   if(old){old.liquidity=Math.max(old.liquidity,liq);continue;}
+   candidates.push({address:token.address,symbol:token.symbol||"???",name:token.name||"",priceUsd:px,liquidity:liq,pair:p.pairAddress,dex:p.dexId,decimals:null});
+  }
+ }
+ candidates.sort((a,b)=>b.liquidity-a.liquidity);
+ state.tokens=state.tokens.map(t=>{const c=candidates.find(x=>x.address.toLowerCase()===t.address.toLowerCase());return c?Object.assign(t,c):t;});
+ state.candidates=candidates.slice(0,5);
+ state.discoveryStatus="Indexed pairs loaded";
+ log("Market discovery: "+state.pairs.length+" unique indexed pools from "+results.filter(x=>x.ok).length+"/"+SEEDS.length+" seed assets","good");
+ log("PLS/USD reference: "+(state.plsUsd?fmtUsd(state.plsUsd,8):"unavailable")+" · "+state.priceConfidence,"info");
+ await validatePools();
+ await updateTokenDecimals();
+ renderAll();
+ return results;
+}
+async function validatePools(){
+ const items=state.pairs.slice().sort((a,b)=>Number(b.liquidity&&b.liquidity.usd||0)-Number(a.liquidity&&a.liquidity.usd||0)).slice(0,24);
+ let cursor=0;const validated=[];
+ async function worker(){
+  while(cursor<items.length){
+   const p=items[cursor++];
+   try{
+    const [code,t0,t1]=await Promise.all([
+     rpc("eth_getCode",[p.pairAddress,"latest"]),
+     rpc("eth_call",[{to:p.pairAddress,data:"0x0dfe1681"},"latest"]),
+     rpc("eth_call",[{to:p.pairAddress,data:"0xd21220a7"},"latest"])
+    ]);
+    const a0=wordAddr(t0),a1=wordAddr(t1);
+    const api0=(p.baseToken&&p.baseToken.address||"").toLowerCase(),api1=(p.quoteToken&&p.quoteToken.address||"").toLowerCase();
+    const codeOk=!!code&&code!=="0x"&&code.length>10;
+    const tokenOk=validAddr(a0)&&validAddr(a1);
+    const pairMatch=tokenOk&&([a0.toLowerCase(),a1.toLowerCase()].includes(api0))&&([a0.toLowerCase(),a1.toLowerCase()].includes(api1));
+    p.validation=codeOk&&(pairMatch||!tokenOk)?"CODE VERIFIED"+(pairMatch?" · TOKENS MATCH":" · TOKEN ABI N/A"):"NOT VERIFIED";
+    p.onchainTokens=tokenOk?[a0,a1]:[];
+    p.validationOk=codeOk&&(pairMatch||!tokenOk);
+    if(p.validationOk)validated.push(p);
+   }catch(e){p.validation="RPC CHECK FAILED";p.validationOk=false;}
+  }
+ }
+ await Promise.all([worker(),worker(),worker(),worker()]);
+ state.verifiedPools=validated;
+ log("On-chain pool checks: "+validated.length+"/"+items.length+" contract addresses verified; this is not a token safety audit",validated.length?"good":"warn");
+}
+async function updateTokenDecimals(){
+ const list=(state.candidates||[]).slice(0,5);
+ for(const t of list){
+  try{
+   const raw=await rpc("eth_call",[{to:t.address,data:"0x313ce567"},"latest"]);
+   const d=hexNum(raw);if(d>=0&&d<=36)t.decimals=d;
+  }catch(e){t.decimals=null;}
+ }
+ renderAll();
+}
+function parseFactoryLog(logItem,kind,name){
+ try{
+  const topics=logItem.topics||[],data=(logItem.data||"0x").replace(/^0x/,"");
+  let token0=null,token1=null,pool=null;
+  if(kind==="v2"&&topics.length>=3&&data.length>=64){
+   token0=wordAddr(topics[1]);token1=wordAddr(topics[2]);pool=wordAddr("0x"+data.slice(0,64));
+  }else if(kind==="v3"&&topics.length>=4&&data.length>=128){
+   token0=wordAddr(topics[1]);token1=wordAddr(topics[2]);pool=wordAddr("0x"+data.slice(64,128));
+  }else if(kind==="switch"&&topics.length>=3&&data.length>=64){
+   if(topics.length>=4){token0=wordAddr(topics[2]);token1=wordAddr(topics[3]);}
+   else{token0=wordAddr(topics[1]);token1=wordAddr(topics[2]);}
+   pool=wordAddr("0x"+data.slice(0,64));
+  }
+  if(!validAddr(pool)||!validAddr(token0)||!validAddr(token1))return null;
+  return {pairAddress:pool,baseToken:{address:token0,symbol:"?"+short(token0),name:"Factory token"},quoteToken:{address:token1,symbol:"?"+short(token1),name:"Factory token"},dexId:name,liquidity:{usd:0},sources:["Factory:"+name],createdBlock:hexNum(logItem.blockNumber),validation:"FACTORY EVENT"};
+ }catch(e){return null;}
+}
+async function scanFactoryEvents(){
+ if(!state.rpc.ok||!state.headNow)return;
+ const from=Math.max(0,state.headNow-650);
+ let n=0;
+ for(const f of FACTORIES){
+  try{
+   const logs=await rpc("eth_getLogs",[{address:f.address,fromBlock:toHex(from),toBlock:toHex(state.headNow)}],11000);
+   for(const li of logs||[]){
+    const p=parseFactoryLog(li,f.kind,f.name);
+    if(p){addPair(p,"Factory:"+f.name);state.factoryPools.push(p);n++;}
+   }
+  }catch(e){state.errors.push("Factory "+f.name+": "+String(e.message||e));}
+ }
+ state.factoryScanHead=state.headNow;
+ if(n)log("Factory event scan found "+n+" recent pool creation event(s)","good");
+ renderAll();
+}
+async function requestQuote(platform,fromToken,toToken,amountIn,priceIn,priceOut,amountUSD){
+ const wait=1100-(Date.now()-lastQuoteAt);if(wait>0)await sleep(wait);
+ if(!state.running)return null;
+ lastQuoteAt=Date.now();state.lastQuoteAt=Date.now();state.totalQuoteRequests++;
+ const stat=state.venueStats[platform];stat.requests++;stat.last="Requesting";
+ const controller=new AbortController();state.quoteAbort=controller;
+ try{
+  const body={chainId:CHAIN,platform:platform,fromToken:fromToken,toToken:toToken,amountIn:String(amountIn),slippage:0.5,
+   amountUSD:Number(amountUSD),
+   extra:{tokenInPrice:Number(priceIn),tokenOutPrice:Number(priceOut),gasPrice:String(state.gasPriceWei||"0"),gasTokenPrice:Number(state.plsUsd||0)}};
+  const response=await fetch(QUOTE_BASE,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:controller.signal,cache:"no-store"});
+  const textBody=await response.text();
+  let json=null;try{json=JSON.parse(textBody);}catch(e){}
+  if(!response.ok)throw new Error("HTTP "+response.status+" "+(json&&json.error?json.error:textBody.slice(0,90)));
+  const d=json&&json.data;
+  if(!json||json.success!==true||!d||d.success!==true||!d.amountOut||BigInt(d.amountOut)<=0n)throw new Error((json&&json.message)||"No valid route");
+  const gas=Number(d.gasEstimate||0);
+  const quote={platform:platform,amountIn:String(d.amountIn||amountIn),amountOut:String(d.amountOut),gasEstimate:gas,quoteId:d.quoteId||null,timestamp:json.timestamp||new Date().toISOString(),receivedAt:Date.now(),amountOutUSD:Number(d.amountOutUSD||0)};
+  stat.accepted++;stat.last="Quote OK";state.acceptedQuotes++;state.quoteApiState="Responding · "+stat.accepted+" accepted";
+  return quote;
+ }catch(e){
+  stat.failed++;stat.last="No route / error";state.rejectedQuotes++;
+  if(String(e.name)!=="AbortError"&&state.errors.length<180)state.errors.push(platform+": "+String(e.message||e).slice(0,150));
+  return null;
+ }finally{state.quoteAbort=null;renderVenueRows();}
+}
+function rawToFloat(raw,decimals){
+ try{return Number(BigInt(raw))/Math.pow(10,decimals);}catch(e){return NaN;}
+}
+function gasCostPLS(gasEstimate){
+ try{return Number(BigInt(Math.ceil(Number(gasEstimate||0)))*BigInt(state.gasPriceWei||"0x0"))/1e18;}catch(e){return 0;}
+}
+function addOpportunity(o){
+ state.opportunities.unshift(o);
+ state.opportunities.sort((a,b)=>b.netUsd-a.netUsd);
+ if(state.opportunities.length>160)state.opportunities.length=160;
+ renderOpps();refreshHandoff();
+}
+async function quoteRoundTrip(token,sizeUsd){
+ if(!state.running||!state.plsUsd||!Number.isFinite(token.priceUsd)||token.priceUsd<=0||!Number.isInteger(token.decimals)){
+  return;
+ }
+ state.currentCandidate=token.symbol+" · "+token.address.slice(0,8);state.currentSizeUsd=sizeUsd;renderAll();
+ const inPLS=sizeUsd/state.plsUsd;
+ const amountIn=BigInt(Math.floor(inPLS*1e18)).toString();
+ const buyQuotes=[];
+ for(const platform of PLATFORMS){
+  if(!state.running)return;
+  const q=await requestQuote(platform,NATIVE,token.address,amountIn,state.plsUsd,token.priceUsd,sizeUsd);
+  if(q)buyQuotes.push(q);
+ }
+ if(!buyQuotes.length){log("No buy quotes for "+token.symbol+" at "+fmtUsd(sizeUsd),"warn");return;}
+ const bestBuy=buyQuotes.map(q=>{
+  const tokenOut=rawToFloat(q.amountOut,token.decimals);
+  const gasP=gasCostPLS(q.gasEstimate);
+  return Object.assign({},q,{tokenOut:tokenOut,gasP:gasP,netBuyUsd:tokenOut*token.priceUsd-gasP*state.plsUsd});
+ }).filter(q=>Number.isFinite(q.netBuyUsd)&&q.tokenOut>0).sort((a,b)=>b.netBuyUsd-a.netBuyUsd)[0];
+ if(!bestBuy)return;
+ const buyTime=bestBuy.receivedAt;
+ const sellQuotes=[];
+ for(const platform of PLATFORMS){
+  if(!state.running)return;
+  if(platform.id===bestBuy.platform)continue;
+  const q=await requestQuote(platform.id,token.address,NATIVE,bestBuy.amountOut,token.priceUsd,state.plsUsd,sizeUsd);
+  if(q)sellQuotes.push(q);
+ }
+ if(!sellQuotes.length){log("Buy-side quote found, but no reverse-venue quote for "+token.symbol,"warn");return;}
+ const bestSell=sellQuotes.map(q=>{
+  const outPLS=rawToFloat(q.amountOut,18),gasP=gasCostPLS(q.gasEstimate);
+  return Object.assign({},q,{outPLS:outPLS,gasP:gasP,netOutPLS:outPLS-gasP});
+ }).filter(q=>Number.isFinite(q.netOutPLS)&&q.netOutPLS>0).sort((a,b)=>b.netOutPLS-a.netOutPLS)[0];
+ if(!bestSell)return;
+ const age=(Date.now()-buyTime)/1000;
+ const gasTotal=bestBuy.gasP+bestSell.gasP;
+ const grossOut=bestSell.outPLS;
+ const stressOut=grossOut*0.99;
+ const netPLS=stressOut-inPLS-gasTotal;
+ const netUsd=netPLS*state.plsUsd;
+ const bps=(netPLS/inPLS)*10000;
+ const validFresh=age<=60;
+ const o={
+  id:"opp_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),
+  at:new Date().toISOString(),token:token.symbol,tokenAddress:token.address,tokenPriceUsd:token.priceUsd,
+  sizeUsd:sizeUsd,inputPLS:inPLS,tokenOut:bestBuy.amountOut,buyVenue:PLATFORMS.find(p=>p.id===bestBuy.platform).name,
+  sellVenue:PLATFORMS.find(p=>p.id===bestSell.platform).name,buyPlatform:bestBuy.platform,sellPlatform:bestSell.platform,
+  buyGasPLS:bestBuy.gasP,sellGasPLS:bestSell.gasP,gasPLS:gasTotal,grossOutputPLS:grossOut,stressOutputPLS:stressOut,
+  netPLS:netPLS,netUsd:netUsd,netBps:bps,quoteAgeSeconds:age,gasVerified:bestBuy.gasEstimate>0&&bestSell.gasEstimate>0,
+  fresh:validFresh,status:"QUOTE-VERIFIED · TAX RISK OPEN",booked:false,
+  assumption:"two sequential swaps; 1% extra output haircut; token transfer-tax and inter-leg price movement not fully verified"
+ };
+ addOpportunity(o);
+ if(netUsd>0&&validFresh&&o.gasVerified){
+  log("Positive conditional quote edge: "+token.symbol+" "+fmtUsd(netUsd,4)+" at "+fmtUsd(sizeUsd)+" input. NOT booked; token tax and execution risk remain open.","good");
+ }else{
+  log("Quote test "+token.symbol+" "+fmtUsd(sizeUsd)+": "+fmtUsd(netUsd,4)+" stressed net; not eligible to book.",netUsd<0?"warn":"info");
+ }
+}
+async function quoteSweep(){
+ if(!state.running||busy)return;busy=true;state.sweepCount++;
+ const candidates=(state.candidates||[]).filter(t=>Number.isInteger(t.decimals)&&t.priceUsd>0).slice(0,4);
+ if(!candidates.length){log("Quote sweep blocked: no candidate tokens passed price/decimal checks","warn");busy=false;await sleep(5000);return;}
+ const sizes=[2.5,5,10];
+ log("Quote sweep "+state.sweepCount+" started · "+candidates.length+" tokens × "+sizes.length+" sizes × venue buy/sell tests","info");
+ for(const token of candidates){
+  for(const size of sizes){
+   if(!state.running||Date.now()>state.startedAt+590000){busy=false;return;}
+   await quoteRoundTrip(token,size);
+  }
+ }
+ busy=false;
+ log("Quote sweep "+state.sweepCount+" complete","good");
+}
+async function refreshMarketPrice(){
+ try{
+  const res=await fetch(DEX_API+WPLS,{cache:"no-store"});if(!res.ok)throw new Error("Market price HTTP "+res.status);
+  const pairs=await res.json();if(!Array.isArray(pairs))return;
+  pairs.forEach(p=>addPair(p,"DexScreener:WPLS-refresh"));
+  const rows=collectPrices(pairs,WPLS);const robust=rows.filter(r=>r.liquidity>=5000);const pick=robust.length?robust:rows.slice(0,3);
+  const next=median(pick.slice(0,7).map(x=>x.price));
+  if(next&&next>0){
+   state.plsUsd=next;state.priceSources=pick.slice(0,7);
+   state.priceConfidence=robust.length>=2?"Multi-pool reference":robust.length===1?"Single-pool reference":"Weak / low-liquidity reference";
+   if(state.startPlsUsd){
+    state.navUsd=state.plsBalance*state.plsUsd;
+    state.marketPnlUsd=state.initialPls*(state.plsUsd-state.startPlsUsd);
+    state.strategyPnlUsd=(state.plsBalance-state.initialPls)*state.plsUsd;
+   }
+  }
+ }catch(e){state.errors.push("Price refresh: "+String(e.message||e));}
+ renderAll();refreshHandoff();
+}
+async function refreshHealth(){
+ try{
+  const chosen=await probeRpc();
+  const block=await rpc("eth_getBlockByNumber",["latest",false]);
+  if(block&&block.timestamp)state.lastBlockTimestamp=hexNum(block.timestamp);
+  const gas=await rpc("eth_gasPrice",[]);state.gasPriceWei=gas;
+  if(state.running&&state.startedAt)state.elapsedMs=Date.now()-state.startedAt;
+ }catch(e){log("RPC health refresh failed: "+String(e.message||e),"warn");}
+ renderAll();
+}
+async function backgroundDiscovery(){
+ await discoverMarkets();
+ await scanFactoryEvents();
+}
+function renderPools(){
+ const rows=state.pairs.slice().sort((a,b)=>Number(b.liquidity&&b.liquidity.usd||0)-Number(a.liquidity&&a.liquidity.usd||0)).slice(0,16);
+ $("poolCount").textContent=state.pairs.length.toLocaleString("en-US");
+ $("poolSub").textContent=state.verifiedPools.length+" on-chain code checks passed · "+state.factoryPools.length+" factory events";
+ $("poolRows").innerHTML=rows.length?rows.map(p=>{
+  const token=(p.baseToken&&p.baseToken.symbol||"???")+"/"+(p.quoteToken&&p.quoteToken.symbol||"???");
+  const valid=p.validationOk?'<span class="tag ok">CODE OK</span>':p.validation==="PENDING"?'<span class="tag warn">PENDING</span>':'<span class="tag bad">UNVERIFIED</span>';
+  return '<tr><td><b>'+escapeHtml(token)+'</b><span class="subtext">'+short(p.pairAddress)+'</span></td><td>'+escapeHtml(p.dexId||"unknown")+'</td><td>'+fmtUsd(Number(p.liquidity&&p.liquidity.usd||0),0)+'</td><td>'+valid+'</td></tr>';
+ }).join(""):'<tr><td colspan="4" class="note">No indexed pools returned. Check source availability.</td></tr>';
+ $("discoveryCaption").textContent=state.discoveryStatus+" · "+state.pairs.length+" pools";
+}
+function renderVenueRows(){
+ $("venueRows").innerHTML=PLATFORMS.map(p=>{
+  const s=state.venueStats[p.id],status=s.accepted?"<span class='tag ok'>ACTIVE</span>":s.failed?"<span class='tag warn'>NO ROUTE / ERRORS</span>":"<span class='tag'>WAITING</span>";
+  return "<tr><td><b>"+p.name+"</b><span class='subtext'>"+p.id+"</span></td><td>"+s.requests+"</td><td>"+s.accepted+"</td><td>"+status+"</td></tr>";
+ }).join("");
+ $("quoteCaption").textContent=state.quoteApiState+" · "+state.totalQuoteRequests+" requests";
+ $("quoteVerified").textContent=state.acceptedQuotes.toLocaleString("en-US");
+ $("quoteMeter").style.width=Math.min(100,state.acceptedQuotes/Math.max(1,state.totalQuoteRequests)*100)+"%";
+}
+function renderOpps(){
+ const rows=state.opportunities.slice(0,8);
+ $("opportunityRows").innerHTML=rows.length?rows.map(o=>{
+  const c=o.netUsd>=0?"positive":"negative";
+  return '<div class="opp"><div><strong>'+escapeHtml(o.token)+' · '+escapeHtml(o.buyVenue)+' → '+escapeHtml(o.sellVenue)+'</strong><p>'+fmtUsd(o.sizeUsd)+' input · '+fmtNum(o.netBps,1)+' bps · gas '+fmtNum(o.gasPLS,4)+' PLS · '+fmtNum(o.quoteAgeSeconds,1)+'s between legs</p><p>Conditional quote only · 1% output haircut · transfer-tax / execution proof open</p></div><div class="opp-right"><b class="'+c+'">'+(o.netUsd>=0?"+":"")+fmtUsd(o.netUsd,4)+'</b><span>proposed net · not booked</span></div></div>';
+ }).join(""):'<div class="note">No two-sided quote candidates yet. Rejected/no-route responses remain in telemetry.</div>';
+ const best=rows[0];
+ $("bestEdge").textContent=best?((best.netUsd>=0?"+":"")+fmtUsd(best.netUsd,4)):"—";
+ $("bestEdge").style.color=best?(best.netUsd>=0?"var(--green)":"var(--red)"):"var(--text)";
+ $("bestEdgeDesc").textContent=best?best.token+" · "+best.buyVenue+" → "+best.sellVenue+" · "+fmtUsd(best.sizeUsd)+" test size":"Waiting for two-sided venue quotes";
+ $("attributionProposed").textContent=best?(best.netUsd>=0?"+":"")+fmtUsd(best.netUsd,4):"—";
+ $("oppCaption").textContent=rows.length+" candidates · proposal only";
+}
+function renderEvents(){
+ $("eventRows").innerHTML=state.events.length?state.events.slice(0,45).map(e=>{
+  const d=new Date(e.at);const time=d.toLocaleTimeString("en-US",{hour12:false});
+  return '<div class="event"><time>'+time+'</time><i style="background:'+(e.kind==="good"?"var(--green)":e.kind==="warn"?"var(--amber)":e.kind==="bad"?"var(--red)":"var(--cyan)")+'"></i><p>'+escapeHtml(e.msg)+'</p></div>';
+ }).join(""):'<div class="note">Scanner events will appear here.</div>';
+ $("eventCount").textContent=state.events.length+" events";
+}
+function drawChart(){
+ const svg=$("navChart"),vals=state.history.map(x=>x.nav).filter(Number.isFinite);
+ if(!vals.length)return;
+ const min=Math.min(99.8,...vals),max=Math.max(100.2,...vals),span=Math.max(.01,max-min);
+ const pts=vals.map((v,i)=>({x:16+(i/Math.max(1,vals.length-1))*688,y:146-((v-min)/span)*118}));
+ const line=pts.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1)).join(" ");
+ const area=line+" L "+pts[pts.length-1].x+" 150 L "+pts[0].x+" 150 Z";
+ const old=svg.querySelector(".chart-line");if(old)old.remove();const oldA=svg.querySelector(".chart-area");if(oldA)oldA.remove();
+ const ns="http://www.w3.org/2000/svg";
+ const ap=document.createElementNS(ns,"path");ap.setAttribute("d",area);ap.setAttribute("class","chart-area");
+ const lp=document.createElementNS(ns,"path");lp.setAttribute("d",line);lp.setAttribute("class","chart-line");
+ svg.appendChild(ap);svg.appendChild(lp);
+}
+function renderAll(){
+ const nav=state.navUsd;
+ $("navValue").textContent=nav===null?"—":fmtUsd(nav,2);
+ const totalPnl=nav===null?null:nav-100;
+ $("navDelta").textContent=totalPnl===null?"Awaiting price":(totalPnl>=0?"+":"")+fmtUsd(totalPnl,2)+" vs $100";
+ $("navDelta").className="delta "+(totalPnl===null?"neutral":totalPnl>=0?"positive":"negative");
+ $("navDescription").textContent=state.startPlsUsd?"Baseline "+fmtNum(state.initialPls,2)+" PLS at "+fmtUsd(state.startPlsUsd,8)+"/PLS · NAV is marked to current PLS/USD reference.":"The $100 baseline is awaiting a valid PLS/USD reference.";
+ $("plsBalance").textContent=state.startPlsUsd?fmtPLS(state.plsBalance):"— PLS";
+ $("plsPrice").textContent=state.plsUsd?fmtUsd(state.plsUsd,8):"—";
+ $("strategyPnl").textContent=fmtUsd(state.strategyPnlUsd,4);
+ $("strategyPnl2").textContent=fmtUsd(state.strategyPnlUsd,4);
+ $("marketPnl").textContent=state.startPlsUsd?((state.marketPnlUsd>=0?"+":"")+fmtUsd(state.marketPnlUsd,4)):"—";
+ $("marketSub").textContent=state.startPlsUsd?"Original PLS units × price change":"No starting price";
+ $("fillSub").textContent="0 booked · quote-only proposals are not credited";
+ $("attributionMarket").textContent=state.startPlsUsd?((state.marketPnlUsd>=0?"+":"")+fmtUsd(state.marketPnlUsd,4)):"—";
+ $("attributionStrategy").textContent=fmtUsd(state.strategyPnlUsd,4);
+ $("attributionGas").textContent=fmtNum(state.gasSpentPls,6)+" PLS";
+ $("attributionNote").textContent="PLS market movement: "+(state.startPlsUsd?fmtUsd(state.marketPnlUsd,4):"unavailable")+". Strategy contribution: "+fmtUsd(state.strategyPnlUsd,4)+". Proposed edges are not booked because this build does not yet prove transfer-tax behaviour or final execution.";
+ $("rpcLatency").textContent=state.rpc.ok?Math.round(state.rpc.latency)+" ms":"—";
+ $("rpcSub").textContent=state.rpc.ok?state.rpc.name+" · "+state.rpcChecks.filter(x=>x.ok).length+"/"+RPC_NODES.length+" endpoints healthy":"RPC not verified";
+ $("chainState").innerHTML=state.rpc.ok?'<span class="tag ok">369 VERIFIED</span>':'<span class="tag warn">Pending</span>';
+ $("blockState").textContent=state.headNow?state.headNow.toLocaleString("en-US"):"—";
+ $("blockCaption").textContent=state.headNow?"Head "+state.headNow.toLocaleString("en-US"):"Awaiting first block";
+ $("priceState").textContent=state.plsUsd?state.priceConfidence+" · "+state.priceSources.length+" pool refs":"Not available";
+ $("apiState").textContent=state.totalQuoteRequests?state.quoteApiState:"Not tested";
+ $("attributionProposed").textContent=state.opportunities.length?((state.opportunities[0].netUsd>=0?"+":"")+fmtUsd(state.opportunities[0].netUsd,4)):"—";
+ if(state.running){
+  const left=Math.max(0,600000-(Date.now()-state.startedAt));
+  $("timeLeft").textContent=String(Math.floor(left/60000)).padStart(2,"0")+":"+String(Math.floor((left%60000)/1000)).padStart(2,"0");
+ }else if(state.endedAt){$("timeLeft").textContent="DONE";}else{$("timeLeft").textContent="10:00";}
+ renderPools();renderVenueRows();drawChart();
+}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmtTime(ms){return ms?new Date(ms).toISOString().replace("T"," ").replace("Z"," UTC"):"—";}
+function createHandoff(){
+ const started=state.startedAt?new Date(state.startedAt).toISOString():"not started";
+ const ended=state.endedAt?new Date(state.endedAt).toISOString():"in progress";
+ const best=state.opportunities.slice().sort((a,b)=>b.netUsd-a.netUsd).slice(0,6);
+ const lines=[];
+ lines.push("HUNTER X V1.1.0 | 10-MINUTE MARKET INTELLIGENCE HANDOFF");
+ lines.push("RUN="+(state.runId||"not-started")+" | STATUS="+state.sessionStatus+" | START="+started+" | END="+ended);
+ lines.push("MODE=READ-ONLY + QUOTE RESEARCH | NO WALLET / SIGNATURES / APPROVALS / BROADCASTS");
+ lines.push("");
+ lines.push("PORTFOLIO: start=$100 USD-equivalent PLS; PLS/USD="+(state.plsUsd?state.plsUsd.toFixed(10):"n/a")+"; confidence="+state.priceConfidence+"; sources="+state.priceSources.length);
+ lines.push("Initial PLS="+fmtNum(state.initialPls,4)+" | Current PLS="+fmtNum(state.plsBalance,4)+" | NAV="+(state.navUsd===null?"n/a":fmtUsd(state.navUsd,4)));
+ lines.push("Market PnL="+(state.startPlsUsd?fmtUsd(state.marketPnlUsd,4):"n/a")+" | Strategy PnL="+fmtUsd(state.strategyPnlUsd,4)+" | Gas spent="+fmtNum(state.gasSpentPls,8)+" PLS");
+ lines.push("");
+ lines.push("CHAIN: 369 | RPC="+state.rpc.name+" | latency="+(state.rpc.latency?Math.round(state.rpc.latency)+"ms":"n/a")+" | headStart="+(state.headStart||"n/a")+" | headEnd="+(state.headNow||"n/a"));
+ lines.push("POOL DISCOVERY: indexed="+state.pairs.length+" | code-validated="+state.verifiedPools.length+" | factory events="+state.factoryPools.length+" | candidates="+((state.candidates||[]).length));
+ lines.push("PRICE SOURCE=DEXSCREENER pool-price references; not an oracle. Quote API=PULSWAP no-key; requests="+state.totalQuoteRequests+"; accepted="+state.acceptedQuotes+"; failed/no-route="+state.rejectedQuotes);
+ lines.push("QUOTE PLATFORMS="+PLATFORMS.map(p=>p.id+":"+state.venueStats[p.id].accepted+"/"+state.venueStats[p.id].requests).join(" | "));
+ lines.push("");
+ lines.push("TOP PROPOSED ROUND-TRIP EDGES (not booked; sequential swaps, 1% output haircut):");
+ if(!best.length)lines.push("No complete two-venue round-trip quote validated.");
+ best.forEach((o,i)=>lines.push((i+1)+". "+o.token+" | "+o.buyVenue+" -> "+o.sellVenue+" | input $"+o.sizeUsd+" | net="+(o.netUsd>=0?"+":"")+fmtUsd(o.netUsd,5)+" | "+fmtNum(o.netBps,1)+"bps | gas="+fmtNum(o.gasPLS,6)+" PLS | age="+fmtNum(o.quoteAgeSeconds,1)+"s | "+o.status));
+ lines.push("");
+ lines.push("CRITICAL LIMITS: Liberty Swap & SwitchX factory addresses are monitored, but not covered by the PulseSwap published quote platforms. Quote edge is NOT atomic arbitrage. Transfer-tax behaviour and final execution are not verified. Proposed net is conditional; no quote-only edge is credited to NAV.");
+ lines.push("STRATEGY RESULT: no fills are booked in V1.1.0; the account NAV reflects the untraded PLS holding only. This prevents unverified estimates from masquerading as realised paper profit.");
+ lines.push("");
+ lines.push("READINESS: RPC="+(state.rpc.ok?"PASS":"FAIL")+" | PLS/USD="+(state.plsUsd?"PASS":"FAIL")+" | pair discovery="+(state.pairs.length?"PARTIAL/PASS":"FAIL")+" | quote API="+(state.acceptedQuotes?"RESPONDING":"NOT VERIFIED")+" | transfer-tax="+ "OPEN" +" | atomic execution="+ "NOT IMPLEMENTED");
+ lines.push("EVENTS:");
+ state.events.slice(0,12).reverse().forEach(e=>lines.push(new Date(e.at).toISOString().slice(11,19)+" "+e.msg));
+ if(state.errors.length)lines.push("TOP ERRORS: "+state.errors.slice(-8).join(" || "));
+ let txt=lines.join("\n");
+ if(txt.length>7900)txt=txt.slice(0,7800)+"\n[HANDOFF TRUNCATED TO FIT CHAT INPUT]";
+ return txt;
+}
+function refreshHandoff(){
+ const t=createHandoff();$("handoffText").value=t;$("handoffCount").textContent=t.length.toLocaleString("en-US")+" / 8,000 chars";
+}
+function exportCasebook(){
+ const data={
+  schema:"hunterx-casebook",schemaVersion:2,build:BUILD,runId:state.runId,exportedAt:new Date().toISOString(),
+  doctrine:"Read-only market intelligence and quote research. No wallet access, keys, signatures, approvals or broadcasts. Quote edges are not guaranteed profits.",
+  session:{status:state.sessionStatus,startedAt:state.startedAt?new Date(state.startedAt).toISOString():null,stoppedAt:state.endedAt?new Date(state.endedAt).toISOString():null,durationMs:state.startedAt?(state.endedAt||Date.now())-state.startedAt:0,headStart:state.headStart,headEnd:state.headNow},
+  portfolio:{startingCapitalUsd:100,plsUsd:state.plsUsd,startPlsUsd:state.startPlsUsd,initialPls:state.initialPls,currentPls:state.plsBalance,navUsd:state.navUsd,marketPnlUsd:state.marketPnlUsd,strategyPnlUsd:state.strategyPnlUsd,gasSpentPls:state.gasSpentPls},
+  rpc:{selected:state.rpc,endpoints:state.rpcChecks,gasPriceWei:state.gasPriceWei},
+  priceSources:state.priceSources,pools:state.pairs,verifiedPools:state.verifiedPools.map(p=>({pairAddress:p.pairAddress,dexId:p.dexId,validation:p.validation,sources:p.sources,createdBlock:p.createdBlock})),
+  factoryPools:state.factoryPools,tokens:state.candidates||[],venues:state.venueStats,quoteStats:{requests:state.totalQuoteRequests,accepted:state.acceptedQuotes,rejected:state.rejectedQuotes},
+  opportunities:state.opportunities,trades:[],paperFills:[],events:state.events,errors:state.errors
+ };
+ download("hunter-x-casebook-"+new Date().toISOString().replace(/[:.]/g,"-")+".json",JSON.stringify(data,null,2));
+}
+function exportCsv(){
+ const cols=["at","token","sizeUsd","buyVenue","sellVenue","inputPLS","grossOutputPLS","gasPLS","netPLS","netUsd","netBps","quoteAgeSeconds","status","booked"];
+ const rows=[cols.join(",")].concat(state.opportunities.map(o=>cols.map(k=>'"'+String(o[k]??"").replace(/"/g,'""')+'"').join(",")));
+ download("hunter-x-opportunities.csv",rows.join("\n"),"text/csv");
+}
+async function copyHandoff(){
+ const txt=createHandoff();
+ try{await navigator.clipboard.writeText(txt);$("copyBtn").textContent="Copied ✓";setTimeout(()=>$("copyBtn").textContent="Copy Chat handoff",1800);}
+ catch(e){$("handoffText").focus();$("handoffText").select();document.execCommand("copy");$("copyBtn").textContent="Select + copy";setTimeout(()=>$("copyBtn").textContent="Copy Chat handoff",1800);}
+}
+async function runSession(){
+ if(state.running||busy)return;
+ $("startBtn").disabled=true;$("startBtn").textContent="Initializing…";
+ state.errors=[];state.events=[];state.opportunities=[];state.history=[];state.totalQuoteRequests=0;state.acceptedQuotes=0;state.rejectedQuotes=0;state.headStart=null;state.headNow=null;state.initialPls=0;state.plsBalance=0;state.navUsd=null;state.startPlsUsd=null;state.strategyPnlUsd=0;state.marketPnlUsd=0;state.gasSpentPls=0;state.sessionStatus="preflight";
+ log("HUNTER X "+BUILD+" preflight started","info");setStatus("PREFLIGHT · READ ONLY","good");
+ try{
+  await probeRpc();
+  await discoverMarkets();
+  await scanFactoryEvents();
+  if(!state.rpc.ok)throw new Error("RPC chain verification failed");
+  if(!state.plsUsd||state.plsUsd<=0)log("PLS/USD reference unavailable; USD NAV and profit ranking will remain disabled until price data returns","warn");
+  else{
+   state.startPlsUsd=state.plsUsd;state.initialPls=100/state.startPlsUsd;state.plsBalance=state.initialPls;state.navUsd=100;
+   log("Paper baseline initialized: $100 = "+fmtNum(state.initialPls,4)+" PLS at "+fmtUsd(state.startPlsUsd,8),"good");
+  }
+  state.preflightComplete=true;
+  state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+  state.startedAt=Date.now();state.endedAt=null;state.running=true;state.sessionStatus="running";state.elapsedMs=0;
+  $("startBtn").textContent="Scan running…";setStatus("LIVE · 10:00 OBSERVATION","good");
+  log("10-minute observation window started · run "+state.runId,"good");
+  await scanFactoryEvents();
+  refreshHandoff();renderAll();
+  timer=setInterval(()=>{
+   if(!state.running)return;
+   state.elapsedMs=Date.now()-state.startedAt;
+   const left=600000-state.elapsedMs;
+   if(left<=0){finishSession("complete");return;}
+   renderAll();
+   if(state.navUsd!==null){state.history.push({at:Date.now(),nav:state.navUsd});if(state.history.length>180)state.history.shift();drawChart();}
+   refreshHandoff();
+  },1000);
+  healthTimer=setInterval(()=>{if(state.running)refreshHealth();},20000);
+  priceTimer=setInterval(()=>{if(state.running)refreshMarketPrice();},30000);
+  factoryTimer=setInterval(()=>{if(state.running)scanFactoryEvents();},60000);
+  while(state.running){
+   await quoteSweep();
+   if(state.running)await sleep(1500);
+  }
+ }catch(e){
+  state.sessionStatus="failed";state.running=false;state.endedAt=Date.now();
+  log("Preflight/session failed: "+String(e.message||e),"bad");setStatus("FAILED · CHECK TELEMETRY","bad");
+  $("startBtn").disabled=false;$("startBtn").textContent="Retry 10-minute scan";
+ }finally{
+  clearInterval(timer);clearInterval(healthTimer);clearInterval(priceTimer);clearInterval(factoryTimer);
+  refreshHandoff();renderAll();
+ }
+}
+function finishSession(status){
+ if(!state.running)return;
+ state.running=false;state.sessionStatus=status;state.endedAt=Date.now();
+ if(state.quoteAbort)try{state.quoteAbort.abort();}catch(e){}
+ clearInterval(timer);clearInterval(healthTimer);clearInterval(priceTimer);clearInterval(factoryTimer);
+ setStatus("SCAN COMPLETE · READ ONLY","good");
+ $("startBtn").disabled=false;$("startBtn").textContent="Run another 10-minute scan";
+ log("Observation complete · "+fmtTime(state.endedAt)+" · "+state.totalQuoteRequests+" quote requests · "+state.opportunities.length+" proposed candidates","good");
+ refreshHandoff();renderAll();
+}
+$("startBtn").addEventListener("click",runSession);
+$("researchBtn").addEventListener("click",()=>window.open("./HUNTER_X_V1.0.2_RENDERGRAPH_GLOBALFIX.html","_blank","noopener"));
+$("copyBtn").addEventListener("click",copyHandoff);
+$("jsonBtn").addEventListener("click",exportCasebook);
+$("csvBtn").addEventListener("click",exportCsv);
+renderVenueRows();renderEvents();refreshHandoff();renderAll();
+log("HUNTER X V1.1.0 loaded · automatic discovery · no wallet interface","good");
+})();
+</script>
+</body>
+</html>
