@@ -1221,8 +1221,9 @@ function refreshHandoff(){
 }
 function buildCasebook(){
  const mr=state.marketResearch||{},pb=mr.paperBook||{},hf=state.historicalFlow||{};
+ let runStateSnapshot=null;try{runStateSnapshot=JSON.parse(JSON.stringify(state));}catch(snapshotError){runStateSnapshot={snapshotError:String(snapshotError&&snapshotError.message||snapshotError)};}
  return {
-  schema:"hunterx-casebook",schemaVersion:10,build:BUILD,reportBuild:BUILD,runId:state.runId,activeRunOnly:true,exportedAt:new Date().toISOString(),
+  schema:"hunterx-casebook",schemaVersion:11,build:BUILD,reportBuild:BUILD,runId:state.runId,activeRunOnly:true,exportedAt:new Date().toISOString(),
   evidenceManifest:{
    scope:"Complete available in-memory evidence captured for this run; unavailable upstream data is not reconstructed.",
    counts:{
@@ -1248,6 +1249,8 @@ function buildCasebook(){
    ]
   },
   mission:MISSION,
+  runStateSnapshot:runStateSnapshot,
+  runtimeDiagnostics:{discoveryStatus:state.discoveryStatus,quoteApiState:state.quoteApiState,quoteNetworkError:state.quoteNetworkError,quoteCircuitOpen:state.quoteCircuitOpen,quoteProbeDone:state.quoteProbeDone,preflightComplete:state.preflightComplete,umbraCircuitOpen:state.umbraCircuitOpen,umbraProbeDone:state.umbraProbeDone,sessionStatus:state.sessionStatus,currentStage:state.currentStage,failureReason:state.failureReason},
   doctrine:"Read-only market intelligence. No wallet, keys, signatures, approvals or broadcasts. Quotes are not guaranteed profits; only independently verified, cost-adjusted evidence can qualify for future paper testing.",
   session:{status:state.sessionStatus,startedAt:state.startedAt?new Date(state.startedAt).toISOString():null,stoppedAt:state.endedAt?new Date(state.endedAt).toISOString():null,durationMs:state.startedAt?(state.endedAt||Date.now())-state.startedAt:0,headStart:state.headStart,headEnd:state.headNow},
   portfolio:{startingCapitalUsd:100,plsUsd:state.plsUsd,startPlsUsd:state.startPlsUsd,initialPls:state.initialPls,currentPls:state.plsBalance,navUsd:state.navUsd,marketPnlUsd:state.marketPnlUsd,strategyPnlUsd:state.strategyPnlUsd,gasSpentPls:state.gasSpentPls},
@@ -1269,7 +1272,7 @@ async function copyFullCasebook(){
  field.value=txt;field.style.display="block";
  try{await navigator.clipboard.writeText(txt);$("jsonBtn").textContent="Copied "+BUILD+" JSON ✓";}
  catch(e){field.focus();field.select();try{document.execCommand("copy");$("jsonBtn").textContent="Select + copy JSON";}catch(err){$("jsonBtn").textContent="JSON ready below";}}
- refreshHandoff();setTimeout(()=>$("jsonBtn").textContent="Copy Full Casebook JSON",2200);
+ refreshHandoff();setTimeout(()=>$("jsonBtn").textContent="Copy JSON fallback",2200);
 }
 async function copyHandoff(){
  const txt=createHandoff(),activeRun=state.runId||"not-started";
