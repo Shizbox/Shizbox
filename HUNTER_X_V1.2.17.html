@@ -1284,49 +1284,84 @@ async function copyHandoff(){
 }
 const CHAT_EVIDENCE_PART_LIMIT=7000;
 let chatEvidenceParts=null,chatEvidenceIndex=0,chatEvidenceRunId=null;
-function flattenChatEvidence(value,path,out){
+function buildChatEvidenceBundle(){
+ let snapshot;
+ try{snapshot=JSON.parse(JSON.stringify(state));}
+ catch(e){throw new Error("Cannot serialize run state for chat transfer: "+String(e&&e.message||e));}
+ return {
+  format:"hunterx-complete-run-v1",schemaVersion:1,build:BUILD,runId:state.runId,
+  exportedAt:new Date().toISOString(),mission:MISSION,
+  note:"Complete JSON-safe runtime state snapshot plus derived summaries. No file attachment is required.",
+  state:snapshot,
+  derived:{
+   quoteEconomics:summarizeQuoteCohorts(),
+   flowGraph:summarizeFlowGraph(state.historicalFlow&&state.historicalFlow.rawEvents||[]),
+   marketBreadth:summarizeMarketBreadth(),
+   flowWindows:loadFlowMemory(),
+   leaderForwardSummary:{oneMinute:marketLeaderSummary(1),threeMinute:marketLeaderSummary(3),fiveMinute:marketLeaderSummary(5)},
+   evidenceCounts:{
+    pools:(state.pairs||[]).length,verifiedPools:(state.verifiedPools||[]).length,
+    factoryPools:(state.factoryPools||[]).length,venueObservations:(state.venueObservations||[]).length,
+    opportunities:(state.opportunities||[]).length,routeAudits:(state.routeAudits||[]).length,
+    marketAssets:((state.marketResearch||{}).universe||[]).length,
+    leaderHistory:((state.marketResearch||{}).leaderHistory||[]).length,
+    leaderForwardResults:((state.marketResearch||{}).leaderForwardResults||[]).length,
+    events:(state.events||[]).length,errors:(state.errors||[]).length
+   }
+  }
+ };
+}
+function collectChatKeyMap(value,set){
+ if(Array.isArray(value)){for(const item of value)collectChatKeyMap(item,set);return;}
+ if(value&&typeof value==="object"){for(const key of Object.keys(value)){set.add(key);collectChatKeyMap(value[key],set);}}
+}
+function flattenChatEvidence(value,path,out,keyIndex){
  if(Array.isArray(value)){
   if(!value.length){out.push([path,[]]);return;}
-  for(let i=0;i<value.length;i++)flattenChatEvidence(value[i],path.concat(i),out);
+  for(let i=0;i<value.length;i++)flattenChatEvidence(value[i],path.concat(-(i+1)),out,keyIndex);
   return;
  }
  if(value&&typeof value==="object"){
   const keys=Object.keys(value);
   if(!keys.length){out.push([path,{}]);return;}
-  for(const key of keys)flattenChatEvidence(value[key],path.concat(key),out);
+  for(const key of keys)flattenChatEvidence(value[key],path.concat(keyIndex.get(key)),out,keyIndex);
   return;
  }
  out.push([path,value===undefined?null:value]);
 }
-function chatEvidencePacket(records,part,total){
- return {format:"hunterx-chat-evidence-v1",build:BUILD,run:state.runId,part:part,total:total,recordCount:records.length,records:records};
+function chatEvidencePacket(records,part,total,recordStart,totalRecords,keyMap){
+ return {format:"HUNTER_X_EVIDENCE_PART_V2",build:BUILD,run:state.runId,part:part,total:total,
+  recordStart:recordStart,recordEnd:recordStart+records.length-1,totalRecords:totalRecords,
+  keyMap:keyMap,pathRule:"record=[path,value]; path step >=0 indexes keyMap; step <0 means array index (-step-1).",records:records};
 }
 function buildChatEvidenceParts(){
  if(!state.runId)throw new Error("No run ID yet. Complete a scan before exporting run evidence.");
- const book=buildCasebook(),records=[];
- flattenChatEvidence(book,[],records);
- const chunks=[];let current=[];
+ const book=buildChatEvidenceBundle(),keySet=new Set();collectChatKeyMap(book,keySet);
+ const keyMap=Array.from(keySet),keyIndex=new Map(keyMap.map((k,i)=>[k,i])),records=[];
+ flattenChatEvidence(book,[],records,keyIndex);
+ const chunks=[];let current=[],startIndex=0;
  for(const record of records){
   const candidate=current.concat([record]);
-  const probe=JSON.stringify(chatEvidencePacket(candidate,999,999));
-  if(probe.length>CHAT_EVIDENCE_PART_LIMIT&&current.length){chunks.push(current);current=[record];}
-  else current=candidate;
+  const probe=JSON.stringify(chatEvidencePacket(candidate,999,999,startIndex,records.length,keyMap));
+  if(probe.length>CHAT_EVIDENCE_PART_LIMIT&&current.length){
+   chunks.push({records:current,start:startIndex});startIndex+=current.length;current=[record];
+  }else current=candidate;
  }
- if(current.length)chunks.push(current);
+ if(current.length)chunks.push({records:current,start:startIndex});
  const total=chunks.length;
- chatEvidenceParts=chunks.map((part,index)=>{
-  const payload=JSON.stringify(chatEvidencePacket(part,index+1,total));
+ chatEvidenceParts=chunks.map((chunk,index)=>{
+  const payload=JSON.stringify(chatEvidencePacket(chunk.records,index+1,total,chunk.start,records.length,keyMap));
   if(payload.length>CHAT_EVIDENCE_PART_LIMIT)throw new Error("A single evidence record exceeds the chat-part limit at part "+(index+1)+".");
   return payload;
  });
  chatEvidenceIndex=0;chatEvidenceRunId=state.runId;
  const status=$("chatPartStatus");
- if(status)status.textContent="Ready · "+total+" evidence parts · "+records.length+" records · max "+CHAT_EVIDENCE_PART_LIMIT+" characters per part · run "+state.runId;
+ if(status)status.textContent="Ready · "+total+" evidence parts · "+records.length+" records · "+keyMap.length+" key names · max "+CHAT_EVIDENCE_PART_LIMIT+" characters per part · run "+state.runId;
  const btn=$("nextPartBtn");if(btn){btn.disabled=false;btn.textContent="Copy Evidence Part 1/"+total;}
- return {total,recordCount:records.length};
+ return {total,recordCount:records.length,keyCount:keyMap.length};
 }
 async function copyNextChatEvidencePart(){
- if(!state.runId)throw new Error("No run ID yet. Complete a scan before exporting evidence.");
+ if(!state.runId)throw new Error("No run ID yet. Complete a scan before exporting run evidence.");
  if(!chatEvidenceParts||chatEvidenceRunId!==state.runId)buildChatEvidenceParts();
  if(chatEvidenceIndex>=chatEvidenceParts.length){
   const status=$("chatPartStatus");if(status)status.textContent="All "+chatEvidenceParts.length+" parts copied for run "+chatEvidenceRunId+".";
