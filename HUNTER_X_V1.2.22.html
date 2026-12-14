@@ -2959,39 +2959,39 @@ async function loadPDaiHistory(force){
  const current=h.pools.find(p=>String(p.pairAddress).toLowerCase()===String(h.selectedPoolAddress||"").toLowerCase());
  const list=(current?[current].concat(selected.filter(p=>p.pairAddress.toLowerCase()!==current.pairAddress.toLowerCase())):selected).slice(0,3);
  if(!list.length)throw new Error("No pDAI pool meets the minimum liquidity/volume filters; history not requested.");
- h.historyInFlight=true;h.historyErrors=[];h.historyStatus="Loading 15-minute candles · max 3 pools";renderHarvester();
+ h.historyInFlight=true;h.historyErrors=[];h.historyStatus="Loading 15m execution + 1h recovery candles · max 3 pools";renderHarvester();
  try{
   for(let i=0;i<list.length;i++){
    const p=list[i],key=p.pairAddress.toLowerCase();
    try{
     const url=GECKO_API+"/networks/"+GECKO_NETWORK+"/pools/"+p.pairAddress+"/ohlcv/minute?aggregate=15&limit=672&currency=usd&token="+PDAI_ADDRESS;
     const res=await fetchTimed(url,{headers:{"accept":"application/json;version=20230203"},cache:"no-store"},12000);
-    if(!res.ok)throw new Error("GeckoTerminal HTTP "+res.status);
+    if(!res.ok)throw new Error("GeckoTerminal 15m HTTP "+res.status);
     const j=await res.json(),rows=j&&j.data&&j.data.attributes&&j.data.attributes.ohlcv_list||[];
     const candles=rows.map(v=>({ts:Number(v[0]),open:Number(v[1]),high:Number(v[2]),low:Number(v[3]),close:Number(v[4]),volumeUsd:Number(v[5])}))
      .filter(v=>v.ts>0&&v.close>0&&Number.isFinite(v.close)).sort((a,b)=>a.ts-b.ts);
-    const unique=[];const seen=new Set();candles.forEach(c=>{if(!seen.has(c.ts)){seen.add(c.ts);unique.push(c);}});
+    const unique=[],seen=new Set();candles.forEach(c=>{if(!seen.has(c.ts)){seen.add(c.ts);unique.push(c);}});
     if(unique.length<24)throw new Error("Only "+unique.length+" valid 15m candles returned");
     h.ohlcvByPool[key]={pairAddress:p.pairAddress,dexId:p.dexId,baseSymbol:p.baseSymbol,quoteSymbol:p.quoteSymbol,
      candles:unique.slice(-672),fetchedAt:Date.now(),source:"GeckoTerminal",timeframe:"15m",tokenAddress:PDAI_ADDRESS};
-    try{
-     const hourUrl=GECKO_API+"/networks/"+GECKO_NETWORK+"/pools/"+p.pairAddress+"/ohlcv/hour?aggregate=1&limit=1000&currency=usd&token="+PDAI_ADDRESS;
-     const hourRes=await fetchTimed(hourUrl,{headers:{"accept":"application/json;version=20230203"},cache:"no-store"},15000);
-     if(!hourRes.ok)throw new Error("GeckoTerminal hourly HTTP "+hourRes.status);
-     const hj=await hourRes.json(),hrows=hj&&hj.data&&hj.data.attributes&&hj.data.attributes.ohlcv_list||[];
-     const hc=hrows.map(v=>({ts:Number(v[0]),open:Number(v[1]),high:Number(v[2]),low:Number(v[3]),close:Number(v[4]),volumeUsd:Number(v[5])}))
-      .filter(v=>v.ts>0&&v.close>0&&Number.isFinite(v.close)).sort((a,b)=>a.ts-b.ts);
-     const hu=[],hs=new Set();hc.forEach(c=>{if(!hs.has(c.ts)){hs.add(c.ts);hu.push(c);}});
-     if(hu.length<24)throw new Error("Only "+hu.length+" valid hourly candles returned");
-     h.ohlcvHourlyByPool[key]={pairAddress:p.pairAddress,dexId:p.dexId,baseSymbol:p.baseSymbol,quoteSymbol:p.quoteSymbol,
-      candles:hu.slice(-1000),fetchedAt:Date.now(),source:"GeckoTerminal",timeframe:"1h",tokenAddress:PDAI_ADDRESS};
-    }catch(hourError){h.historyErrors.push(p.pairAddress+" hourly: "+String(hourError.message||hourError).slice(0,100));}
-   }catch(e){h.historyErrors.push(p.pairAddress+": "+String(e.message||e).slice(0,120));}
+   }catch(e){h.historyErrors.push(p.pairAddress+" 15m: "+String(e.message||e).slice(0,110));}
+   try{
+    const hourUrl=GECKO_API+"/networks/"+GECKO_NETWORK+"/pools/"+p.pairAddress+"/ohlcv/hour?aggregate=1&limit=1000&currency=usd&token="+PDAI_ADDRESS;
+    const hourRes=await fetchTimed(hourUrl,{headers:{"accept":"application/json;version=20230203"},cache:"no-store"},15000);
+    if(!hourRes.ok)throw new Error("GeckoTerminal hourly HTTP "+hourRes.status);
+    const hj=await hourRes.json(),hrows=hj&&hj.data&&hj.data.attributes&&hj.data.attributes.ohlcv_list||[];
+    const hc=hrows.map(v=>({ts:Number(v[0]),open:Number(v[1]),high:Number(v[2]),low:Number(v[3]),close:Number(v[4]),volumeUsd:Number(v[5])}))
+     .filter(v=>v.ts>0&&v.close>0&&Number.isFinite(v.close)).sort((a,b)=>a.ts-b.ts);
+    const hu=[],hs=new Set();hc.forEach(c=>{if(!hs.has(c.ts)){hs.add(c.ts);hu.push(c);}});
+    if(hu.length<24)throw new Error("Only "+hu.length+" valid hourly candles returned");
+    h.ohlcvHourlyByPool[key]={pairAddress:p.pairAddress,dexId:p.dexId,baseSymbol:p.baseSymbol,quoteSymbol:p.quoteSymbol,
+     candles:hu.slice(-1000),fetchedAt:Date.now(),source:"GeckoTerminal",timeframe:"1h",tokenAddress:PDAI_ADDRESS};
+   }catch(hourError){h.historyErrors.push(p.pairAddress+" 1h: "+String(hourError.message||hourError).slice(0,110));}
    if(i<list.length-1)await sleep(1300);
   }
   h.historyLoadedAt=Date.now();
-  h.historyStatus=Object.keys(h.ohlcvByPool).length+" pools loaded · 15m execution + 1h recovery bars";
-  if(!Object.keys(h.ohlcvByPool).length)throw new Error(h.historyErrors.join(" | ")||"No historical OHLCV available");
+  h.historyStatus=Object.keys(h.ohlcvByPool).length+" pools with 15m execution · "+Object.keys(h.ohlcvHourlyByPool||{}).length+" pools with 1h recovery data";
+  if(!Object.keys(h.ohlcvByPool).length)throw new Error(h.historyErrors.join(" | ")||"No 15m execution OHLCV available");
   runPDaiBacktest();
  }finally{h.historyInFlight=false;persistHarvester();renderHarvester();refreshHandoff();}
 }
