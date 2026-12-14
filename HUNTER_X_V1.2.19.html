@@ -2857,6 +2857,11 @@ function mapPDaiPair(p){
 }
 function chooseHarvesterPool(){
  const h=state.harvester,eligible=harvesterEligiblePools().sort((a,b)=>harvesterPoolScore(b)-harvesterPoolScore(a));
+ const held=(h.live&&h.live.slots||[]).some(s=>s.position);
+ if(held){
+  const locked=String(h.live.poolAddress||"").toLowerCase();
+  return (h.pools||[]).find(p=>String(p.pairAddress||"").toLowerCase()===locked)||null;
+ }
  if(h.selectedPoolAddress&&h.pools.some(p=>String(p.pairAddress).toLowerCase()===String(h.selectedPoolAddress).toLowerCase()))return h.pools.find(p=>String(p.pairAddress).toLowerCase()===String(h.selectedPoolAddress).toLowerCase());
  const pick=eligible[0]||(h.pools||[]).slice().sort((a,b)=>harvesterPoolScore(b)-harvesterPoolScore(a))[0]||null;
  if(pick)h.selectedPoolAddress=pick.pairAddress;
