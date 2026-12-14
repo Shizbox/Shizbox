@@ -1194,7 +1194,7 @@ function createHandoff(){
  const issues=[...(mr.lastGeckoErrors||[]),...(state.errors||[]).slice(-4)].filter(Boolean).slice(-6);
  const bundle=state.lastBundleMeta||null;
  const lines=[
-  "HUNTER X "+BUILD+" | COMPACT CHAT CAPSULE",
+  BUILD+" | COMPACT CHAT CAPSULE",
   "RUN="+(state.runId||"not-started")+" | STATUS="+state.sessionStatus+" | STAGE="+state.currentStage+" | START="+(state.startedAt?new Date(state.startedAt).toISOString():"n/a")+" | END="+(state.endedAt?new Date(state.endedAt).toISOString():"n/a"),
   "PORTFOLIO: PLS/USD="+(state.plsUsd?state.plsUsd.toFixed(10):"n/a")+" ("+state.priceConfidence+", sources="+(state.priceSources||[]).length+") | PLS="+fmtNum(state.plsBalance,4)+" | NAV="+(state.navUsd===null?"n/a":fmtUsd(state.navUsd,4))+" | marketPnL="+(state.startPlsUsd?fmtUsd(state.marketPnlUsd,4):"n/a")+" | strategyPnL="+fmtUsd(state.strategyPnlUsd,4)+" | gas="+fmtNum(state.gasSpentPls,6)+" PLS",
   "CHAIN: 369 | RPC="+state.rpc.name+" "+(state.rpc.latency?Math.round(state.rpc.latency)+"ms":"") +" | blocks="+(state.headStart||"n/a")+"→"+(state.headNow||"n/a"),
@@ -1273,7 +1273,7 @@ async function copyFullCasebook(){
 }
 async function copyHandoff(){
  const txt=createHandoff(),activeRun=state.runId||"not-started";
- if(!txt.startsWith("HUNTER X "+BUILD+" | COMPACT CHAT CAPSULE")||!txt.includes("RUN="+activeRun+" |"))
+ if(!txt.startsWith(BUILD+" | COMPACT CHAT CAPSULE")||!txt.includes("RUN="+activeRun+" |"))
   throw new Error("Refusing to copy a capsule from a different build or run.");
  $("handoffText").value=txt;
  $("handoffCount").textContent=txt.length.toLocaleString("en-US")+" / 4,000 chars";
