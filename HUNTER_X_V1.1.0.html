@@ -412,7 +412,7 @@ async function requestQuote(platform,fromToken,toToken,amountIn,priceIn,priceOut
  const wait=1100-(Date.now()-lastQuoteAt);if(wait>0)await sleep(wait);
  if(!state.running)return null;
  lastQuoteAt=Date.now();state.lastQuoteAt=Date.now();state.totalQuoteRequests++;
- const stat=state.venueStats[platform];stat.requests++;stat.last="Requesting";
+ const stat=state.venueStats[platform];if(!stat)throw new Error("Unknown quote platform ID: "+String(platform));stat.requests++;stat.last="Requesting";
  const controller=new AbortController();state.quoteAbort=controller;
  try{
   const body={chainId:CHAIN,platform:platform,fromToken:fromToken,toToken:toToken,amountIn:String(amountIn),slippage:0.5,
