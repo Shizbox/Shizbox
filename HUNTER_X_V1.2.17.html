@@ -1212,6 +1212,8 @@ function createHandoff(){
   "DAI FLOW: "+flow,
   "LIMITS: quotes are sequential and platform-bound; exact pool paths, token taxes, atomicity and fills unverified. Price marks are not an oracle. No live trades.",
   "ISSUES: "+(issues.join(" || ")||"none recorded"),
+  "EVIDENCE PACK: "+(chatEvidenceMeta?chatEvidenceMeta.parts+" numbered text parts / "+chatEvidenceMeta.chars+" encoded chars":"not prepared — use Copy Next Evidence Part")+". No files required.",
+  "TRANSFER: send every numbered part as a separate message; part headers carry run ID, sequence and character offsets."
  ];
  return lines.join("\n");
 }
