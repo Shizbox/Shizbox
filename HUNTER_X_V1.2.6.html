@@ -894,17 +894,33 @@ $("copyBtn").addEventListener("click",copyHandoff);
 $("jsonBtn").addEventListener("click",copyFullCasebook);
 
 state.umbraStats={requests:0,accepted:0,failed:0,last:"Not tested",lastError:null};state.routeAudits=[];state.latestRouteAudit=null;state.umbraCircuitOpen=false;state.umbraProbeDone=false;state.historicalFlow=null;state.historicalFlowHistory=[];
-renderVenueRows();renderEvents();refreshHandoff();renderAll();
-log("HUNTER X V1.2.6 loaded · Umbra route simulation + historical DAI flow watcher · no wallet interface","good");
-
-/* ===== HUNTER X V1.2.6 route-provenance + historical-flow overlay ===== */
-const UMBRA_QUOTE_URL = "https://umbra.finance/quote";
+const FLOW_STORE_KEY="hunterx-flow-memory-v1";
 const HISTORICAL_DAI_ROUTE = [
   {address:"0xae8429918fdbf9a5867e3243697637dc56aa76a1", label:"AE842 · historical relay / pool node"},
   {address:"0x5f4bc6714ad363751ac0f4375618346fa4a15d08", label:"5F4BC · historical terminal node"},
   {address:"0xf13ca5c98d9aae6294edb9e7299b0bbe1e71265d", label:"F13CA5 · historical origin node"}
 ];
 const ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+window.addEventListener("error",function(ev){
+ const msg=String(ev&&ev.message||"Unhandled browser error");
+ const field=$("handoffText"),status=$("statusText"),start=$("startBtn");
+ if(field)field.value="HUNTER X "+BUILD+" · RUNTIME ERROR: "+msg+" · "+String(ev&&ev.filename||"")+" :"+String(ev&&ev.lineno||"");
+ if(status)status.textContent="RUNTIME ERROR · COPY DIAGNOSTICS";
+ if(start){start.disabled=false;start.textContent="Retry 10-minute scan";}
+ const copy=$("copyBtn"),json=$("jsonBtn");if(copy)copy.disabled=false;if(json)json.disabled=false;
+});
+window.addEventListener("unhandledrejection",function(ev){
+ const msg=String(ev&&ev.reason&&ev.reason.message||ev&&ev.reason||"Unhandled promise rejection");
+ const field=$("handoffText"),status=$("statusText");
+ if(field)field.value="HUNTER X "+BUILD+" · UNHANDLED PROMISE: "+msg;
+ if(status)status.textContent="PROMISE ERROR · COPY DIAGNOSTICS";
+});
+renderVenueRows();renderEvents();refreshHandoff();renderAll();
+log("HUNTER X V1.2.6 loaded · Umbra route simulation + historical DAI flow watcher · no wallet interface","good");
+
+/* ===== HUNTER X V1.2.6 route-provenance + historical-flow overlay ===== */
+const UMBRA_QUOTE_URL = "https://umbra.finance/quote";
 state.umbraStats = state.umbraStats || {requests:0, accepted:0, failed:0, last:"Not tested", lastError:null};
 state.routeAudits = state.routeAudits || [];
 state.latestRouteAudit = state.latestRouteAudit || null;
@@ -1503,21 +1519,8 @@ async function collectIntelligenceSample(){
     renderIntelligenceLab();
   }finally{intelSampling=false;}
 }
-const FLOW_STORE_KEY="hunterx-flow-memory-v1";
-window.addEventListener("error",function(ev){
- const msg=String(ev&&ev.message||"Unhandled browser error");
- const field=$("handoffText"),status=$("statusText"),start=$("startBtn");
- if(field)field.value="HUNTER X "+BUILD+" · RUNTIME ERROR: "+msg+" · "+String(ev&&ev.filename||"")+" :"+String(ev&&ev.lineno||"");
- if(status)status.textContent="RUNTIME ERROR · COPY DIAGNOSTICS";
- if(start){start.disabled=false;start.textContent="Retry 10-minute scan";}
- const copy=$("copyBtn"),json=$("jsonBtn");if(copy)copy.disabled=false;if(json)json.disabled=false;
-});
-window.addEventListener("unhandledrejection",function(ev){
- const msg=String(ev&&ev.reason&&ev.reason.message||ev&&ev.reason||"Unhandled promise rejection");
- const field=$("handoffText"),status=$("statusText");
- if(field)field.value="HUNTER X "+BUILD+" · UNHANDLED PROMISE: "+msg;
- if(status)status.textContent="PROMISE ERROR · COPY DIAGNOSTICS";
-});
+
+
 renderIntelligenceLab();
 
 
