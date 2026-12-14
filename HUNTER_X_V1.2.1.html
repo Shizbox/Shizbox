@@ -750,7 +750,7 @@ function createHandoff(){
  if(state.intelligence){
   const it=state.intelligence,co=it.correlation||{};
   lines.push("INTELLIGENCE: 5 experiments | PLS/ETH="+(co.status||"INSUFFICIENT DATA")+" r="+(Number.isFinite(co.corr)?co.corr.toFixed(3):"n/a")+" n="+(co.n||0)+" lag="+(co.lagSeconds===undefined?"n/a":co.lagSeconds+"s"));
-  lines.push("PLSX/PLS ratio="+(Number.isFinite(it.pairRatio)?it.pairRatio.toPrecision(6):"n/a")+" | PLS pool dispersion="+(Number.isFinite(it.dispersionBps)?it.dispersionBps.toFixed(1)+"bps":"n/a")+" | price samples="+it.runSamples.length);
+  lines.push("PLSX/PLS ratio="+(Number.isFinite(it.pairRatio)?it.pairRatio.toPrecision(6):"n/a")+" | PLS pool dispersion="+(Number.isFinite(it.dispersionBps)?it.dispersionBps.toFixed(1)+"bps":"n/a")+" | price samples="+it.runSamples.length+" | historical pairs="+(it.memoryCorrelation?it.memoryCorrelation.n:0)+" across "+(it.memoryCorrelation?it.memoryCorrelation.runs:0)+" runs");
   lines.push("FLOW WINDOW="+(state.historicalFlow?state.historicalFlow.fromBlock+"-"+state.historicalFlow.toBlock:"n/a")+" (incremental after warm start) | ROUTE RESILIENCE="+(state.umbraStats.networkStreak||0)+" net failures in sequence | all results research-only");
  }
  lines.push("EVENTS:");
@@ -1331,6 +1331,29 @@ function intelCorrelation(samples){
   if(!best||best.n<12)return {status:"INSUFFICIENT DATA",corr:same,n:rets.length,lagSeconds:null,returns:rets.length};
   return {status:best.n>=16&&Math.abs(best.corr)>=0.65?"EXPLORATORY CORRELATION · NOT A SIGNAL":"NO ROBUST SHORT-RUN LINK",corr:best.corr,n:best.n,lagSeconds:best.lagSeconds,sameInterval:same,returns:rets.length};
 }
+function intelMemoryCorrelation(samples){
+  const groups=new Map();
+  (samples||[]).forEach(x=>{const k=String(x.runId||"unknown");if(!groups.has(k))groups.set(k,[]);groups.get(k).push(x);});
+  const returns=[];let validRuns=0;
+  for(const [runId,rows] of groups){
+    rows.sort((a,b)=>a.ts-b.ts);let used=0;
+    for(let i=1;i<rows.length;i++){
+      const a=rows[i-1],b=rows[i],dt=b.ts-a.ts;
+      if(dt<10000||dt>90000||!(a.pls>0&&b.pls>0&&a.eth>0&&b.eth>0))continue;
+      returns.push({runId,i,pls:Math.log(b.pls/a.pls),eth:Math.log(b.eth/a.eth)});used++;
+    }
+    if(used>=6)validRuns++;
+  }
+  const byKey=new Map(returns.map(r=>[r.runId+"|"+r.i,r]));
+  let best=null;
+  for(let lag=-4;lag<=4;lag++){
+    const x=[],y=[],runIds=new Set();
+    for(const r of returns){const t=byKey.get(r.runId+"|"+(r.i+lag));if(t){x.push(r.eth);y.push(t.pls);runIds.add(r.runId);}}
+    const c=intelPearson(x,y);
+    if(c!==null&&(!best||Math.abs(c)>Math.abs(best.corr)))best={corr:c,n:x.length,lagSeconds:lag*30,runs:runIds.size};
+  }
+  return best&&best.n>=24?{status:"MULTI-RUN EXPLORATORY · NOT A SIGNAL",corr:best.corr,n:best.n,runs:best.runs,lagSeconds:best.lagSeconds,validRuns}:{status:"HISTORY BUILDING",corr:best?best.corr:null,n:best?best.n:returns.length,runs:validRuns,lagSeconds:best?best.lagSeconds:null,validRuns};
+}
 async function fetchEthReference(){
   const urls=[
     {url:"https://api.binance.com/api/v3/ticker/price?symbol=ETHUSDT",read:j=>Number(j&&j.price),name:"Binance ETHUSDT"},
@@ -1366,6 +1389,7 @@ function summarizeIntel(){
     it.pairZ=sd>0?(it.pairRatio-avg)/sd:null;
   }else it.pairZ=null;
   it.correlation=intelCorrelation(it.runSamples);
+  it.memoryCorrelation=intelMemoryCorrelation(it.memorySamples);
   it.hypotheses[0].status=it.correlation.status;
   it.hypotheses[1].status=it.pairRatio?"TRACKING · NEEDS LONGER BASELINE":"NO PLSX REFERENCE";
   it.hypotheses[2].status=it.dispersionBps===null?"INSUFFICIENT POOLS":(it.dispersionVenues>=2?"MULTI-VENUE DISPERSION MEASURED":"ONE VENUE OR UNKNOWN");
@@ -1385,7 +1409,7 @@ function renderIntelligenceLab(){
   const c=it.correlation||{};
   set("intelSampleCount",it.runSamples.length+" paired samples · "+it.ethErrors+" ETH feed errors");
   set("intelHeart",Number.isFinite(c.corr)?c.corr.toFixed(3):"No estimate");
-  set("intelHeartSub",(c.status||"INSUFFICIENT DATA")+" · n="+(c.n||0)+" · ETH leads PLS when lag is positive");
+  set("intelHeartSub",(c.status||"INSUFFICIENT DATA")+" · run n="+(c.n||0)+" · history "+(it.memoryCorrelation&&Number.isFinite(it.memoryCorrelation.corr)?it.memoryCorrelation.corr.toFixed(3):"building")+" / "+(it.memoryCorrelation?it.memoryCorrelation.n:0)+" pairs · positive lag = ETH leads");
   set("intelPair",Number.isFinite(it.pairRatio)?it.pairRatio.toPrecision(6):"No PLSX ref");
   set("intelPairSub","PLSX USD / PLS USD"+(Number.isFinite(it.pairZ)?" · run z="+it.pairZ.toFixed(2):" · baseline forming"));
   set("intelSpread",Number.isFinite(it.dispersionBps)?it.dispersionBps.toFixed(1)+" bps":"Not measurable");
