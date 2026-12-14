@@ -209,7 +209,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
     <label>Net profit target<select id="hvTarget"><option value="50">0.50%</option><option value="100" selected>1.00%</option><option value="150">1.50%</option><option value="200">2.00%</option><option value="300">3.00%</option></select></label>
     <label>Round-trip friction<select id="hvFriction"><option value="100">100 bps</option><option value="200" selected>200 bps</option><option value="300">300 bps</option><option value="500">500 bps</option></select></label>
     <button class="btn secondary" id="hvRefreshBtn">Refresh pDAI pools</button>
-    <button class="btn primary" id="hvBacktestBtn">Load 7D history + adaptive grid</button>
+    <button class="btn primary" id="hvBacktestBtn">Load 7D execution + 41D recovery data</button>
     <button class="btn secondary" id="hvResetBtn">Reset 10-slot paper book</button>
   </div>
   <div class="hv-wrap">
@@ -3291,7 +3291,7 @@ if(hvRefreshButton)hvRefreshButton.addEventListener("click",async()=>{
 if(hvBacktestButton)hvBacktestButton.addEventListener("click",async()=>{
  hvBacktestButton.disabled=true;hvBacktestButton.textContent="Loading history…";
  try{await loadPDaiHistory(true);}catch(e){state.harvester.historyStatus="ERROR · "+String(e.message||e).slice(0,130);log("pDAI history/backtest: "+String(e.message||e),"warn");renderHarvester();refreshHandoff();}
- finally{hvBacktestButton.disabled=false;hvBacktestButton.textContent="Load 7D history + adaptive grid";}
+ finally{hvBacktestButton.disabled=false;hvBacktestButton.textContent="Load 7D execution + 41D recovery data";}
 });
 if(hvResetButton)hvResetButton.addEventListener("click",()=>{
  state.harvester.live=blankHarvesterLive();state.harvester.live.startingCapitalUsd=Number(state.harvester.config.capitalUsd)||100;
