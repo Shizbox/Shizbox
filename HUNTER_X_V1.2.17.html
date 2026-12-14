@@ -1267,7 +1267,7 @@ function buildCasebook(){
  };
 }
 async function copyHandoff(){
- if(state.runId&&(!chatEvidenceParts||chatEvidenceRunId!==state.runId))buildChatEvidenceParts();
+ if(state.runId&&!state.running&&(!chatEvidenceParts||chatEvidenceRunId!==state.runId))buildChatEvidenceParts();
  const txt=createHandoff(),activeRun=state.runId||"not-started";
  if(!txt.startsWith(BUILD+" | COMPACT CHAT CAPSULE")||!txt.includes("RUN="+activeRun+" |"))
   throw new Error("Refusing to copy a capsule from a different build or run.");
@@ -1318,6 +1318,7 @@ function encodeChatEvidenceTree(value,keyIndex){
  return value===undefined?null:value;
 }
 function buildChatEvidenceParts(){
+ if(state.running)throw new Error("The observation is still running. Finish or stop it before exporting a frozen evidence pack.");
  if(!state.runId)throw new Error("No run ID yet. Complete a scan before exporting run evidence.");
  const bundle=buildChatEvidenceBundle(),keySet=new Set();collectChatKeyMap(bundle,keySet);
  const keys=Array.from(keySet),keyIndex=new Map(keys.map((k,i)=>[k,i]));
@@ -1342,6 +1343,7 @@ function buildChatEvidenceParts(){
  return chatEvidenceMeta;
 }
 async function copyNextChatEvidencePart(){
+ if(state.running)throw new Error("The observation is still running. Evidence parts unlock when the run finishes.");
  if(!state.runId)throw new Error("No run ID yet. Complete a scan before exporting run evidence.");
  if(!chatEvidenceParts||chatEvidenceRunId!==state.runId)buildChatEvidenceParts();
  if(chatEvidenceIndex>=chatEvidenceParts.length){
@@ -1424,7 +1426,7 @@ async function runSession(){
 }
 function finishSession(status){
  if(!state.running)return;
- state.running=false;state.sessionStatus=status;state.endedAt=Date.now();
+ state.running=false;state.sessionStatus=status;state.endedAt=Date.now();$("nextPartBtn").disabled=false;
  if(state.quoteAbort)try{state.quoteAbort.abort();}catch(e){}
  clearInterval(timer);clearInterval(healthTimer);clearInterval(priceTimer);clearInterval(factoryTimer);clearInterval(flowTimer);clearInterval(reserveTimer);
  setStatus("SCAN COMPLETE · READ ONLY","good");
@@ -2709,7 +2711,7 @@ async function updateTokenDecimals(){
 async function runSession(){
  if(state.running||busy)return;
  $("startBtn").disabled=true;$("startBtn").textContent="Initializing…";
- $("copyBtn").disabled=false;$("nextPartBtn").disabled=false;
+ $("copyBtn").disabled=false;$("nextPartBtn").disabled=true;
  state.errors=[];state.events=[];state.opportunities=[];state.history=[];state.lastBundleMeta=null;resetChatEvidenceParts();state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);state.currentRunBuild=BUILD;state.startedAt=null;state.endedAt=null;
  if(state.intelligence){state.intelligence.runSamples=[];state.intelligence.runId=null;}
  state.marketResearch.runSamples=0;state.marketResearch.runSignals=0;state.marketResearch.lastSnapshotAt=0;state.marketResearch.pollInFlight=false;
@@ -2743,7 +2745,7 @@ async function runSession(){
   for(const item of diagnostics)Promise.resolve().then(item[1]).catch(e=>{state.errors.push(item[0]+": "+String(e.message||e));log(item[0]+" failed: "+String(e.message||e),"warn");refreshHandoff();});
   while(state.running){await quoteSweep();if(state.running)await sleep(state.umbraCircuitOpen?10000:1500);}
  }catch(e){
-  state.sessionStatus="failed";state.running=false;state.endedAt=Date.now();state.failureReason=String(e&&e.message||e);
+  state.sessionStatus="failed";state.running=false;state.endedAt=Date.now();$("nextPartBtn").disabled=false;state.failureReason=String(e&&e.message||e);
   log("FAILED at "+state.currentStage+": "+state.failureReason,"bad");setStatus("FAILED · "+String(state.currentStage).toUpperCase(),"bad");
   const banner=$("failureBanner");if(banner){banner.style.display="block";banner.textContent="FAILED AT "+String(state.currentStage).toUpperCase()+": "+state.failureReason+" · Copy the Chat handoff below.";}
   $("startBtn").disabled=false;$("startBtn").textContent="Retry 10-minute scan";$("stopBtn").disabled=true;
