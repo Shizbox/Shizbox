@@ -408,7 +408,7 @@ async function scanFactoryEvents(){
 }
 async function requestQuote(platform,fromToken,toToken,amountIn,priceIn,priceOut,amountUSD){
  if(state.quoteCircuitOpen)return null;
- const wait=1500-(Date.now()-lastQuoteAt);if(wait>0)await sleep(wait);
+ const wait=2500-(Date.now()-lastQuoteAt);if(wait>0)await sleep(wait);
  if(!state.running)return null;
  lastQuoteAt=Date.now();state.lastQuoteAt=Date.now();state.totalQuoteRequests++;
  const knownPlatform=PLATFORMS.some(p=>p.id===platform);
@@ -427,9 +427,9 @@ async function requestQuote(platform,fromToken,toToken,amountIn,priceIn,priceOut
   let json=null;try{json=JSON.parse(textBody);}catch(e){}
   if(!response.ok){
    const detail=(json&&json.error)||textBody.slice(0,180)||("HTTP "+response.status);
-   if(response.status===429||response.status>=500){
+   if(response.status>=400){
     state.quoteCircuitOpen=true;state.quoteNetworkError="HTTP "+response.status+": "+detail;
-    state.quoteApiState="Provider unavailable · HTTP "+response.status;
+    state.quoteApiState="HTTP ERROR · CIRCUIT OPEN · "+response.status;
     log("PulseSwap quote circuit opened: "+state.quoteNetworkError,"bad");
    }
    throw new Error("HTTP "+response.status+" "+detail);
