@@ -2814,6 +2814,7 @@ function loadHarvesterState(){
   selectedPoolAddress:saved.selectedPoolAddress||null,lastPollAt:Number(saved.lastPollAt)||0,poolError:saved.poolError||null,
   samplesByPool:saved.samplesByPool&&typeof saved.samplesByPool==="object"?saved.samplesByPool:{},
   ohlcvByPool:saved.ohlcvByPool&&typeof saved.ohlcvByPool==="object"?saved.ohlcvByPool:{},
+  ohlcvHourlyByPool:saved.ohlcvHourlyByPool&&typeof saved.ohlcvHourlyByPool==="object"?saved.ohlcvHourlyByPool:{},
   historyLoadedAt:Number(saved.historyLoadedAt)||0,historyStatus:saved.historyStatus||"Not loaded",
   historyErrors:Array.isArray(saved.historyErrors)?saved.historyErrors:[],backtests:saved.backtests&&typeof saved.backtests==="object"?saved.backtests:{},
   backtestAt:Number(saved.backtestAt)||0,backtestStatus:saved.backtestStatus||"Not run",
@@ -2828,8 +2829,9 @@ function persistHarvester(){
  try{
   const sampleCopy={};Object.keys(h.samplesByPool||{}).slice(0,10).forEach(k=>sampleCopy[k]=(h.samplesByPool[k]||[]).slice(-720));
   const historyCopy={};Object.keys(h.ohlcvByPool||{}).slice(0,4).forEach(k=>historyCopy[k]=h.ohlcvByPool[k]);
+  const hourlyHistoryCopy={};Object.keys(h.ohlcvHourlyByPool||{}).slice(0,4).forEach(k=>hourlyHistoryCopy[k]=h.ohlcvHourlyByPool[k]);
   const save={config:h.config,pools:(h.pools||[]).slice(0,30),selectedPoolAddress:h.selectedPoolAddress,lastPollAt:h.lastPollAt,
-   poolError:h.poolError,samplesByPool:sampleCopy,ohlcvByPool:historyCopy,historyLoadedAt:h.historyLoadedAt,
+   poolError:h.poolError,samplesByPool:sampleCopy,ohlcvByPool:historyCopy,ohlcvHourlyByPool:hourlyHistoryCopy,historyLoadedAt:h.historyLoadedAt,
    historyStatus:h.historyStatus,historyErrors:(h.historyErrors||[]).slice(-8),backtests:h.backtests,backtestAt:h.backtestAt,
    backtestStatus:h.backtestStatus,live:h.live};
   localStorage.setItem(HARVESTER_STORE_KEY,JSON.stringify(save));
@@ -2972,11 +2974,23 @@ async function loadPDaiHistory(force){
     if(unique.length<24)throw new Error("Only "+unique.length+" valid 15m candles returned");
     h.ohlcvByPool[key]={pairAddress:p.pairAddress,dexId:p.dexId,baseSymbol:p.baseSymbol,quoteSymbol:p.quoteSymbol,
      candles:unique.slice(-672),fetchedAt:Date.now(),source:"GeckoTerminal",timeframe:"15m",tokenAddress:PDAI_ADDRESS};
+    try{
+     const hourUrl=GECKO_API+"/networks/"+GECKO_NETWORK+"/pools/"+p.pairAddress+"/ohlcv/hour?aggregate=1&limit=1000&currency=usd&token="+PDAI_ADDRESS;
+     const hourRes=await fetchTimed(hourUrl,{headers:{"accept":"application/json;version=20230203"},cache:"no-store"},15000);
+     if(!hourRes.ok)throw new Error("GeckoTerminal hourly HTTP "+hourRes.status);
+     const hj=await hourRes.json(),hrows=hj&&hj.data&&hj.data.attributes&&hj.data.attributes.ohlcv_list||[];
+     const hc=hrows.map(v=>({ts:Number(v[0]),open:Number(v[1]),high:Number(v[2]),low:Number(v[3]),close:Number(v[4]),volumeUsd:Number(v[5])}))
+      .filter(v=>v.ts>0&&v.close>0&&Number.isFinite(v.close)).sort((a,b)=>a.ts-b.ts);
+     const hu=[],hs=new Set();hc.forEach(c=>{if(!hs.has(c.ts)){hs.add(c.ts);hu.push(c);}});
+     if(hu.length<24)throw new Error("Only "+hu.length+" valid hourly candles returned");
+     h.ohlcvHourlyByPool[key]={pairAddress:p.pairAddress,dexId:p.dexId,baseSymbol:p.baseSymbol,quoteSymbol:p.quoteSymbol,
+      candles:hu.slice(-1000),fetchedAt:Date.now(),source:"GeckoTerminal",timeframe:"1h",tokenAddress:PDAI_ADDRESS};
+    }catch(hourError){h.historyErrors.push(p.pairAddress+" hourly: "+String(hourError.message||hourError).slice(0,100));}
    }catch(e){h.historyErrors.push(p.pairAddress+": "+String(e.message||e).slice(0,120));}
    if(i<list.length-1)await sleep(1300);
   }
   h.historyLoadedAt=Date.now();
-  h.historyStatus=Object.keys(h.ohlcvByPool).length+" pools loaded · 15m bars";
+  h.historyStatus=Object.keys(h.ohlcvByPool).length+" pools loaded · 15m execution + 1h recovery bars";
   if(!Object.keys(h.ohlcvByPool).length)throw new Error(h.historyErrors.join(" | ")||"No historical OHLCV available");
   runPDaiBacktest();
  }finally{h.historyInFlight=false;persistHarvester();renderHarvester();refreshHandoff();}
@@ -3045,12 +3059,13 @@ function classifyHarvesterRegime(candles){
  const label=Math.abs(trendPct)>Math.max(2,rangePct*.45)?(trendPct>0?"UPTREND":"DOWNTREND"):flipRate>.48?"OSCILLATING":"MIXED";
  return {label,trendPct,flipRate,rangePct};
 }
-function harvesterCandleCoverage(candles){
+function harvesterCandleCoverage(candles,intervalSeconds){
  const a=(candles||[]).filter(c=>Number(c.close)>0&&Number(c.ts)>0).slice().sort((x,y)=>x.ts-y.ts);
  if(a.length<2)return {fromTs:a[0]&&a[0].ts,toTs:a[a.length-1]&&a[a.length-1].ts,hours:0,expectedBars:a.length,missingBars:0,coveragePct:100};
- const fromTs=Number(a[0].ts),toTs=Number(a[a.length-1].ts),span=Math.max(0,(toTs-fromTs)/900),expectedBars=Math.floor(span)+1;
+ const interval=Math.max(60,Number(intervalSeconds)||900);
+ const fromTs=Number(a[0].ts),toTs=Number(a[a.length-1].ts),span=Math.max(0,(toTs-fromTs)/interval),expectedBars=Math.floor(span)+1;
  let missingBars=0;
- for(let i=1;i<a.length;i++){const gap=(Number(a[i].ts)-Number(a[i-1].ts))/900;if(gap>1.5)missingBars+=Math.max(0,Math.round(gap)-1);}
+ for(let i=1;i<a.length;i++){const gap=(Number(a[i].ts)-Number(a[i-1].ts))/interval;if(gap>1.5)missingBars+=Math.max(0,Math.round(gap)-1);}
  return {fromTs,toTs,hours:(toTs-fromTs)/3600,expectedBars,missingBars,coveragePct:expectedBars?Math.min(100,a.length/expectedBars*100):100};
 }
 function analyzeHarvesterRecovery(candles){
@@ -3122,7 +3137,12 @@ function runPDaiBacktest(){
   }));
   grid.sort((a,b)=>b.excessVsHoldUsd-a.excessVsHoldUsd);
   base.optimizer=grid;base.bestGrid=grid[0]||null;
-  base.recoveryStudy=analyzeHarvesterRecovery(candles);
+  const hourlyRecord=h.ohlcvHourlyByPool&&h.ohlcvHourlyByPool[key],recoveryCandles=hourlyRecord&&hourlyRecord.candles&&hourlyRecord.candles.length>=24?hourlyRecord.candles:candles;
+  const recoveryInterval=hourlyRecord&&recoveryCandles===hourlyRecord.candles?3600:900;
+  const recoveryCoverage=harvesterCandleCoverage(recoveryCandles,recoveryInterval);
+  base.recoveryStudy=Object.assign({timeframe:recoveryInterval===3600?"1h":"15m",coverageHours:recoveryCoverage.hours,
+   expectedBars:recoveryCoverage.expectedBars,missingBars:recoveryCoverage.missingBars,coveragePct:recoveryCoverage.coveragePct},
+   analyzeHarvesterRecovery(recoveryCandles));
   const split=Math.floor(candles.length*.60),train=candles.slice(0,split),test=candles.slice(split);
   if(train.length>=48&&test.length>=24){
    const candidates=[],friction=Math.max(200,Number(cfg.roundTripFrictionBps)||200);
@@ -3240,14 +3260,14 @@ function harvesterReportRows(){
    " | sameEntry profitOnly pnl="+fmtUsd(q.finalNetUsd,2)+" vsHold="+fmtUsd(q.finalNetUsd-q.holdNetUsd,2)+" open="+q.openSlots:"WFO="+(w.error||"not available");
   return String(v.pairAddress||k)+" bars="+v.bars+" span="+Number(v.coverageHours||0).toFixed(1)+"h gaps="+v.missingBars+" coverage="+Number(v.coveragePct||0).toFixed(1)+"% regime="+r.label+" trend="+(r.trendPct===null?"n/a":Number(r.trendPct).toFixed(2)+"%")+
    " bestInSample="+(g?g.stepBps+"/"+g.targetBps+"bp PnL="+fmtUsd(g.finalNetUsd,2)+" endNAV="+fmtUsd(g.finalNavUsd,2)+" excessHold="+fmtUsd(g.excessVsHoldUsd,2)+" real="+fmtUsd(g.realizedNetUsd,2)+" unrl="+fmtUsd(g.unrealizedNetUsd,2)+" open="+g.openSlots:"n/a")+
-   " | "+wf+" | CORE/SATELLITE "+(cs||"not available")+" | RECOVERY "+recRows+" | "+xs.join(" ");
+   " | "+wf+" | CORE/SATELLITE "+(cs||"not available")+" | RECOVERY "+(v.recoveryStudy?v.recoveryStudy.timeframe+" "+Number(v.recoveryStudy.coverageHours||0).toFixed(0)+"h "+Number(v.recoveryStudy.coveragePct||0).toFixed(0)+"%cov "+recRows:"not available")+" | "+xs.join(" ");
  });
  return [
   "pDAI="+PDAI_ADDRESS+" pools="+(h.pools||[]).length+" eligible="+harvesterEligiblePools().length+" lastFetch="+(h.lastPollAt?new Date(h.lastPollAt).toISOString():"n/a")+" error="+(h.poolError||"none"),
   ...p,
   "LIVE 10-SLOT SHADOW: realized="+fmtUsd(lm.realized,4)+" unrealized="+fmtUsd(lm.unrealized,4)+" cash="+fmtUsd(lm.cash,2)+" costBasisOpen="+fmtUsd(lm.committed,2)+" open="+lm.open+"/10 NAV(mark)="+fmtUsd(lm.nav,2)+" cycles="+((h.live.closedTrades||[]).length),
   "MODEL: $100/10 slots/$10 initial; dip="+(Number(h.config.entryStepBps)/100)+"%; target="+(Number(h.config.targetNetBps)/100)+"% net; total round-trip friction="+h.config.roundTripFrictionBps+"bp; gas="+fmtUsd(h.config.gasRoundTripUsd,3)+" per completed cycle; profit-only live exits; no forced loss sale.",
-  "7D HISTORY: "+(h.historyStatus||"not loaded")+" candles="+Object.values(h.ohlcvByPool||{}).reduce((n,x)=>n+(x.candles||[]).length,0)+" fetched="+(h.historyLoadedAt?new Date(h.historyLoadedAt).toISOString():"n/a")+" errors="+(h.historyErrors||[]).join(" | "),
+  "HISTORY: "+(h.historyStatus||"not loaded")+" 15mCandles="+Object.values(h.ohlcvByPool||{}).reduce((n,x)=>n+(x.candles||[]).length,0)+" 1hCandles="+Object.values(h.ohlcvHourlyByPool||{}).reduce((n,x)=>n+(x.candles||[]).length,0)+" fetched="+(h.historyLoadedAt?new Date(h.historyLoadedAt).toISOString():"n/a")+" errors="+(h.historyErrors||[]).join(" | "),
   ...bt,
   "RECOVERY STUDY: independent peak-to-trough episodes at 1/2/5/10/20% pullbacks; count recovered/unresolved, median time-to-prior-peak, recovered within 24h, worst excursion. Historical close-only episodes; short/incomplete history cannot prove eventual recovery.",
   "CORE/SATELLITE: on unseen 40%, combine 0/25/50/75% passive hold core with training-selected dip-harvester satellite; compare ending NAV against 100% hold and 100% active harvester. Fresh $100 test, friction applied to core entry/exit and satellite.",
