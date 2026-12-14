@@ -1188,106 +1188,97 @@ function createHandoff(){
  const addr=v=>{const x=String(v||"");return x.length>18?x.slice(0,8)+"…"+x.slice(-6):x||"n/a";};
  const pct=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?"n/a":n(v,d)+"%";
  const sec=(title,rows)=>sections.push({title,rows:(rows||[]).filter(x=>x!==null&&x!==undefined&&String(x)!=="").map(String)});
- const vStats=PLATFORMS.map(p=>{const x=state.venueStats[p.id]||{};return p.id+":"+((x.accepted||0)+"/"+(x.requests||0))+" fail="+(x.failed||0)+" nr="+(x.noRoute||0)+" net="+(x.networkErrorCount||0)+" http="+(x.httpErrorCount||0)+" to="+(x.timeoutCount||0);});
- const leaders=(mr.leaders||[]).slice(0,10).map((x,i)=>
-  (i+1)+" "+x.symbol+" "+addr(x.address)+" px="+money(x.priceUsd,8)+" r1/r3/r5/r15="+[x.return1m,x.return3m,x.return5m,x.return15m].map(v=>pct(v,2)).join("/")+
-  " rel5="+pct(x.relativeStrength5m,2)+" TVLΣ="+money(x.liquidity,0)+" v5="+money(x.volume5m,0)+" B/S="+n(x.buys5m,0)+"/"+n(x.sells5m,0)+
-  " tx="+n(x.txns5m,0)+" bp="+n(x.buyPressure,2)+" pools/venues="+n(x.poolCount,0)+"/"+n(x.venueCount,0)+
-  " gates="+x.gatePasses+"/6"+(x.allSixCoreGates?" ALL6":"")+" "+x.signal+" best="+(x.bestPool?addr(x.bestPool.pair)+"@"+(x.bestPool.dex||"?"):"n/a")+
-  " OHLCV="+(x.ohlcvConfirmed?"fresh "+n(Number(x.ohlcvAgeMs)/1000,0)+"s":"none")
+ const vStats=PLATFORMS.map(p=>{const x=state.venueStats[p.id]||{};return p.id+":"+(x.accepted||0)+"/"+(x.requests||0)+"(nr"+(x.noRoute||0)+",net"+(x.networkErrorCount||0)+",http"+(x.httpErrorCount||0)+",to"+(x.timeoutCount||0)+")";}).join(" | ");
+ const leaders=(mr.leaders||[]).slice(0,8).map((x,i)=>
+  (i+1)+" "+x.symbol+" "+addr(x.address)+" px="+money(x.priceUsd,7)+" r1/r5="+[x.return1m,x.return5m].map(v=>pct(v,2)).join("/")+
+  " rel="+pct(x.relativeStrength5m,2)+" TVLΣ="+money(x.liquidity,0)+" v5="+money(x.volume5m,0)+" tx="+n(x.txns5m,0)+" bp="+n(x.buyPressure,2)+
+  " pools="+n(x.poolCount,0)+" gates="+x.gatePasses+"/6"+(x.allSixCoreGates?" ALL6":"")+" "+x.signal+" best="+(x.bestPool?addr(x.bestPool.pair)+"@"+(x.bestPool.dex||"?"):"n/a")+
+  " OHLCV="+(x.ohlcvConfirmed?n(Number(x.ohlcvAgeMs)/1000,0)+"s":"-")
  );
- const misses=(mr.nearMisses||[]).slice(0,8).map(x=>x.symbol+" "+addr(x.address)+" "+x.gatePasses+"/6 missing="+((x.gateMisses||[]).join(",")||"none; core gates passed, signal rule not triggered")+" r5="+pct(x.return5m)+" bp="+n(x.buyPressure,2)+" TVLΣ="+money(x.liquidity,0)+" v5="+money(x.volume5m,0));
- const cohorts=summarizeQuoteCohorts().slice(0,12).map(c=>c.token+" $"+c.sizeUsd+" n="+c.n+" raw50="+money(c.rawMedian,4)+" stress50="+money(c.stressMedian,4)+" raw+="+(c.positiveRaw||0)+"/"+c.n+" stress+="+(c.positiveStress||0)+"/"+c.n+" gas="+money(c.gasUsdMedian,5)+" ("+n(c.gasBpsMedian,1)+"bp) age="+n(c.ageMedian,1)+"s");
- const opps=(state.opportunities||[]).slice().sort((a,b)=>Number(b.netUsd)-Number(a.netUsd)).slice(0,8).map((o,i)=>
-  (i+1)+" "+o.token+" "+addr(o.tokenAddress)+" "+o.buyPlatform+"→"+o.sellPlatform+" $"+n(o.sizeUsd,2)+" raw="+money(o.rawNetUsd,5)+" net="+money(o.netUsd,5)+" "+n(o.netBps,1)+"bp gas="+n(o.gasPLS,4)+"PLS age="+n(o.quoteAgeSeconds,1)+"s fresh="+!!o.fresh+" booked="+!!o.booked+" "+String(o.status||"").slice(0,75)
+ const misses=(mr.nearMisses||[]).slice(0,6).map(x=>x.symbol+" "+addr(x.address)+" "+x.gatePasses+"/6 miss="+((x.gateMisses||[]).join(",")||"none; signal rule not met")+" r5="+pct(x.return5m)+" bp="+n(x.buyPressure,2)+" TVLΣ="+money(x.liquidity,0)+" v5="+money(x.volume5m,0));
+ const cohorts=summarizeQuoteCohorts().slice(0,8).map(c=>c.token+" $"+c.sizeUsd+" n="+c.n+" raw50="+money(c.rawMedian,4)+" stress50="+money(c.stressMedian,4)+" +raw/stress="+(c.positiveRaw||0)+"/"+(c.positiveStress||0)+" gas="+money(c.gasUsdMedian,5)+" "+n(c.gasBpsMedian,1)+"bp");
+ const opps=(state.opportunities||[]).slice().sort((a,b)=>Number(b.netUsd)-Number(a.netUsd)).slice(0,5).map((o,i)=>
+  (i+1)+" "+o.token+" "+addr(o.tokenAddress)+" "+o.buyPlatform+"→"+o.sellPlatform+" $"+n(o.sizeUsd,2)+" net="+money(o.netUsd,5)+" "+n(o.netBps,1)+"bp gas="+n(o.gasPLS,3)+"PLS age="+n(o.quoteAgeSeconds,1)+"s fresh="+!!o.fresh+" booked="+!!o.booked
  );
- const stable=(state.stableSweepSummary&&state.stableSweepSummary.pairs||[]).map(x=>x.from+"→"+x.to+" "+x.status+" quotes="+(x.quoteAccepted||x.accepted||"n/a")+" raw="+money(x.rawNetUsd,4)+" net="+money(x.netUsd,4));
- const routes=(state.routeAudits||[]).slice(-4).reverse().map(a=>
+ const stable=(state.stableSweepSummary&&state.stableSweepSummary.pairs||[]).map(x=>x.from+"→"+x.to+" "+x.status+" q="+(x.quoteAccepted||x.accepted||"n/a")+" net="+money(x.netUsd,4));
+ const routes=(state.routeAudits||[]).slice(-2).reverse().map(a=>
   (a.token||"route")+" $"+n(a.sizeUsd,2)+" raw="+money(a.rawNetUsd,5)+" stress="+(a.stressCases||[]).map(x=>money(x.netUsd,4)).join("/")+
   " buy="+(a.buy&&a.buy.route&&a.buy.route.venues||[]).join("/")+" sell="+(a.sell&&a.sell.route&&a.sell.route.venues||[]).join("/")+
-  " overlap="+(a.routeOverlap&&a.routeOverlap.classification||"unknown")+" reasons="+(a.reasons||[]).join(";")
+  " overlap="+(a.routeOverlap&&a.routeOverlap.classification||"unknown")+" why="+(a.reasons||[]).join(";")
  );
- const actors=(hf.actors||[]).map(a=>a.label+" "+a.address+" in="+n(a.inAmount,3)+" out="+n(a.outAmount,3)+" net="+n(a.net===undefined?a.inAmount-a.outAmount:a.net,3)+" tx="+(a.txCount||0)+" cnt="+(a.inCount||0)+"/"+(a.outCount||0));
- const rawEvents=(hf.rawEvents||[]).slice().sort((a,b)=>Number(b.amount||0)-Number(a.amount||0)).slice(0,6).map(e=>
-  "blk="+e.blockNumber+" log="+e.logIndex+" amt="+n(e.amount,4)+" "+addr(e.from)+"→"+addr(e.to)+" tx="+String(e.transactionHash||"")
+ const actors=(hf.actors||[]).map(a=>a.label+" "+a.address+" in="+n(a.inAmount,2)+" out="+n(a.outAmount,2)+" net="+n(a.net===undefined?a.inAmount-a.outAmount:a.net,2)+" tx="+(a.txCount||0)+" cnt="+(a.inCount||0)+"/"+(a.outCount||0));
+ const rawEvents=(hf.rawEvents||[]).slice().sort((a,b)=>Number(b.amount||0)-Number(a.amount||0)).slice(0,4).map(e=>
+  "blk="+e.blockNumber+" log="+e.logIndex+" amt="+n(e.amount,3)+" "+addr(e.from)+"→"+addr(e.to)+" tx="+String(e.transactionHash||"")
  );
- const poolRows=(mb.rows||[]).slice(0,8).map(x=>addr(x.pair)+" "+x.dexId+" TVL="+money(x.liquidity,0)+" v5="+money(x.volume5m,0)+" tx="+(x.txns5m||0)+" px="+n(x.price,8));
- const flowEdges=(intel.flowGraph&&intel.flowGraph.directEdges||[]).slice(0,6).map(x=>x.from+"→"+x.to+":"+x.count);
- const eventLines=(state.events||[]).slice(0,10).reverse().map(e=>new Date(e.at).toISOString().slice(11,19)+" "+e.msg);
- const errs=[...(mr.lastGeckoErrors||[]),...(state.errors||[]).slice(-10)].filter(Boolean).slice(0,16);
- const forward=[1,3,5].map(k=>{const x=marketLeaderSummary(k);return k+"m n="+x.n+" gross/net100/200/300="+[x.gross,x.net100,x.net200,x.net300].map(v=>pct(v,3)).join("/");});
- const candidates=(state.candidates||[]).slice(0,6).map(x=>x.symbol+" "+addr(x.address)+" px="+money(x.priceUsd,8)+" TVLΣ="+money(x.liquidity,0)+" decimals="+(x.decimals??"n/a")+" signal="+(x.marketSignal||"n/a"));
+ const poolRows=(mb.rows||[]).slice(0,5).map(x=>addr(x.pair)+" "+x.dexId+" TVL="+money(x.liquidity,0)+" v5="+money(x.volume5m,0)+" tx="+(x.txns5m||0));
+ const flowEdges=(intel.flowGraph&&intel.flowGraph.directEdges||[]).slice(0,5).map(x=>x.from+"→"+x.to+":"+x.count);
+ const eventLines=(state.events||[]).slice(0,6).reverse().map(e=>new Date(e.at).toISOString().slice(11,19)+" "+e.msg);
+ const errs=[...(mr.lastGeckoErrors||[]),...(state.errors||[]).slice(-8)].filter(Boolean).slice(0,10);
+ const forward=[1,3,5].map(k=>{const x=marketLeaderSummary(k);return k+"m n="+x.n+" gross/100/200/300="+[x.gross,x.net100,x.net200,x.net300].map(v=>pct(v,3)).join("/");});
+ const candidates=(state.candidates||[]).slice(0,4).map(x=>x.symbol+" "+addr(x.address)+" px="+money(x.priceUsd,7)+" TVLΣ="+money(x.liquidity,0)+" dec="+(x.decimals??"n/a")+" "+(x.marketSignal||"n/a"));
  const experiments=[
-  "PLS/ETH corr="+n((intel.correlation||{}).corr,3)+" n="+((intel.correlation||{}).n||0)+" lag="+((intel.correlation||{}).lagSeconds??"n/a")+"s status="+((intel.correlation||{}).status||"n/a"),
-  "Direct WPLS/PLSX ratio="+n((intel.directTether||{}).ratio,8)+" verified/indexed="+((intel.directTether||{}).verifiedCount||0)+"/"+((intel.directTether||{}).indexedCount||0),
-  "On-chain tether reserves="+((intel.directTetherOnchain||{}).successful||0)+"/"+((intel.directTetherOnchain||{}).checked||0)+" median="+n((intel.directTetherOnchain||{}).medianRatio,8)+" discrepancy="+n((intel.directTetherOnchain||{}).dexDiscrepancyBps,1)+"bp",
-  "Dispersion="+n(intel.dispersionBps,1)+"bp weightedMedian="+n(intel.weightedMedianPrice,10)+" topPoolShare="+pct((intel.topPoolShare||0)*100,1)+" active="+(intel.activePools||0)+"/"+(intel.pricePoolCount||0),
-  "DAI flow velocity="+n((intel.flowVelocity||{}).logsPer100Blocks,2)+" logs/100 blocks windows="+((intel.flowVelocity||{}).baselineWindows||0)+" z="+n((intel.flowVelocity||{}).zScore,2),
-  "Quote resilience="+(state.umbraStats.lastErrorClass||"n/a")+" streak="+(state.umbraStats.networkStreak||0)+" classes="+JSON.stringify(state.umbraStats.failureClassCounts||{})
+  "PLS/ETH corr="+n((intel.correlation||{}).corr,3)+" n="+((intel.correlation||{}).n||0)+" lag="+((intel.correlation||{}).lagSeconds??"n/a")+"s "+((intel.correlation||{}).status||"n/a"),
+  "WPLS/PLSX ratio="+n((intel.directTether||{}).ratio,8)+" verified/indexed="+((intel.directTether||{}).verifiedCount||0)+"/"+((intel.directTether||{}).indexedCount||0),
+  "On-chain reserves="+((intel.directTetherOnchain||{}).successful||0)+"/"+((intel.directTetherOnchain||{}).checked||0)+" ratio="+n((intel.directTetherOnchain||{}).medianRatio,8)+" discrepancy="+n((intel.directTetherOnchain||{}).dexDiscrepancyBps,1)+"bp",
+  "Pool dispersion="+n(intel.dispersionBps,1)+"bp wMedian="+n(intel.weightedMedianPrice,10)+" topShare="+pct((intel.topPoolShare||0)*100,1)+" active="+(intel.activePools||0)+"/"+(intel.pricePoolCount||0),
+  "DAI velocity="+n((intel.flowVelocity||{}).logsPer100Blocks,2)+" logs/100 blocks windows="+((intel.flowVelocity||{}).baselineWindows||0)+" z="+n((intel.flowVelocity||{}).zScore,2)
  ];
  sec("RUN",[
   "HUNTER X "+BUILD+" | FULL CHAT REPORT",
   "RUN="+(state.runId||"not-started")+" STATUS="+state.sessionStatus+" STAGE="+state.currentStage+" START="+(state.startedAt?new Date(state.startedAt).toISOString():"n/a")+" END="+(state.endedAt?new Date(state.endedAt).toISOString():"n/a")+" FAILURE="+(state.failureReason||"none"),
-  "CHAIN=369 RPC="+state.rpc.name+" latency="+n(state.rpc.latency,0)+"ms block="+(state.headStart||"n/a")+"→"+(state.headNow||"n/a"),
-  "PORTFOLIO=$100 baseline PLS/USD="+n(state.plsUsd,10)+" "+state.priceConfidence+" sources="+(state.priceSources||[]).length+" initial/currentPLS="+n(state.initialPls,4)+"/"+n(state.plsBalance,4)+" NAV="+money(state.navUsd,4)+" marketPnL="+money(state.marketPnlUsd,4)+" strategyPnL="+money(state.strategyPnlUsd,4)+" gas="+n(state.gasSpentPls,8)+" PLS"
+  "CHAIN=369 RPC="+state.rpc.name+" "+n(state.rpc.latency,0)+"ms block="+(state.headStart||"n/a")+"→"+(state.headNow||"n/a"),
+  "PORTFOLIO=$100 PLS/USD="+n(state.plsUsd,10)+" "+state.priceConfidence+" src="+(state.priceSources||[]).length+" initial/currentPLS="+n(state.initialPls,3)+"/"+n(state.plsBalance,3)+" NAV="+money(state.navUsd,4)+" marketPnL="+money(state.marketPnlUsd,4)+" strategyPnL="+money(state.strategyPnlUsd,4)+" gas="+n(state.gasSpentPls,6)+"PLS"
  ]);
  sec("DISCOVERY + FEEDS",[
-  "DEX pools="+state.pairs.length+" codeValidated="+state.verifiedPools.length+" factoryPools="+(state.factoryPools||[]).length+" candidates="+(state.candidates||[]).length+" discovery="+state.discoveryStatus,
-  "Factory logs/unique/dupes/strict="+(fs.logs||0)+"/"+(fs.unique||0)+"/"+(fs.duplicates||0)+"/"+(fs.validated||0)+" checked="+(fs.checked||0)+" range="+(fs.fromBlock||"n/a")+"-"+(fs.toBlock||"n/a")+" cursor="+(state.factoryScanHead||"n/a"),
-  "Gecko top/new/trend5m/trend1h="+[mr.topPoolCount,mr.newPoolCount,mr.trending5mCount,mr.trending1hCount].map(x=>x||0).join("/")+" DEX batch assets/pairs/calls="+[mr.dexBatchAssets,mr.dexBatchPairs,mr.dexBatchCalls].map(x=>x||0).join("/")+" pairs="+state.pairs.length+" assets="+(mr.universe||[]).length+" samples="+(mr.runSamples||0),
-  "OHLCV current fetch pools/candles="+(mr.ohlcvPoolCount||0)+"/"+(mr.ohlcvCandleCount||0)+" fresh universe assets="+(mr.ohlcvFreshUniverseCount||0)+" stale assets="+(mr.ohlcvStaleUniverseCount||0)+" errors="+(mr.lastGeckoErrors||[]).filter(x=>x.indexOf("OHLCV")===0).length,
-  "Quote service="+state.quoteApiState+" requests="+state.totalQuoteRequests+" accepted="+state.acceptedQuotes+" failed/noRoute="+state.rejectedQuotes+" acceptance="+pct(state.totalQuoteRequests?state.acceptedQuotes/state.totalQuoteRequests*100:null,1),
-  "Umbra="+state.umbraStats.accepted+"/"+state.umbraStats.requests+" accepted failures="+state.umbraStats.failed+" last="+state.umbraStats.last+" class="+(state.umbraStats.lastErrorClass||"n/a")+" HTTP="+(state.umbraStats.lastHttpStatus||"n/a")+" latency="+n(state.umbraStats.lastLatencyMs,0)+"ms circuit="+!!state.umbraCircuitOpen+" detail="+String(state.umbraStats.lastError||"").slice(0,120)
+  "DEX pools="+state.pairs.length+" verified="+state.verifiedPools.length+" factoryNew="+(state.factoryPools||[]).length+" candidates="+(state.candidates||[]).length+" status="+state.discoveryStatus,
+  "Factory logs/new/dupes/strict="+(fs.logs||0)+"/"+(fs.unique||0)+"/"+(fs.duplicates||0)+"/"+(fs.validated||0)+" checked="+(fs.checked||0)+" blocks="+(fs.fromBlock||"n/a")+"-"+(fs.toBlock||"n/a"),
+  "Gecko top/new/tr5m/tr1h="+[mr.topPoolCount,mr.newPoolCount,mr.trending5mCount,mr.trending1hCount].map(x=>x||0).join("/")+" DEX rotate="+[mr.dexBatchAssets,mr.dexBatchPairs,mr.dexBatchCalls].map(x=>x||0).join("/")+" assets="+(mr.universe||[]).length+" samples="+(mr.runSamples||0),
+  "OHLCV lastFetch="+(mr.ohlcvPoolCount||0)+"/"+(mr.ohlcvCandleCount||0)+" freshUniverse="+(mr.ohlcvFreshUniverseCount||0)+" staleUniverse="+(mr.ohlcvStaleUniverseCount||0)+" errors="+(mr.lastGeckoErrors||[]).filter(x=>x.startsWith("OHLCV")).length,
+  "Quotes="+state.quoteApiState+" req/ok/fail="+state.totalQuoteRequests+"/"+state.acceptedQuotes+"/"+state.rejectedQuotes+" accepted%="+pct(state.totalQuoteRequests?state.acceptedQuotes/state.totalQuoteRequests*100:null,1),
+  "Umbra="+state.umbraStats.accepted+"/"+state.umbraStats.requests+" accepted fail="+state.umbraStats.failed+" "+(state.umbraStats.lastErrorClass||state.umbraStats.last)+" HTTP="+(state.umbraStats.lastHttpStatus||"n/a")+" "+n(state.umbraStats.lastLatencyMs,0)+"ms circuit="+!!state.umbraCircuitOpen+" detail="+String(state.umbraStats.lastError||"").slice(0,80)
  ]);
- sec("MARKET + GATE AUDIT",[
-  "Breadth is WPLS-linked pools only: pools="+(mb.pools||0)+" venues="+(mb.venues||0)+" WPLS-pool TVLΣ="+money(mb.totalLiquidityUsd,0)+" 5mVol="+money(mb.totalVolume5mUsd,0)+" 5mTx="+(mb.totalTxns5m||0)+" active="+(mb.activePools||0),
-  "Universe="+(ga.universe||0)+" pass liquidity="+(ga.liquidityPass||0)+" volume="+(ga.volumePass||0)+" activity="+(ga.activityPass||0)+" movement="+(ga.movementPass||0)+" pressure="+(ga.pressurePass||0)+" ALL SIX CORE GATES="+(ga.allSixGates??ga.fullyPassed??0)+" signal rules triggered="+(ga.signalCount??(mr.signals||[]).length),
-  "Gate definitions: pool-TVL sum≥$10k; 5m volume≥$250; txns≥6; abs5m move≥0.35%; buy/sell-count pressure≥0.10; ≥2 pools or pool-TVL sum≥$50k. Buy pressure is txn-count proxy, not signed flow.",
-  "Liquidity scope: each asset TVLΣ sums unique indexed pool TVL containing it; WPLS breadth only sums WPLS-linked pools. Asset TVLΣ values overlap and are not comparable to the WPLS subset or token-side reserves.",
-  "Top WPLS-linked pools: "+(poolRows.join(" | ")||"none")
+ sec("MARKET + GATES",[
+  "WPLS-linked breadth: pools="+(mb.pools||0)+" venues="+(mb.venues||0)+" TVLΣ="+money(mb.totalLiquidityUsd,0)+" v5="+money(mb.totalVolume5mUsd,0)+" tx5="+(mb.totalTxns5m||0)+" active="+(mb.activePools||0),
+  "Universe="+(ga.universe||0)+" gate pass liq/vol/tx/move/pressure="+[ga.liquidityPass,ga.volumePass,ga.activityPass,ga.movementPass,ga.pressurePass].map(x=>x||0).join("/")+" all6="+(ga.allSixGates??ga.fullyPassed??0)+" signals="+(ga.signalCount??(mr.signals||[]).length)+" OHLCVfresh="+(ga.ohlcvConfirmed||0),
+  "Core rules: pool TVL sum≥$10k; v5≥$250; tx≥6; abs5m≥.35%; buy/sell-count pressure≥.10; ≥2 pools or TVL sum≥$50k. Buy pressure is tx-count proxy.",
+  "TVLΣ sums unique indexed pool TVLs containing each token; pools overlap across token totals. Breadth above counts only WPLS-linked pools; these values are not comparable.",
+  "Top WPLS pools: "+poolRows.join(" | ")
  ]);
- sec("TOP LEADERS (token identifiers + metrics)",leaders);
- sec("NEAR MISSES (core-gate misses vs signal rules)",misses);
- sec("VENUE ACCEPTANCE / FAILURE LEDGER",vStats);
- sec("QUOTE ECONOMICS COHORTS",cohorts);
- sec("PROPOSED ROUND-TRIP EDGES (quote-only, not fills)",opps);
- sec("LATEST ROUTE AUDITS",routes);
- sec("STABLE/STABLE MATRIX",stable);
- sec("CANDIDATES SENT TO QUOTE SWEEP",candidates);
- sec("FORWARD MARK TESTS",[
-  forward.join(" | "),
-  "Mark-price outcomes only; horizons overlap and leader observations repeat across minute snapshots. n is observation count, not independent trade count.",
-  "Paper book: closed="+(ps.closed||0)+" open="+(ps.open||0)+" exposure="+money(ps.exposureUsd,2)+" net100/200/300="+[ps.net100,ps.net200,ps.net300].map(x=>money(x,4)).join("/")+" win100="+pct(ps.winRate100,1)+"; simulated marks are not executable fills."
- ]);
- sec("DAI TRANSFER FLOW / ROUTE NODES",[
-  "Token="+(hf.symbol||"DAI")+"/"+DAI+" decimals="+(hf.decimals??"n/a")+" blocks="+(hf.fromBlock||"n/a")+"-"+(hf.toBlock||"n/a")+" logs="+(hf.logCount||0)+" rawEvents="+((hf.rawEvents||[]).length)+" truncated="+!!hf.rawEventsTruncated+" scannedAt="+(hf.scannedAt||"n/a"),
+ sec("LEADERS",leaders);
+ sec("NEAR MISSES",misses);
+ sec("VENUE ACCEPTANCE / FAILURES",[vStats]);
+ sec("DAI FLOW / MONITORED NODES",[
+  "Token="+(hf.symbol||"DAI")+" "+DAI+" dec="+(hf.decimals??"n/a")+" blocks="+(hf.fromBlock||"n/a")+"-"+(hf.toBlock||"n/a")+" logs="+(hf.logCount||0)+" raw="+((hf.rawEvents||[]).length)+" truncated="+!!hf.rawEventsTruncated,
   ...actors,
-  "Same-tx direct monitored edges: "+(flowEdges.join(" | ")||"none")+"; co-touch="+((intel.flowGraph&&intel.flowGraph.coTouchPairs||[]).slice(0,5).map(x=>x.from+"-"+x.to+":"+x.count).join(" | ")||"none"),
+  "Same-tx edges="+(flowEdges.join(" | ")||"none")+" coTouch="+((intel.flowGraph&&intel.flowGraph.coTouchPairs||[]).slice(0,4).map(x=>x.from+"-"+x.to+":"+x.count).join(" | ")||"none"),
   ...rawEvents
  ]);
- sec("FIVE INTELLIGENCE EXPERIMENTS",experiments);
- sec("DIAGNOSTICS / ERRORS",errs);
- sec("RECENT EVENTS",eventLines);
- sec("INTERPRETATION / LIMITS",[
-  "Sequential platform-family quotes are not atomic and do not identify underlying pool paths. Taxes, transfer restrictions, pool disjointness and executable fills remain unverified. Gas is estimated, not paid.",
-  "Current quote test applies a further 1% output haircut plus quoted gas; a positive quote-only value is not realized profit.",
-  "No wallet, keys, signatures, approvals or broadcasts. NAV tracks the untouched PLS baseline; strategy PnL is not realized profit."
+ sec("FORWARD TEST + PAPER BOOK",[
+  forward.join(" | "),
+  "Overlapping mark-price windows; repeated leader sampling means n is observations, not independent trades.",
+  "Paper closed/open="+(ps.closed||0)+"/"+(ps.open||0)+" exposure="+money(ps.exposureUsd,2)+" net100/200/300="+[ps.net100,ps.net200,ps.net300].map(x=>money(x,4)).join("/")+" win100="+pct(ps.winRate100,1)
  ]);
- const out=["HUNTER X "+BUILD+" | FULL CHAT REPORT"];
- let clipped=false;
+ sec("QUOTE ECONOMICS",cohorts);
+ sec("ROUND-TRIP EDGES (not booked)",opps);
+ sec("LATEST ROUTE AUDITS",routes);
+ sec("STABLE MATRIX",stable);
+ sec("QUOTE CANDIDATES",candidates);
+ sec("FIVE INTELLIGENCE EXPERIMENTS",experiments);
+ sec("DIAGNOSTICS",errs);
+ sec("RECENT EVENTS",eventLines);
+ sec("CRITICAL LIMITS",[
+  "Sequential platform-family quotes are non-atomic; exact pool paths, pool disjointness, token taxes, transfer restrictions and fills remain unverified. Gas is estimate, not paid.",
+  "Round-trip quote model applies a further 1% output haircut plus quoted gas; positive quote-only value is not realized profit. No live trades or wallet interactions."
+ ]);
+ const out=["HUNTER X "+BUILD+" | FULL CHAT REPORT"];let clipped=false;
  for(const section of sections){
   const block="\n["+section.title+"]\n"+section.rows.join("\n"),current=out.join("\n");
   if(current.length+block.length<=maxChars){out.push(block);continue;}
   const room=maxChars-current.length-40;
-  if(room>section.title.length+8){
-   let partial="\n["+section.title+" · PARTIAL]\n";
-   for(const row of section.rows){const next=partial+row+"\n";if(partial.length+next.length>room)break;partial=next;}
-   if(partial.length>section.title.length+5)out.push(partial.trimEnd());
-  }
+  if(room>section.title.length+8){let partial="\n["+section.title+" · PARTIAL]\n";for(const row of section.rows){const next=partial+row+"\n";if(partial.length+next.length>room)break;partial=next;}if(partial.length>section.title.length+5)out.push(partial.trimEnd());}
   clipped=true;break;
  }
- let text=out.join("\n");
- if(clipped)text+="\n[REPORT CAPPED AT "+maxChars+" CHARS; lower-priority sections omitted.]";
+ let text=out.join("\n");if(clipped)text+="\n[REPORT CAPPED AT "+maxChars+" CHARS; lower-priority sections omitted.]";
  return text.slice(0,maxChars);
 }
 function refreshHandoff(){
