@@ -578,7 +578,7 @@ async function quoteSweep(){
   for(const size of sizes){
    if(!state.running||Date.now()>state.startedAt+590000){busy=false;return;}
    await quoteRoundTrip(token,size);
-   if(state.quoteCircuitOpen)break;
+   if(state.umbraCircuitOpen)break;
   }
   if(state.quoteCircuitOpen)break;
  }
@@ -735,7 +735,7 @@ function createHandoff(){
  lines.push("CRITICAL LIMITS: Umbra /quote provides route simulation and venue legs, but the two legs are still sequential quotes, not an atomic arbitrage transaction. Pool state can move between them. Umbra gas is a gas estimate/reserve, not a paid receipt. Quote-only edges are never credited to NAV.");
  lines.push("STRATEGY RESULT: V1.2.0 remains read-only. No fills are booked; NAV reflects only the untraded PLS holding. Potential edges require full simulation, tax verification, fresh quotes and venue-disjoint provenance, and still are not realised profit.");
  lines.push("");
- lines.push("READINESS: RPC="+(state.rpc.ok?"PASS":"FAIL")+" | PLS/USD="+(state.plsUsd?"PASS":"FAIL")+" | pair discovery="+(state.pairs.length?"PARTIAL/PASS":"FAIL")+" | quote API="+(state.acceptedQuotes?"RESPONDING":"NOT VERIFIED")+" | transfer-tax="+ "OPEN" +" | atomic execution="+ "NOT IMPLEMENTED");
+ lines.push("READINESS: RPC="+(state.rpc.ok?"PASS":"FAIL")+" | PLS/USD="+(state.plsUsd?"PASS":"FAIL")+" | pair discovery="+(state.pairs.length?"PARTIAL/PASS":"FAIL")+" | Umbra /quote="+state.umbraStats.accepted+"/"+state.umbraStats.requests+" | transfer-tax="+(state.latestRouteAudit&&state.latestRouteAudit.taxVerified?"CHECKED ON LAST ROUTE":"OPEN")+" | atomic execution=NOT IMPLEMENTED");
  lines.push("EVENTS:");
  state.events.slice(0,12).reverse().forEach(e=>lines.push(new Date(e.at).toISOString().slice(11,19)+" "+e.msg));
  if(state.errors.length)lines.push("TOP ERRORS: "+state.errors.slice(-8).join(" || "));
@@ -808,7 +808,7 @@ async function runSession(){
   flowTimer=setInterval(()=>{if(state.running)scanHistoricalFlow();},120000);
   while(state.running){
    if(!state.umbraCircuitOpen)await quoteSweep();
-   if(state.running)await sleep(state.quoteCircuitOpen?10000:1500);
+   if(state.running)await sleep(state.umbraCircuitOpen?10000:1500);
   }
  }catch(e){
   state.sessionStatus="failed";state.running=false;state.endedAt=Date.now();
@@ -910,7 +910,7 @@ function quoteIsFullSimulation(q) {
   return verificationStatus(q) === "ExecuteSim" && !!(q && (q.amountOut || q.expectedOut));
 }
 function quoteIsUsable(q) {
-  if (!q || q.reasonRefuses === true) return false;
+  if (!q || q.reasonRefuses === true || (q.verification && q.verification.reasonRefuses === true)) return false;
   const out = q.expectedOut || q.netOut || "";
   try { return BigInt(out) > 0n; } catch(e) { return false; }
 }
