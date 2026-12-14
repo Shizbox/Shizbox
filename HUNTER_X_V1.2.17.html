@@ -175,7 +175,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
       <textarea id="handoffText" class="handoff" readonly placeholder="The compact chat capsule is assembled automatically after the scan."></textarea>
       <div class="actions" style="margin-top:10px">
         <button class="btn primary" id="copyBtn">Copy Chat Capsule</button>
-        <button class="btn secondary" id="nextPartBtn">Copy Next Evidence Part</button>
+        <button class="btn secondary" id="nextPartBtn" disabled>Copy Next Evidence Part</button>
         <button class="btn secondary" id="resetPartsBtn">Reset Parts</button>
       </div>
       <div class="count" id="chatPartStatus" style="margin-top:10px">Full evidence is divided into pasteable text parts.</div>
@@ -1378,7 +1378,7 @@ async function sha256Hex(text){
 async function runSession(){
  if(state.running||busy)return;
  $("startBtn").disabled=true;$("startBtn").textContent="Initializing…";
- state.errors=[];state.events=[];state.opportunities=[];state.history=[];state.lastBundleMeta=null;resetChatEvidenceParts();if(state.intelligence){state.intelligence.runSamples=[];state.intelligence.runId=null;}state.routeAudits=[];state.latestRouteAudit=null;state.umbraStats={requests:0,accepted:0,failed:0,last:"Not tested",lastError:null,failureClassCounts:{}};state.quoteFallbackStats={requests:0,acceptedRoundTrips:0,failed:0};state.umbraCircuitOpen=false;state.umbraProbeDone=false;state.historicalFlow=null;state.historicalFlowHistory=loadFlowMemory();umbraLastAt=0;state.venueObservations=[];state.stableRouteAudits=[];state.stableSweepDone=false;state.stableSweepSummary=null;state.venueStats={};PLATFORMS.forEach(p=>state.venueStats[p.id]={requests:0,accepted:0,failed:0,noRoute:0,httpErrorCount:0,networkErrorCount:0,timeoutCount:0,rateLimitCount:0,last:"Not tested"});state.totalQuoteRequests=0;state.acceptedQuotes=0;state.rejectedQuotes=0;state.headStart=null;state.headNow=null;state.initialPls=0;state.plsBalance=0;state.navUsd=null;state.startPlsUsd=null;state.strategyPnlUsd=0;state.marketPnlUsd=0;state.gasSpentPls=0;state.sessionStatus="preflight";
+ state.errors=[];state.events=[];state.opportunities=[];state.history=[];state.lastBundleMeta=null;resetChatEvidenceParts();state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);state.currentRunBuild=BUILD;state.startedAt=null;state.endedAt=null;if(state.intelligence){state.intelligence.runSamples=[];state.intelligence.runId=null;}state.routeAudits=[];state.latestRouteAudit=null;state.umbraStats={requests:0,accepted:0,failed:0,last:"Not tested",lastError:null,failureClassCounts:{}};state.quoteFallbackStats={requests:0,acceptedRoundTrips:0,failed:0};state.umbraCircuitOpen=false;state.umbraProbeDone=false;state.historicalFlow=null;state.historicalFlowHistory=loadFlowMemory();umbraLastAt=0;state.venueObservations=[];state.stableRouteAudits=[];state.stableSweepDone=false;state.stableSweepSummary=null;state.venueStats={};PLATFORMS.forEach(p=>state.venueStats[p.id]={requests:0,accepted:0,failed:0,noRoute:0,httpErrorCount:0,networkErrorCount:0,timeoutCount:0,rateLimitCount:0,last:"Not tested"});state.totalQuoteRequests=0;state.acceptedQuotes=0;state.rejectedQuotes=0;state.headStart=null;state.headNow=null;state.initialPls=0;state.plsBalance=0;state.navUsd=null;state.startPlsUsd=null;state.strategyPnlUsd=0;state.marketPnlUsd=0;state.gasSpentPls=0;state.sessionStatus="preflight";
  log("HUNTER X "+BUILD+" preflight started · runtime "+location.pathname,"info");setStatus("PREFLIGHT · READ ONLY","good");
  try{
   state.currentStage="RPC verification";await probeRpc();
@@ -1393,7 +1393,6 @@ async function runSession(){
    log("Paper baseline initialized: $100 = "+fmtNum(state.initialPls,4)+" PLS at "+fmtUsd(state.startPlsUsd,8),"good");
   }
   state.preflightComplete=true;state.currentStage="10-minute quote observation";
-  state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
   state.startedAt=Date.now();state.currentRunBuild=BUILD;state.endedAt=null;state.running=true;state.sessionStatus="running";state.elapsedMs=0;
   $("startBtn").textContent="Scan running…";$("stopBtn").disabled=false;setStatus("LIVE · 10:00 OBSERVATION","good");
   log("10-minute observation window started · run "+state.runId,"good");
@@ -1441,6 +1440,7 @@ function finishSession(status){
  refreshHandoff();renderAll();
 }
 $("startBtn").addEventListener("click",runSession);
+$("nextPartBtn").disabled=!state.runId;
 $("stopBtn").addEventListener("click",()=>finishSession("stopped by user"));
 $("researchBtn").addEventListener("click",()=>window.open("./HUNTER_X_V1.0.2_RENDERGRAPH_GLOBALFIX.html","_blank","noopener"));
 $("copyBtn").addEventListener("click",copyHandoff);
