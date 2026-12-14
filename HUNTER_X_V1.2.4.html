@@ -426,22 +426,17 @@ function parseFactoryLog(logItem,kind,name){
   return {pairAddress:pool,baseToken:{address:token0,symbol:"?"+short(token0),name:"Factory token"},quoteToken:{address:token1,symbol:"?"+short(token1),name:"Factory token"},dexId:name,liquidity:{usd:0},sources:["Factory:"+name],createdBlock:hexNum(logItem.blockNumber),validation:"FACTORY EVENT"};
  }catch(e){return null;}
 }
+const FACTORY_CURSOR_KEY="hunterx-factory-scan-cursor-v1";
 async function scanFactoryEvents(){
- if(!state.rpc.ok||!state.headNow)return;
- const from=Math.max(0,state.headNow-650);
- let n=0;
- for(const f of FACTORIES){
-  try{
-   const logs=await rpc("eth_getLogs",[{address:f.address,fromBlock:toHex(from),toBlock:toHex(state.headNow)}],11000);
-   for(const li of logs||[]){
-    const p=parseFactoryLog(li,f.kind,f.name);
-    if(p){addPair(p,"Factory:"+f.name);state.factoryPools.push(p);n++;}
-   }
-  }catch(e){state.errors.push("Factory "+f.name+": "+String(e.message||e));}
- }
- state.factoryScanHead=state.headNow;
- if(n)log("Factory event scan found "+n+" recent pool creation event(s)","good");
- renderAll();
+ if(!state.rpc.ok||!state.headNow)return;let saved=0;try{saved=Number(localStorage.getItem(FACTORY_CURSOR_KEY)||0);}catch(e){}
+ const prior=Math.max(Number(saved)||0,Number(state.factoryScanHead)||0),from=prior>0?prior+1:Math.max(0,Number(state.headNow)-650);if(from>Number(state.headNow))return;
+ const known=new Set((state.factoryPools||[]).map(p=>String(p.pairAddress||'').toLowerCase())),fresh=[];let logsSeen=0,duplicates=0,allOk=true;
+ for(const factory of FACTORIES){try{const logs=await rpc('eth_getLogs',[{address:factory.address,fromBlock:toHex(from),toBlock:toHex(state.headNow)}],11000);for(const li of logs||[]){logsSeen++;const p=parseFactoryLog(li,factory.kind,factory.name);if(!p)continue;const k=String(p.pairAddress).toLowerCase();if(known.has(k)){duplicates++;continue;}known.add(k);p.factoryAddress=factory.address;p.transactionHash=li.transactionHash||null;p.transactionIndex=li.transactionIndex?hexNum(li.transactionIndex):null;p.logIndex=li.logIndex?hexNum(li.logIndex):null;fresh.push(p);addPair(p,'Factory:'+factory.name);state.factoryPools.push(p);}}catch(e){allOk=false;state.errors.push('Factory '+factory.name+': '+String(e.message||e));}}
+ let checked=0,validated=0;async function worker(){while(checked<fresh.length){const p=fresh[checked++];try{const [code,t0,t1]=await Promise.all([rpc('eth_getCode',[p.pairAddress,'latest']),rpc('eth_call',[{to:p.pairAddress,data:'0x0dfe1681'},'latest']),rpc('eth_call',[{to:p.pairAddress,data:'0xd21220a7'},'latest'])]);const a0=wordAddr(t0),a1=wordAddr(t1),ok=!!code&&code!=='0x'&&code.length>10,ex=[String(p.baseToken.address).toLowerCase(),String(p.quoteToken.address).toLowerCase()].sort(),ob=[a0.toLowerCase(),a1.toLowerCase()].sort(),strict=ok&&validAddr(a0)&&validAddr(a1)&&ex[0]===ob[0]&&ex[1]===ob[1];p.validation=strict?'FACTORY EVENT · CODE + TOKEN PAIR VERIFIED':'FACTORY EVENT · NOT VERIFIED';p.validationOk=strict;p.onchainTokens=validAddr(a0)&&validAddr(a1)?[a0,a1]:[];const ix=state.pairs.find(x=>String(x.pairAddress||'').toLowerCase()===String(p.pairAddress).toLowerCase());if(ix){ix.validation=p.validation;ix.validationOk=strict;ix.onchainTokens=p.onchainTokens;}if(strict){validated++;if(!state.verifiedPools.some(x=>String(x.pairAddress||'').toLowerCase()===String(p.pairAddress).toLowerCase()))state.verifiedPools.push(ix||p);}}catch(e){p.validation='FACTORY EVENT · VALIDATION ERROR';p.validationOk=false;p.validationError=String(e.message||e);}}}
+ await Promise.all([worker(),worker(),worker()]);const old=state.factoryScanStats||{logs:0,unique:0,duplicates:0,checked:0,validated:0};
+ state.factoryScanStats={fromBlock:from,toBlock:state.headNow,logs:old.logs+logsSeen,unique:old.unique+fresh.length,duplicates:old.duplicates+duplicates,checked:old.checked+checked,validated:old.validated+validated,lastWindowLogs:logsSeen,lastWindowUnique:fresh.length,lastWindowDuplicates:duplicates,lastWindowValidated:validated,cursorCommitted:allOk};
+ if(allOk){state.factoryScanHead=state.headNow;try{localStorage.setItem(FACTORY_CURSOR_KEY,String(state.headNow));}catch(e){}}
+ if(fresh.length)log('Factory intelligence: '+fresh.length+' new pools; '+duplicates+' duplicates suppressed; strict validation '+validated+'/'+checked,'info');renderAll();refreshHandoff();
 }
 async function requestQuote(platform,fromToken,toToken,amountIn,priceIn,priceOut,amountUSD){
  if(state.quoteCircuitOpen)return null;
@@ -746,6 +741,13 @@ function createHandoff(){
  lines.push("QUOTE PLATFORMS="+PLATFORMS.map(p=>p.id+":"+state.venueStats[p.id].accepted+"/"+state.venueStats[p.id].requests).join(" | "));
  lines.push("UMBRA: requests="+state.umbraStats.requests+" | accepted="+state.umbraStats.accepted+" | failed="+state.umbraStats.failed+" | last="+state.umbraStats.last+" | circuit="+state.umbraCircuitOpen);
  lines.push("UMBRA DIAGNOSTIC: class="+(state.umbraStats.lastErrorClass||"n/a")+" | latency="+(Number.isFinite(state.umbraStats.lastLatencyMs)?Math.round(state.umbraStats.lastLatencyMs)+"ms":"n/a")+" | HTTP="+(state.umbraStats.lastHttpStatus||"n/a")+" | detail="+String(state.umbraStats.lastError||"none").slice(0,150));
+ const fx=state.factoryScanStats||{},mb=state.intelligence.marketBreadth||{},fg=state.intelligence.flowGraph||{};
+ lines.push("FACTORY INTEGRITY: last logs="+(fx.lastWindowLogs||0)+" | new="+(fx.lastWindowUnique||0)+" | duplicates="+(fx.lastWindowDuplicates||0)+" | strict validated="+(fx.lastWindowValidated||0)+" | range="+(fx.fromBlock||"n/a")+"-"+(fx.toBlock||"n/a"));
+ lines.push("MARKET BREADTH: pools="+(mb.pools||0)+" | venues="+(mb.venues||0)+" | liquidity="+fmtUsd(mb.totalLiquidityUsd||0,0)+" | 5m volume="+fmtUsd(mb.totalVolume5mUsd||0,0)+" | 5m txns="+(mb.totalTxns5m||0)+" | active="+(mb.activePools||0));
+ lines.push("SAME-TX FLOW GRAPH: transactions="+(fg.transactions||0)+" | multi-node="+(fg.multiNodeTransactions||0)+" | direct transfers="+(fg.directTransfers||0)+" | co-touch="+(fg.coTouchPairs||[]).slice(0,4).map(x=>x.from+"-"+x.to+":"+x.count).join(", ")+" | descriptive only");
+ lines.push("QUOTE ECONOMICS COHORTS:");
+ summarizeQuoteCohorts().slice(0,10).forEach(c=>lines.push(c.token+" $"+c.sizeUsd+" n="+c.n+" raw="+fmtUsd(c.rawMedian||0,4)+" stress50="+fmtUsd(c.stressMedian||0,4)+" stress+="+c.positiveStress+"/"+c.n+" gas="+fmtUsd(c.gasUsdMedian||0,5)+" / "+fmtNum(c.gasBpsMedian||0,1)+"bps"));
+
  if(state.latestRouteAudit){const a=state.latestRouteAudit;lines.push("LATEST ROUTE AUDIT: "+a.token+" $"+a.sizeUsd+" | buy="+a.buy.verification+" "+a.buy.route.venues.join("/")+" | sell="+a.sell.verification+" "+a.sell.route.venues.join("/")+" | overlap="+a.routeOverlap.classification+" | raw="+fmtUsd(a.rawNetUsd,5)+" | 25/50/100bp="+a.stressCases.map(x=>fmtUsd(x.netUsd,4)).join("/"));lines.push("ROUTE STATUS="+(a.potentialEdge?"POTENTIAL · FULL SIMULATION / VENUE DISJOINT / TAX CHECKED":"OBSERVATION ONLY · "+a.reasons.join("; "))); }
  if(state.historicalFlow){lines.push("HISTORICAL DAI FLOW: blocks "+state.historicalFlow.fromBlock+"-"+state.historicalFlow.toBlock+" | "+state.historicalFlow.logCount+" logs | "+state.historicalFlow.actors.map(a=>short(a.address)+" in="+fmtNum(a.inAmount,3)+" out="+fmtNum(a.outAmount,3)).join(" | "));}
  lines.push("");
@@ -804,9 +806,9 @@ function buildCasebook(){
   factoryPools:state.factoryPools,factoryScanStats:state.factoryScanStats,tokens:state.candidates||[],venues:state.venueStats,
   quoteStats:{requests:state.totalQuoteRequests,accepted:state.acceptedQuotes,rejected:state.rejectedQuotes,pulseSwapFallback:state.quoteFallbackStats||null},
   quoteCohorts:summarizeQuoteCohorts(),flowGraph:summarizeFlowGraph(state.historicalFlow&&state.historicalFlow.rawEvents||[]),
-  opportunities:state.opportunities,routeAudits:state.routeAudits,latestRouteAudit:state.latestRouteAudit,
+  opportunities:state.opportunities,marketBreadth:summarizeMarketBreadth(),quoteCohorts:summarizeQuoteCohorts(),flowGraph:summarizeFlowGraph(state.historicalFlow&&state.historicalFlow.rawEvents||[]),routeAudits:state.routeAudits,latestRouteAudit:state.latestRouteAudit,
   umbraStats:state.umbraStats,historicalFlow:state.historicalFlow,historicalFlowHistory:state.historicalFlowHistory,
-  flowWindows:loadFlowMemory(),intelligence:state.intelligence,marketHistory:state.history,
+  flowWindows:loadFlowMemory(),factoryScanCursor:state.factoryScanHead,flowStoreCursor:loadFlowMemory().reduce((m,w)=>Math.max(m,Number(w.toBlock)||0),0),intelligence:state.intelligence,marketHistory:state.history,
   trades:[],paperFills:[],events:state.events,errors:state.errors
  };
 }
@@ -1162,7 +1164,9 @@ function renderHistoricalFlow() {
 async function scanHistoricalFlow() {
   if (!state.running || !state.rpc.ok || !state.headNow) return null;
   const toBlock=state.headNow;
-  const fromBlock=state.historicalFlow?Math.max(0,state.historicalFlow.toBlock+1):Math.max(0,toBlock-220);
+  const savedFlow=loadFlowMemory();
+  const persistedTo=savedFlow.reduce((m,w)=>Math.max(m,Number(w.toBlock)||0),0);
+  const fromBlock=state.historicalFlow?Math.max(0,state.historicalFlow.toBlock+1):(persistedTo?persistedTo+1:Math.max(0,toBlock-220));
   if(fromBlock>toBlock)return null;
   const targets=HISTORICAL_DAI_ROUTE.map(x=>"0x"+x.address.slice(2).toLowerCase().padStart(64,"0"));
   try {
@@ -1999,6 +2003,10 @@ async function collectIntelligenceSample(){
  finally{intelSampling=false;}
 }
 
+
+function summarizeMarketBreadth(){const r=collectPrices(state.pairs,WPLS),liq=r.reduce((a,x)=>a+x.liquidity,0),vol=r.reduce((a,x)=>a+x.volume5m,0),tx=r.reduce((a,x)=>a+x.txns5m,0),p=r.map(x=>x.price),m=median(p);return {pools:r.length,venues:new Set(r.map(x=>x.dexId||'unknown')).size,totalLiquidityUsd:liq,totalVolume5mUsd:vol,totalTxns5m:tx,medianPrice:m,dispersionBps:m&&p.length>1?(Math.max(...p)-Math.min(...p))/m*10000:null,activePools:r.filter(x=>x.txns5m>0).length,topPoolShare:liq?Math.max(...r.map(x=>x.liquidity))/liq:null,rows:r.slice(0,20)};}
+function summarizeIntel(){const it=state.intelligence,s=state.priceSources||[],p=s.map(x=>Number(x.price)).filter(x=>x>0),m=p.length?median(p):null,l=s.reduce((a,x)=>a+Number(x.liquidity||0),0);it.dispersionBps=m&&p.length>1?(Math.max(...p)-Math.min(...p))/m*10000:null;it.weightedMedianPrice=weightedMedianPrice(s);it.topPoolShare=l?Math.max(...s.map(x=>Number(x.liquidity||0)))/l:null;it.pricePoolCount=s.length;it.activePools=s.filter(x=>Number(x.txns5m||0)>0).length;it.dispersionVenues=new Set(s.map(x=>String(x.dexId||'unknown'))).size;it.directTether=directTetherSnapshot();it.correlation=intelCorrelation(it.runSamples);it.memoryCorrelation=intelMemoryCorrelation(it.memorySamples);it.flowVelocity=summarizeFlowVelocity();it.quoteCohorts=summarizeQuoteCohorts();it.marketBreadth=summarizeMarketBreadth();it.flowGraph=summarizeFlowGraph(state.historicalFlow&&state.historicalFlow.rawEvents||[]);it.hypotheses[0].status='FACTORY INCREMENTALITY · '+(state.factoryScanStats?state.factoryScanStats.lastWindowUnique+' new / '+state.factoryScanStats.lastWindowDuplicates+' duplicates':'WAITING');it.hypotheses[1].status=it.quoteCohorts.length?'QUOTE ECONOMICS DISTRIBUTION · INDICATIVE':'WAITING FOR QUOTES';it.hypotheses[2].status=it.marketBreadth.pools?'MARKET BREADTH SAMPLED · INDEXED':'WAITING FOR POOLS';it.hypotheses[3].status=it.flowGraph.transactions?'SAME-TX FLOW GRAPH · NOT CAUSAL':'WAITING FOR FLOW EVENTS';it.hypotheses[4].status=it.marketBreadth.pools?'GAS / SIZE ECONOMICS MEASURED':'WAITING FOR MARKET DATA';}
+function collectIntelligenceSample(){return (async()=>{const it=state.intelligence;if(!state.running||intelSampling||!state.plsUsd||state.plsUsd<=0)return;intelSampling=true;try{const eth=await fetchEthReference(),b=summarizeMarketBreadth(),t=directTetherSnapshot(),sample={ts:Date.now(),pls:Number(state.plsUsd),eth:eth.price,ethSource:eth.source,pairRatio:t.ratio,block:state.headNow||null,poolRefs:b.pools,priceConfidence:state.priceConfidence,poolPrices:b.rows.map(x=>({pair:x.pair,dexId:x.dexId,price:x.price,liquidity:x.liquidity,volume5m:x.volume5m,txns5m:x.txns5m})),spreadBps:b.dispersionBps,poolTxn5m:b.totalTxns5m,poolVolume5m:b.totalVolume5mUsd};it.runSamples.push(sample);if(it.runSamples.length>24)it.runSamples.shift();it.memorySamples.push(Object.assign({runId:state.runId},sample));if(it.memorySamples.length>2400)it.memorySamples=it.memorySamples.slice(-2400);it.lastSampleAt=sample.ts;it.ethErrors=0;try{localStorage.setItem(INTEL_STORE_KEY,JSON.stringify({schema:'hunterx-intel-memory-v3',savedAt:new Date().toISOString(),samples:it.memorySamples}));}catch(e){}renderIntelligenceLab();refreshHandoff();}catch(e){it.ethErrors++;state.errors.push('ETH correlation feed: '+String(e&&e.message||e).slice(0,150));renderIntelligenceLab();}finally{intelSampling=false;}})();}
 
 })();
 </script>
