@@ -1264,15 +1264,6 @@ function buildCasebook(){
   trades:[],paperFills:[],events:state.events,errors:state.errors
  };
 }
-async function copyFullCasebook(){
- const book=buildCasebook();
- if(book.build!==BUILD||book.reportBuild!==BUILD||book.runId!==(state.runId||null))throw new Error("Refusing to copy a stale casebook build/run.");
- const txt=JSON.stringify(book),field=$("casebookText");
- field.value=txt;field.style.display="block";
- try{await navigator.clipboard.writeText(txt);$("jsonBtn").textContent="Copied "+BUILD+" JSON ✓";}
- catch(e){field.focus();field.select();try{document.execCommand("copy");$("jsonBtn").textContent="Select + copy JSON";}catch(err){$("jsonBtn").textContent="JSON ready below";}}
- refreshHandoff();setTimeout(()=>$("jsonBtn").textContent="Copy JSON fallback",2200);
-}
 async function copyHandoff(){
  if(state.runId&&(!chatEvidenceParts||chatEvidenceRunId!==state.runId))buildChatEvidenceParts();
  const txt=createHandoff(),activeRun=state.runId||"not-started";
@@ -1462,7 +1453,7 @@ window.addEventListener("error",function(ev){
  if(field)field.value="HUNTER X "+BUILD+" · RUNTIME ERROR: "+msg+" · "+String(ev&&ev.filename||"")+" :"+String(ev&&ev.lineno||"");
  if(status)status.textContent="RUNTIME ERROR · COPY DIAGNOSTICS";
  if(start){start.disabled=false;start.textContent="Retry 10-minute scan";}
- const copy=$("copyBtn"),json=$("jsonBtn");if(copy)copy.disabled=false;if(json)json.disabled=false;
+ const copy=$("copyBtn"),parts=$("nextPartBtn");if(copy)copy.disabled=false;if(parts)parts.disabled=false;
 });
 window.addEventListener("unhandledrejection",function(ev){
  const msg=String(ev&&ev.reason&&ev.reason.message||ev&&ev.reason||"Unhandled promise rejection");
@@ -2716,8 +2707,8 @@ async function updateTokenDecimals(){
 async function runSession(){
  if(state.running||busy)return;
  $("startBtn").disabled=true;$("startBtn").textContent="Initializing…";
- $("copyBtn").disabled=false;$("jsonBtn").disabled=false;
- state.errors=[];state.events=[];state.opportunities=[];state.history=[];
+ $("copyBtn").disabled=false;$("nextPartBtn").disabled=false;
+ state.errors=[];state.events=[];state.opportunities=[];state.history=[];state.lastBundleMeta=null;resetChatEvidenceParts();state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);state.currentRunBuild=BUILD;state.startedAt=null;state.endedAt=null;
  if(state.intelligence){state.intelligence.runSamples=[];state.intelligence.runId=null;}
  state.marketResearch.runSamples=0;state.marketResearch.runSignals=0;state.marketResearch.lastSnapshotAt=0;state.marketResearch.pollInFlight=false;
  state.routeAudits=[];state.latestRouteAudit=null;
@@ -2736,7 +2727,7 @@ async function runSession(){
   if(!state.plsUsd||state.plsUsd<=0)log("PLS/USD reference unavailable; USD ranking paused","warn");
   else{state.startPlsUsd=state.plsUsd;state.initialPls=100/state.startPlsUsd;state.plsBalance=state.initialPls;state.navUsd=100;log("Paper baseline initialized: $100 = "+fmtNum(state.initialPls,4)+" PLS","good");}
   state.preflightComplete=true;state.currentStage="10-minute quote observation";
-  state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+
   state.startedAt=Date.now();state.currentRunBuild=BUILD;state.endedAt=null;state.running=true;state.sessionStatus="running";state.elapsedMs=0;
   $("startBtn").textContent="Scan running…";$("stopBtn").disabled=false;setStatus("LIVE · 10:00 OBSERVATION","good");
   log("10-minute observation window started · "+state.runId,"good");refreshHandoff();renderAll();
