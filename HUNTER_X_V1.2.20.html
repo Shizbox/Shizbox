@@ -1290,11 +1290,12 @@ function createHandoff(){
   "DAI velocity="+n((intel.flowVelocity||{}).logsPer100Blocks,2)+" logs/100 blocks windows="+((intel.flowVelocity||{}).baselineWindows||0)+" z="+n((intel.flowVelocity||{}).zScore,2)
  ];
  sec("RUN",[
-  "HUNTER X "+BUILD+" | FULL CHAT REPORT",
+  BUILD+" | FULL CHAT REPORT",
   "RUN="+(state.runId||"not-started")+" STATUS="+state.sessionStatus+" STAGE="+state.currentStage+" START="+(state.startedAt?new Date(state.startedAt).toISOString():"n/a")+" END="+(state.endedAt?new Date(state.endedAt).toISOString():"n/a")+" FAILURE="+(state.failureReason||"none"),
   "CHAIN=369 RPC="+state.rpc.name+" "+n(state.rpc.latency,0)+"ms block="+(state.headStart||"n/a")+"→"+(state.headNow||"n/a"),
   "PORTFOLIO=$100 PLS/USD="+n(state.plsUsd,10)+" "+state.priceConfidence+" src="+(state.priceSources||[]).length+" initial/currentPLS="+n(state.initialPls,3)+"/"+n(state.plsBalance,3)+" NAV="+money(state.navUsd,4)+" marketPnL="+money(state.marketPnlUsd,4)+" strategyPnL="+money(state.strategyPnlUsd,4)+" gas="+n(state.gasSpentPls,6)+"PLS"
  ]);
+ sec("VOLATILITY HARVESTER",harvesterReportRows());
  sec("DISCOVERY + FEEDS",[
   "DEX pools="+state.pairs.length+" verified="+state.verifiedPools.length+" factoryNew="+(state.factoryPools||[]).length+" candidates="+(state.candidates||[]).length+" status="+state.discoveryStatus,
   "Factory logs/new/dupes/strict="+(fs.logs||0)+"/"+(fs.unique||0)+"/"+(fs.duplicates||0)+"/"+(fs.validated||0)+" checked="+(fs.checked||0)+" blocks="+(fs.fromBlock||"n/a")+"-"+(fs.toBlock||"n/a"),
@@ -1324,7 +1325,7 @@ function createHandoff(){
   "Overlapping mark-price windows; repeated leader sampling means n is observations, not independent trades.",
   "Paper closed/open="+(ps.closed||0)+"/"+(ps.open||0)+" exposure="+money(ps.exposureUsd,2)+" net100/200/300="+[ps.net100,ps.net200,ps.net300].map(x=>money(x,4)).join("/")+" win100="+pct(ps.winRate100,1)
  ]);
- sec("VOLATILITY HARVESTER",harvesterReportRows());
+
  sec("QUOTE ECONOMICS",cohorts);
  sec("ROUND-TRIP EDGES (not booked)",opps);
  sec("LATEST ROUTE AUDITS",routes);
@@ -1337,7 +1338,7 @@ function createHandoff(){
   "Sequential platform-family quotes are non-atomic; exact pool paths, pool disjointness, token taxes, transfer restrictions and fills remain unverified. Gas is estimate, not paid.",
   "Round-trip quote model applies a further 1% output haircut plus quoted gas; positive quote-only value is not realized profit. No live trades or wallet interactions."
  ]);
- const out=["HUNTER X "+BUILD+" | FULL CHAT REPORT"];let clipped=false;
+ const out=[BUILD+" | FULL CHAT REPORT"];let clipped=false;
  for(const section of sections){
   const block="\n["+section.title+"]\n"+section.rows.join("\n"),current=out.join("\n");
   if(current.length+block.length<=maxChars){out.push(block);continue;}
@@ -1353,7 +1354,7 @@ function refreshHandoff(){
 }
 async function copyHandoff(){
  const txt=createHandoff(),activeRun=state.runId||"not-started";
- if(!txt.startsWith("HUNTER X "+BUILD+" | FULL CHAT REPORT")||!txt.includes("RUN="+activeRun+" "))
+ if(!txt.startsWith(BUILD+" | FULL CHAT REPORT")||!txt.includes("RUN="+activeRun+" "))
   throw new Error("Refusing to copy a report from a different build or run.");
  $("handoffText").value=txt;
  $("handoffCount").textContent=txt.length.toLocaleString("en-US")+" / 7,700 chars";
