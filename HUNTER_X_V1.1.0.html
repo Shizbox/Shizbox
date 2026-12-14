@@ -26,6 +26,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
 </head>
 <body>
 <div class="app">
+  <div id="failureBanner" class="notice" style="display:none;margin-bottom:14px"></div>
   <header class="top">
     <div class="brand">
       <div class="mark">H</div>
@@ -173,7 +174,7 @@ const SEEDS=[
  {address:DAI,symbol:"DAI*",name:"DAI-labelled token (not assumed $1)"}
 ];
 const state={
- running:false,startedAt:null,endedAt:null,runId:null,elapsedMs:0,headStart:null,headNow:null,
+ running:false,startedAt:null,endedAt:null,runId:null,elapsedMs:0,currentStage:"Idle",failureReason:null,headStart:null,headNow:null,
  plsUsd:null,startPlsUsd:null,priceConfidence:"Pending",priceSources:[],gasPriceWei:"0",
  initialPls:0,plsBalance:0,marketPnlUsd:0,strategyPnlUsd:0,gasSpentPls:0,navUsd:null,
  rpc:{name:"—",url:"",latency:null,chainId:null,head:null,ok:false},rpcChecks:[],
@@ -455,7 +456,7 @@ async function quoteRoundTrip(token,sizeUsd){
  const buyQuotes=[];
  for(const platform of PLATFORMS){
   if(!state.running)return;
-  const q=await requestQuote(platform,NATIVE,token.address,amountIn,state.plsUsd,token.priceUsd,sizeUsd);
+  const q=await requestQuote(platform.id,NATIVE,token.address,amountIn,state.plsUsd,token.priceUsd,sizeUsd);
   if(q)buyQuotes.push(q);
  }
  if(!buyQuotes.length){log("No buy quotes for "+token.symbol+" at "+fmtUsd(sizeUsd),"warn");return;}
@@ -505,7 +506,7 @@ async function quoteRoundTrip(token,sizeUsd){
  }
 }
 async function quoteSweep(){
- if(!state.running||busy)return;busy=true;state.sweepCount++;
+ if(!state.running||busy)return;busy=true;state.currentStage="quote sweep";state.sweepCount++;
  const candidates=(state.candidates||[]).filter(t=>Number.isInteger(t.decimals)&&t.priceUsd>0).slice(0,4);
  if(!candidates.length){log("Quote sweep blocked: no candidate tokens passed price/decimal checks","warn");busy=false;await sleep(5000);return;}
  const sizes=[2.5,5,10];
@@ -645,7 +646,8 @@ function createHandoff(){
  const best=state.opportunities.slice().sort((a,b)=>b.netUsd-a.netUsd).slice(0,6);
  const lines=[];
  lines.push("HUNTER X V1.1.0 | 10-MINUTE MARKET INTELLIGENCE HANDOFF");
- lines.push("RUN="+(state.runId||"not-started")+" | STATUS="+state.sessionStatus+" | START="+started+" | END="+ended);
+ lines.push("RUN="+(state.runId||"not-started")+" | STATUS="+state.sessionStatus+" | STAGE="+state.currentStage+" | START="+started+" | END="+ended);
+ if(state.failureReason)lines.push("FAILURE="+state.failureReason);
  lines.push("MODE=READ-ONLY + QUOTE RESEARCH | NO WALLET / SIGNATURES / APPROVALS / BROADCASTS");
  lines.push("");
  lines.push("PORTFOLIO: start=$100 USD-equivalent PLS; PLS/USD="+(state.plsUsd?state.plsUsd.toFixed(10):"n/a")+"; confidence="+state.priceConfidence+"; sources="+state.priceSources.length);
@@ -704,16 +706,16 @@ async function runSession(){
  state.errors=[];state.events=[];state.opportunities=[];state.history=[];state.totalQuoteRequests=0;state.acceptedQuotes=0;state.rejectedQuotes=0;state.headStart=null;state.headNow=null;state.initialPls=0;state.plsBalance=0;state.navUsd=null;state.startPlsUsd=null;state.strategyPnlUsd=0;state.marketPnlUsd=0;state.gasSpentPls=0;state.sessionStatus="preflight";
  log("HUNTER X "+BUILD+" preflight started","info");setStatus("PREFLIGHT · READ ONLY","good");
  try{
-  await probeRpc();
-  await discoverMarkets();
-  await scanFactoryEvents();
-  if(!state.rpc.ok)throw new Error("RPC chain verification failed");
+  state.currentStage="RPC verification";await probeRpc();
+  state.currentStage="automatic market discovery";await discoverMarkets();
+  state.currentStage="factory event scan";await scanFactoryEvents();
+  state.currentStage="portfolio baseline";if(!state.rpc.ok)throw new Error("RPC chain verification failed");
   if(!state.plsUsd||state.plsUsd<=0)log("PLS/USD reference unavailable; USD NAV and profit ranking will remain disabled until price data returns","warn");
   else{
    state.startPlsUsd=state.plsUsd;state.initialPls=100/state.startPlsUsd;state.plsBalance=state.initialPls;state.navUsd=100;
    log("Paper baseline initialized: $100 = "+fmtNum(state.initialPls,4)+" PLS at "+fmtUsd(state.startPlsUsd,8),"good");
   }
-  state.preflightComplete=true;
+  state.preflightComplete=true;state.currentStage="10-minute quote observation";
   state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
   state.startedAt=Date.now();state.endedAt=null;state.running=true;state.sessionStatus="running";state.elapsedMs=0;
   $("startBtn").textContent="Scan running…";$("stopBtn").disabled=false;setStatus("LIVE · 10:00 OBSERVATION","good");
@@ -737,7 +739,7 @@ async function runSession(){
   }
  }catch(e){
   state.sessionStatus="failed";state.running=false;state.endedAt=Date.now();
-  log("Preflight/session failed: "+String(e.message||e),"bad");setStatus("FAILED · CHECK TELEMETRY","bad");
+  state.failureReason=String(e&&e.message||e);log("FAILED at "+state.currentStage+": "+state.failureReason,"bad");setStatus("FAILED · "+state.currentStage.toUpperCase(),"bad");$("failureBanner").style.display="block";$("failureBanner").textContent="FAILED AT "+state.currentStage.toUpperCase()+": "+state.failureReason+" · Copy the Chat handoff below to preserve diagnostics.";
   $("startBtn").disabled=false;$("startBtn").textContent="Retry 10-minute scan";$("stopBtn").disabled=true;
  }finally{
   clearInterval(timer);clearInterval(healthTimer);clearInterval(priceTimer);clearInterval(factoryTimer);
