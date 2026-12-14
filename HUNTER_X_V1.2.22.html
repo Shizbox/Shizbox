@@ -2953,7 +2953,7 @@ async function refreshPDaiPools(force){
 }
 async function loadPDaiHistory(force){
  const h=state.harvester;if(h.historyInFlight)return;
- if(!force&&h.historyLoadedAt&&Date.now()-h.historyLoadedAt<1200000&&Object.keys(h.ohlcvByPool).length){runPDaiBacktest();return;}
+ if(!force&&h.historyLoadedAt&&Date.now()-h.historyLoadedAt<1200000&&Object.keys(h.ohlcvByPool).length&&Object.keys(h.ohlcvHourlyByPool||{}).length){runPDaiBacktest();return;}
  if(!h.pools.length)await refreshPDaiPools(true);
  const selected=harvesterEligiblePools().slice().sort((a,b)=>harvesterPoolScore(b)-harvesterPoolScore(a));
  const current=h.pools.find(p=>String(p.pairAddress).toLowerCase()===String(h.selectedPoolAddress||"").toLowerCase());
