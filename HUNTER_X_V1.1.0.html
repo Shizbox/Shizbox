@@ -34,6 +34,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
     <div class="top-actions">
       <div class="pill"><i class="dot" id="statusDot"></i><span id="statusText">STANDBY · READ ONLY</span></div>
       <button class="btn secondary" id="researchBtn">Research vault ↗</button>
+      <button class="btn secondary" id="stopBtn" disabled>Stop scan</button>
       <button class="btn primary" id="startBtn">Start 10-minute scan</button>
     </div>
   </header>
@@ -520,20 +521,20 @@ async function quoteSweep(){
 }
 async function refreshMarketPrice(){
  try{
-  const res=await fetch(DEX_API+WPLS,{cache:"no-store"});if(!res.ok)throw new Error("Market price HTTP "+res.status);
-  const pairs=await res.json();if(!Array.isArray(pairs))return;
-  pairs.forEach(p=>addPair(p,"DexScreener:WPLS-refresh"));
+  const targets=[WPLS].concat((state.candidates||[]).slice(0,5).map(t=>t.address));
+  const batches=await Promise.all(targets.map(async address=>{
+   try{const res=await fetch(DEX_API+address,{cache:"no-store"});if(!res.ok)throw new Error("HTTP "+res.status);const data=await res.json();return Array.isArray(data)?data:[];}
+   catch(e){state.errors.push("Price refresh "+short(address)+": "+String(e.message||e));return [];}
+  }));
+  const pairs=batches.flat();pairs.forEach(p=>addPair(p,"DexScreener:refresh"));
   const rows=collectPrices(pairs,WPLS);const robust=rows.filter(r=>r.liquidity>=5000);const pick=robust.length?robust:rows.slice(0,3);
   const next=median(pick.slice(0,7).map(x=>x.price));
   if(next&&next>0){
    state.plsUsd=next;state.priceSources=pick.slice(0,7);
    state.priceConfidence=robust.length>=2?"Multi-pool reference":robust.length===1?"Single-pool reference":"Weak / low-liquidity reference";
-   if(state.startPlsUsd){
-    state.navUsd=state.plsBalance*state.plsUsd;
-    state.marketPnlUsd=state.initialPls*(state.plsUsd-state.startPlsUsd);
-    state.strategyPnlUsd=(state.plsBalance-state.initialPls)*state.plsUsd;
-   }
+   if(state.startPlsUsd){state.navUsd=state.plsBalance*state.plsUsd;state.marketPnlUsd=state.initialPls*(state.plsUsd-state.startPlsUsd);state.strategyPnlUsd=(state.plsBalance-state.initialPls)*state.plsUsd;}
   }
+  (state.candidates||[]).forEach(t=>{const p=median(collectPrices(pairs,t.address).slice(0,5).map(x=>x.price));if(p&&p>0)t.priceUsd=p;});
  }catch(e){state.errors.push("Price refresh: "+String(e.message||e));}
  renderAll();refreshHandoff();
 }
@@ -582,7 +583,7 @@ function renderOpps(){
  $("bestEdge").style.color=best?(best.netUsd>=0?"var(--green)":"var(--red)"):"var(--text)";
  $("bestEdgeDesc").textContent=best?best.token+" · "+best.buyVenue+" → "+best.sellVenue+" · "+fmtUsd(best.sizeUsd)+" test size":"Waiting for two-sided venue quotes";
  $("attributionProposed").textContent=best?(best.netUsd>=0?"+":"")+fmtUsd(best.netUsd,4):"—";
- $("oppCaption").textContent=rows.length+" candidates · proposal only";
+ $("oppCaption").textContent=(state.running?"Testing "+state.currentCandidate+" @ "+fmtUsd(state.currentSizeUsd)+" · ":"")+rows.length+" candidates · proposal only";
 }
 function renderEvents(){
  $("eventRows").innerHTML=state.events.length?state.events.slice(0,45).map(e=>{
@@ -653,7 +654,7 @@ function createHandoff(){
  lines.push("");
  lines.push("CHAIN: 369 | RPC="+state.rpc.name+" | latency="+(state.rpc.latency?Math.round(state.rpc.latency)+"ms":"n/a")+" | headStart="+(state.headStart||"n/a")+" | headEnd="+(state.headNow||"n/a"));
  lines.push("POOL DISCOVERY: indexed="+state.pairs.length+" | code-validated="+state.verifiedPools.length+" | factory events="+state.factoryPools.length+" | candidates="+((state.candidates||[]).length));
- lines.push("PRICE SOURCE=DEXSCREENER pool-price references; not an oracle. Quote API=PULSWAP no-key; requests="+state.totalQuoteRequests+"; accepted="+state.acceptedQuotes+"; failed/no-route="+state.rejectedQuotes);
+ lines.push("PRICE SOURCE=DEXSCREENER pool-price references; not an oracle. Quote API=PULSESWAP no-key; requests="+state.totalQuoteRequests+"; accepted="+state.acceptedQuotes+"; failed/no-route="+state.rejectedQuotes);
  lines.push("QUOTE PLATFORMS="+PLATFORMS.map(p=>p.id+":"+state.venueStats[p.id].accepted+"/"+state.venueStats[p.id].requests).join(" | "));
  lines.push("");
  lines.push("TOP PROPOSED ROUND-TRIP EDGES (not booked; sequential swaps, 1% output haircut):");
@@ -715,9 +716,8 @@ async function runSession(){
   state.preflightComplete=true;
   state.runId="run_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
   state.startedAt=Date.now();state.endedAt=null;state.running=true;state.sessionStatus="running";state.elapsedMs=0;
-  $("startBtn").textContent="Scan running…";setStatus("LIVE · 10:00 OBSERVATION","good");
+  $("startBtn").textContent="Scan running…";$("stopBtn").disabled=false;setStatus("LIVE · 10:00 OBSERVATION","good");
   log("10-minute observation window started · run "+state.runId,"good");
-  await scanFactoryEvents();
   refreshHandoff();renderAll();
   timer=setInterval(()=>{
    if(!state.running)return;
@@ -738,7 +738,7 @@ async function runSession(){
  }catch(e){
   state.sessionStatus="failed";state.running=false;state.endedAt=Date.now();
   log("Preflight/session failed: "+String(e.message||e),"bad");setStatus("FAILED · CHECK TELEMETRY","bad");
-  $("startBtn").disabled=false;$("startBtn").textContent="Retry 10-minute scan";
+  $("startBtn").disabled=false;$("startBtn").textContent="Retry 10-minute scan";$("stopBtn").disabled=true;
  }finally{
   clearInterval(timer);clearInterval(healthTimer);clearInterval(priceTimer);clearInterval(factoryTimer);
   refreshHandoff();renderAll();
@@ -750,11 +750,12 @@ function finishSession(status){
  if(state.quoteAbort)try{state.quoteAbort.abort();}catch(e){}
  clearInterval(timer);clearInterval(healthTimer);clearInterval(priceTimer);clearInterval(factoryTimer);
  setStatus("SCAN COMPLETE · READ ONLY","good");
- $("startBtn").disabled=false;$("startBtn").textContent="Run another 10-minute scan";
+ $("startBtn").disabled=false;$("startBtn").textContent="Run another 10-minute scan";$("stopBtn").disabled=true;
  log("Observation complete · "+fmtTime(state.endedAt)+" · "+state.totalQuoteRequests+" quote requests · "+state.opportunities.length+" proposed candidates","good");
  refreshHandoff();renderAll();
 }
 $("startBtn").addEventListener("click",runSession);
+$("stopBtn").addEventListener("click",()=>finishSession("stopped by user"));
 $("researchBtn").addEventListener("click",()=>window.open("./HUNTER_X_V1.0.2_RENDERGRAPH_GLOBALFIX.html","_blank","noopener"));
 $("copyBtn").addEventListener("click",copyHandoff);
 $("jsonBtn").addEventListener("click",exportCasebook);
