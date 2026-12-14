@@ -1283,6 +1283,32 @@ async function copyHandoff(){
  try{await navigator.clipboard.writeText(txt);$("copyBtn").textContent="Copied "+BUILD+" capsule ✓";setTimeout(()=>$("copyBtn").textContent="Copy Chat Capsule",1800);}
  catch(e){$("handoffText").focus();$("handoffText").select();document.execCommand("copy");$("copyBtn").textContent="Select + copy";setTimeout(()=>$("copyBtn").textContent="Copy Chat Capsule",1800);}
 }
+function buildChatEvidenceBundle(){
+ let snapshot;
+ try{snapshot=JSON.parse(JSON.stringify(state));}
+ catch(e){throw new Error("Cannot serialize run state for chat transfer: "+String(e&&e.message||e));}
+ return {
+  format:"hunterx-complete-run-v1",schemaVersion:1,build:BUILD,runId:state.runId,
+  exportedAt:new Date().toISOString(),mission:MISSION,
+  note:"Complete JSON-safe runtime state snapshot plus derived summaries. No file attachment is required.",
+  state:snapshot,
+  derived:{
+   quoteEconomics:summarizeQuoteCohorts(),
+   flowGraph:summarizeFlowGraph(state.historicalFlow&&state.historicalFlow.rawEvents||[]),
+   marketBreadth:summarizeMarketBreadth(),
+   leaderForwardSummary:{oneMinute:marketLeaderSummary(1),threeMinute:marketLeaderSummary(3),fiveMinute:marketLeaderSummary(5)},
+   evidenceCounts:{
+    pools:(state.pairs||[]).length,verifiedPools:(state.verifiedPools||[]).length,
+    factoryPools:(state.factoryPools||[]).length,venueObservations:(state.venueObservations||[]).length,
+    opportunities:(state.opportunities||[]).length,routeAudits:(state.routeAudits||[]).length,
+    marketAssets:((state.marketResearch||{}).universe||[]).length,
+    leaderHistory:((state.marketResearch||{}).leaderHistory||[]).length,
+    leaderForwardResults:((state.marketResearch||{}).leaderForwardResults||[]).length,
+    events:(state.events||[]).length,errors:(state.errors||[]).length
+   }
+  }
+ };
+}
 const CHAT_EVIDENCE_PART_LIMIT=6900,CHAT_FRAGMENT_DATA_CHARS=6500;
 let chatEvidenceParts=null,chatEvidenceIndex=0,chatEvidenceRunId=null,chatEvidenceMeta=null;
 function collectChatKeyMap(value,set){
