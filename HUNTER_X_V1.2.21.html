@@ -1290,7 +1290,7 @@ function createHandoff(){
   "DAI velocity="+n((intel.flowVelocity||{}).logsPer100Blocks,2)+" logs/100 blocks windows="+((intel.flowVelocity||{}).baselineWindows||0)+" z="+n((intel.flowVelocity||{}).zScore,2)
  ];
  sec("RUN",[
-  BUILD+" | FULL CHAT REPORT",
+  "VERSION="+BUILD+" | engine=read-only paper",
   "RUN="+(state.runId||"not-started")+" STATUS="+state.sessionStatus+" STAGE="+state.currentStage+" START="+(state.startedAt?new Date(state.startedAt).toISOString():"n/a")+" END="+(state.endedAt?new Date(state.endedAt).toISOString():"n/a")+" FAILURE="+(state.failureReason||"none"),
   "CHAIN=369 RPC="+state.rpc.name+" "+n(state.rpc.latency,0)+"ms block="+(state.headStart||"n/a")+"→"+(state.headNow||"n/a"),
   "PORTFOLIO=$100 PLS/USD="+n(state.plsUsd,10)+" "+state.priceConfidence+" src="+(state.priceSources||[]).length+" initial/currentPLS="+n(state.initialPls,3)+"/"+n(state.plsBalance,3)+" NAV="+money(state.navUsd,4)+" marketPnL="+money(state.marketPnlUsd,4)+" strategyPnL="+money(state.strategyPnlUsd,4)+" gas="+n(state.gasSpentPls,6)+"PLS"
@@ -3159,7 +3159,13 @@ function renderHarvester(){
    return '<tr><td><b>'+escapeHtml(title)+'</b><span class="subtext">'+b.bars+' bars · '+(b.toTs&&b.fromTs?((b.toTs-b.fromTs)/3600).toFixed(0)+"h":"n/a")+'</span></td>'+cells+'</tr>';
   }).join("")||'<tr><td colspan="5" class="note">No backtest yet. Load 7D history.</td></tr>';
  }
- if(el("hvBacktestNote"))el("hvBacktestNote").textContent="History: "+(h.historyStatus||"not loaded")+". Assumptions: 10 × $10 initial lots; "+Number(h.config.entryStepBps)/100+"% pullback; "+Number(h.config.targetNetBps)/100+"% NET exit; 100/200/300/500bp total round-trip friction grid; $0.01 gas per completed round trip. Candle-close-only entries/exits, no intrabar fills, no real fills, and open lots remain unrealized.";
+ if(el("hvBacktestNote")){
+  const wfText=Object.values(h.backtests||{}).map(b=>{
+   const w=b.walkForward||{},x=w.testSelected,p=w.trainBest,q=w.testProfitOnly;
+   return x&&p?(b.dexId||"pool")+" "+p.stepBps+"/"+p.targetBps+"bp cap="+p.maxOpenPositions+" hold="+p.maxHoldBars+"b: holdout PnL "+fmtUsd(x.finalNetUsd,2)+" / vs hold "+fmtUsd(x.finalNetUsd-x.holdNetUsd,2)+"; profit-only "+fmtUsd(q.finalNetUsd,2):"WFO pending";
+  }).join(" | ");
+  el("hvBacktestNote").textContent="History: "+(h.historyStatus||"not loaded")+". Backtest fields are PnL relative to $100; ending NAV=$100+PnL. First 60% trains 192 combinations; final 40% is locked holdout. 10 × $10 initial lots; candle-close fills; 100/200/300/500bp friction scenarios; $0.01 model gas. "+wfText;
+ }
  if(el("hvRiskNote"))el("hvRiskNote").textContent="Profit-only exits: a slot closes only after its modelled net return clears the target after the configured exit haircut and gas. Losing lots stay open; this can lock capital indefinitely. Structural failure detection is not yet an automatic exit rule. No live orders, wallet access or transaction signing.";
 }
 function harvesterReportRows(){
