@@ -117,7 +117,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
 
   <section class="layout" id="routeAuditSection">
     <div class="card">
-      <div class="section-head"><h2>Route anatomy · Umbra /quote</h2><span id="legacyFlowCaption">Waiting for route</span></div>
+      <div class="section-head"><h2>Route anatomy · Umbra /quote</h2><span id="umbraRouteCaption">Waiting for route</span></div>
       <p class="note" id="umbraAuditSummary">Waiting for first two-sided route simulation.</p>
       <div class="scroll"><table><thead><tr><th>Leg</th><th>Venue</th><th>Token path</th><th>Pool identity</th><th>Input → output</th></tr></thead><tbody id="umbraLegRows"><tr><td colspan="5" class="note">No route anatomy yet.</td></tr></tbody></table></div>
       <p class="note" style="margin-top:10px">The quote's expected output already includes Umbra's protocol fee. This panel shows route evidence, not executable calldata. A venue-disjoint route is still two sequential transactions, not atomic arbitrage.</p>
@@ -128,7 +128,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
         <div class="break-row"><span>Net after gas · extra 25 / 50 / 100 bps</span><b>USD estimate</b></div>
         <div class="scroll"><table><thead><tr><th>Extra stress</th><th>Net USD</th><th>Net bps</th></tr></thead><tbody id="umbraStressRows"><tr><td colspan="3" class="note">Awaiting route simulation.</td></tr></tbody></table></div>
       </div>
-      <div class="section-head" style="margin-top:16px"><h2>Historical DAI route sentinels</h2><span>Read-only · last 220 blocks</span></div>
+      <div class="section-head" style="margin-top:16px"><h2>Historical DAI route sentinels</h2><span id="legacyFlowCaption">Read-only · last 220 blocks</span></div>
       <div class="scroll"><table><thead><tr><th>Node</th><th>Inflow</th><th>Outflow</th><th>Net</th><th>Txs</th></tr></thead><tbody id="legacyFlowRows"><tr><td colspan="5" class="note">Historical watcher has not run.</td></tr></tbody></table></div>
       <p class="note" style="margin-top:10px">Archival actor labels are hypotheses inherited from prior pDAI provers. This watcher counts DAI-labelled token Transfer events only; it does not assume redemption at $1 or interpret flows as profit.</p>
     </div>
@@ -728,12 +728,12 @@ function createHandoff(){
  if(state.latestRouteAudit){const a=state.latestRouteAudit;lines.push("LATEST ROUTE AUDIT: "+a.token+" $"+a.sizeUsd+" | buy="+a.buy.verification+" "+a.buy.route.venues.join("/")+" | sell="+a.sell.verification+" "+a.sell.route.venues.join("/")+" | overlap="+a.routeOverlap.classification+" | raw="+fmtUsd(a.rawNetUsd,5)+" | 25/50/100bp="+a.stressCases.map(x=>fmtUsd(x.netUsd,4)).join("/"));lines.push("ROUTE STATUS="+(a.potentialEdge?"POTENTIAL · FULL SIMULATION / VENUE DISJOINT / TAX CHECKED":"OBSERVATION ONLY · "+a.reasons.join("; "))); }
  if(state.historicalFlow){lines.push("HISTORICAL DAI FLOW: blocks "+state.historicalFlow.fromBlock+"-"+state.historicalFlow.toBlock+" | "+state.historicalFlow.logCount+" logs | "+state.historicalFlow.actors.map(a=>short(a.address)+" in="+fmtNum(a.inAmount,3)+" out="+fmtNum(a.outAmount,3)).join(" | "));}
  lines.push("");
- lines.push("TOP PROPOSED ROUND-TRIP EDGES (not booked; sequential swaps, 1% output haircut):");
+ lines.push("TOP PROPOSED ROUTE EDGES (not booked; sequential full-route quotes, extra 25/50/100 bps stress):");
  if(!best.length)lines.push("No complete two-venue round-trip quote validated.");
  best.forEach((o,i)=>lines.push((i+1)+". "+o.token+" | "+o.buyVenue+" -> "+o.sellVenue+" | input $"+o.sizeUsd+" | net="+(o.netUsd>=0?"+":"")+fmtUsd(o.netUsd,5)+" | "+fmtNum(o.netBps,1)+"bps | gas="+fmtNum(o.gasPLS,6)+" PLS | age="+fmtNum(o.quoteAgeSeconds,1)+"s | "+o.status));
  lines.push("");
- lines.push("CRITICAL LIMITS: Liberty Swap & SwitchX factory addresses are monitored, but not covered by the PulseSwap published quote platforms. Quote edge is NOT atomic arbitrage. Transfer-tax behaviour and final execution are not verified. Proposed net is conditional; no quote-only edge is credited to NAV.");
- lines.push("STRATEGY RESULT: no fills are booked in V1.1.2; the account NAV reflects the untraded PLS holding only. This prevents unverified estimates from masquerading as realised paper profit.");
+ lines.push("CRITICAL LIMITS: Umbra /quote provides route simulation and venue legs, but the two legs are still sequential quotes, not an atomic arbitrage transaction. Pool state can move between them. Umbra gas is a gas estimate/reserve, not a paid receipt. Quote-only edges are never credited to NAV.");
+ lines.push("STRATEGY RESULT: V1.2.0 remains read-only. No fills are booked; NAV reflects only the untraded PLS holding. Potential edges require full simulation, tax verification, fresh quotes and venue-disjoint provenance, and still are not realised profit.");
  lines.push("");
  lines.push("READINESS: RPC="+(state.rpc.ok?"PASS":"FAIL")+" | PLS/USD="+(state.plsUsd?"PASS":"FAIL")+" | pair discovery="+(state.pairs.length?"PARTIAL/PASS":"FAIL")+" | quote API="+(state.acceptedQuotes?"RESPONDING":"NOT VERIFIED")+" | transfer-tax="+ "OPEN" +" | atomic execution="+ "NOT IMPLEMENTED");
  lines.push("EVENTS:");
@@ -835,6 +835,7 @@ $("researchBtn").addEventListener("click",()=>window.open("./HUNTER_X_V1.0.2_REN
 $("copyBtn").addEventListener("click",copyHandoff);
 $("jsonBtn").addEventListener("click",exportCasebook);
 $("csvBtn").addEventListener("click",exportCsv);
+state.umbraStats={requests:0,accepted:0,failed:0,last:"Not tested",lastError:null};state.routeAudits=[];state.latestRouteAudit=null;state.umbraCircuitOpen=false;state.umbraProbeDone=false;state.historicalFlow=null;state.historicalFlowHistory=[];
 renderVenueRows();renderEvents();refreshHandoff();renderAll();
 log("HUNTER X V1.2.0 loaded · Umbra route simulation + historical DAI flow watcher · no wallet interface","good");
 
@@ -897,16 +898,16 @@ function summarizeUmbraLegs(q) {
   };
 }
 function verificationStatus(q) {
+  if (q && typeof q.verification === "string") return q.verification;
   return asText(q && q.verification && q.verification.status) || "MISSING";
 }
 function taxVerified(q) {
-  const v=(q && q.verification) || {};
-  if (v.feeOnTransfer === false) return true;
-  return v.feeOnTransfer === true && String(v.taxProbe||"").toLowerCase()==="measured" &&
-    v.taxBps !== null && v.taxBps !== undefined && Number.isFinite(Number(v.taxBps));
+  if (q && q.feeOnTransfer === false) return true;
+  return !!q && q.feeOnTransfer === true && String(q.taxProbe||"").toLowerCase()==="measured" &&
+    q.taxBps !== null && q.taxBps !== undefined && Number.isFinite(Number(q.taxBps));
 }
 function quoteIsFullSimulation(q) {
-  return verificationStatus(q) === "ExecuteSim" && !!(q && q.expectedOut);
+  return verificationStatus(q) === "ExecuteSim" && !!(q && (q.amountOut || q.expectedOut));
 }
 function quoteIsUsable(q) {
   if (!q || q.reasonRefuses === true) return false;
@@ -1047,6 +1048,7 @@ function renderUmbraRoute() {
   const rows=$("umbraLegRows");
   if (!rows) return;
   $("umbraCoverage").textContent=state.umbraStats.accepted+"/"+state.umbraStats.requests+" · "+state.umbraStats.last;
+  const routeCap=$("umbraRouteCaption");if(routeCap)routeCap.textContent="Umbra · "+state.umbraStats.accepted+"/"+state.umbraStats.requests+" accepted";
   $("umbraError").textContent=state.umbraStats.lastError || (state.umbraCircuitOpen?"Circuit paused":"No API error");
   if (!a) {
     $("umbraAuditSummary").textContent="Waiting for first two-sided quote. Route details will be displayed separately for the buy and sell legs.";
