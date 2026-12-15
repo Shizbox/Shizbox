@@ -4195,23 +4195,19 @@ sampleFastPoolSpot=async function(event){
  if(sample.sqrtPriceX96&&sample.tick===undefined){
   sample.tick=null;
  }
- const key=pair+":"+block+":"+Number(event.reactionOffset||0)+":"+(event.peerSnapshot?"peer":"local");
- if(!g.sampleKeys["read:"+key]){
-  g.sampleKeys["read:"+key]=true;
-  if(sample.reserveRaw0||sample.reserveRaw1||sample.sqrtPriceX96){
-   g.reserveTape.unshift({pairAddress:event.pairAddress,block:block,reserveRaw0:sample.reserveRaw0||null,
-    reserveRaw1:sample.reserveRaw1||null,sqrtPriceX96:sample.sqrtPriceX96||null,tick:sample.tick??null,
-    eventToReservePct:sample.eventToReservePct??null,offset:Number(event.reactionOffset||0),peer:!!event.peerSnapshot});
-   if(g.reserveTape.length>400)g.reserveTape.length=400;
-  }
-  if(Number(event.reactionOffset)>0||event.peerSnapshot){
-   g.responsePairs.unshift({pairAddress:event.pairAddress,sourcePairAddress:event.sourcePairAddress||event.pairAddress,
-    block:block,originBlock:sample.originBlock,amountUsd:Number(event.amountUsd||0),direction:event.direction||"",
-    offset:Number(event.reactionOffset||0),peer:!!event.peerSnapshot,moveFromOriginBps:Number(sample.moveFromOriginBps),
-    moveBps:Number(sample.moveBps),relativeBps:Number(sample.relativeBps)});
-   if(g.responsePairs.length>500)g.responsePairs.length=500;
-  }
+ const offset=Number(event.reactionOffset||0);
+ const reserve=g.reserveTape.find(x=>String(x.pairAddress||"").toLowerCase()===pair&&Number(x.block)===block&&Number(x.offset||0)===offset);
+ if(reserve){reserve.tick=sample.tick??reserve.tick??null;reserve.eventToReservePct=sample.eventToReservePct??null;reserve.peer=!!event.peerSnapshot;reserve.sourcePairAddress=event.sourcePairAddress||event.pairAddress;}
+ let response=g.responsePairs.find(x=>String(x.pairAddress||"").toLowerCase()===pair&&Number(x.block)===block&&Number(x.offset||0)===offset);
+ if(!response&&(offset>0||event.peerSnapshot)){
+  response={pairAddress:event.pairAddress,sourcePairAddress:event.sourcePairAddress||event.pairAddress,block:block,
+   originBlock:sample.originBlock,amountUsd:Number(event.amountUsd||0),direction:event.direction||"",offset:offset,
+   peer:!!event.peerSnapshot,moveBps:Number(sample.moveBps),relativeBps:Number(sample.relativeBps)};
+  g.responsePairs.unshift(response);if(g.responsePairs.length>500)g.responsePairs.length=500;
  }
+ if(response){response.sourcePairAddress=event.sourcePairAddress||event.pairAddress;response.peer=!!event.peerSnapshot;
+  response.moveFromOriginBps=Number(sample.moveFromOriginBps);response.amountUsd=Number(event.amountUsd||0);}
+
  if(event.controlSample){
   g.controlSamples++;g.controlTape.unshift({pairAddress:event.pairAddress,block:block,priceUsd:sample.priceUsd});
   if(g.controlTape.length>300)g.controlTape.length=300;
@@ -4261,7 +4257,7 @@ godTierResearchRows=function(){
   if(v.length<2)return null;
   return (Math.max(...v)/Math.min(...v)-1)*10000;
  }).filter(Number.isFinite);
- const peer=responses.filter(x=>x.peer),peerMoves=peer.map(x=>Number(x.moveFromOriginBps)).filter(Number.isFinite);
+ const peer=responses.filter(x=>x.peer&&Number(x.offset)>0),peerMoves=peer.map(x=>Number(x.moveFromOriginBps)).filter(Number.isFinite);
  const controlMoves=(g.controlTape||[]).map(x=>Number(x.priceUsd)).filter(x=>x>0);
  const v3ticks=samples.filter(x=>Number.isFinite(Number(x.tick))).map(x=>Number(x.tick));
  const impact=samples.map(x=>Number(x.eventToReservePct)).filter(Number.isFinite);
