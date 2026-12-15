@@ -4219,7 +4219,7 @@ async function runFastQuietBlockControl(block){
  const fr=state.fastResearch;if(!fr||!state.running)return;
  const g=ensureGodTierResearchV1236();
  if(g.controlInFlight||g.controlChecks>=18||Number(block)%10!==0)return;
- const known=(fr.events||[]).slice().reverse().find(e=>e&&e.pairAddress&&e.kind);
+ const known=(fr.events||[]).find(e=>e&&e.pairAddress&&e.kind);
  if(!known)return;
  g.controlInFlight=true;g.controlChecks++;
  try{
