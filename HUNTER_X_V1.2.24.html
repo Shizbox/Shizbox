@@ -902,7 +902,7 @@ function addOpportunity(o){
 }
 function blankFastResearch(){
  return {status:"IDLE",startedAt:null,endedAt:null,heads:0,lastBlock:null,lastHeadTimestamp:null,
-  blockIntervals:[],avgBlockSec:null,pendingHashes:0,pendingStatus:"not tested",logsStatus:"not tested",
+  blockIntervals:[],avgBlockSec:null,blocks:{},multiSwapBlocks:0,pendingHashes:0,pendingStatus:"not tested",logsStatus:"not tested",
   poolsMonitored:0,poolMap:{},swapLogs:0,uniqueSwapTxs:0,seenSwapTxs:[],
   pdaiIn:0,pdaiOut:0,referencePrice:0,events:[],poolStats:{},probeCount:0,probeSkipped:0,
   positiveProbes:0,lastProbeAt:null,lastProbeSizeUsd:null,lastTriggerUsd:null,lastProbeLagMs:null,
