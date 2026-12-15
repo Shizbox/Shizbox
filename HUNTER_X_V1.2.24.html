@@ -902,7 +902,7 @@ function addOpportunity(o){
 }
 function blankFastResearch(){
  return {status:"IDLE",startedAt:null,endedAt:null,heads:0,lastBlock:null,lastHeadTimestamp:null,
-  blockIntervals:[],avgBlockSec:null,blocks:{},multiSwapBlocks:0,pendingHashes:0,pendingStatus:"not tested",logsStatus:"not tested",
+  blockIntervals:[],avgBlockSec:null,blocks:{},multiSwapBlocks:0,spotInFlight:0,spotSeenBlock:{},spotSamples:[],lastSpotByPool:{},pendingHashes:0,pendingStatus:"not tested",logsStatus:"not tested",
   poolsMonitored:0,poolMap:{},swapLogs:0,uniqueSwapTxs:0,seenSwapTxs:[],
   pdaiIn:0,pdaiOut:0,referencePrice:0,events:[],poolStats:{},probeCount:0,probeSkipped:0,
   positiveProbes:0,lastProbeAt:null,lastProbeSizeUsd:null,lastTriggerUsd:null,lastProbeLagMs:null,
@@ -925,8 +925,11 @@ async function prepareFastSwapPoolMap(){
      const t1=await rpc("eth_call",[{to:p.pairAddress,data:"0xd21220a7"},"latest"],3500);
      if(wordAddr(t1).toLowerCase()!==PDAI_ADDRESS.toLowerCase())continue;
     }
+    let otherDecimals=null;
+    try{const dec=await rpc("eth_call",[{to:p.otherAddress,data:"0x313ce567"},"latest"],3500);otherDecimals=Number(BigInt(dec));}catch(e){}
     out[p.pairAddress.toLowerCase()]={pairAddress:p.pairAddress,dexId:p.dexId,isToken0:is0,
-     liquidityUsd:Number(p.liquidityUsd)||0,priceUsd:Number(p.priceUsd)||0};
+     liquidityUsd:Number(p.liquidityUsd)||0,priceUsd:Number(p.priceUsd)||0,otherAddress:p.otherAddress||null,
+     otherTokenPriceUsd:Number(p.otherTokenPriceUsd)||0,otherDecimals:otherDecimals};
    }catch(e){fr.errors.push("Pool ABI "+String(p.pairAddress).slice(0,10)+": "+String(e.message||e).slice(0,80));}
   }
  }
@@ -1006,6 +1009,44 @@ function handleFastHead(head){
   }
  });
 }
+async function sampleFastPoolSpot(event){
+ const fr=state.fastResearch,meta=fr&&fr.poolMap&&fr.poolMap[String(event.pairAddress||"").toLowerCase()];
+ if(!fr||!meta||!(meta.otherTokenPriceUsd>0)||!Number.isInteger(meta.otherDecimals)||meta.otherDecimals<0||meta.otherDecimals>36)return;
+ if(fr.spotInFlight>=8)return;
+ const k=String(meta.pairAddress).toLowerCase()+":"+String(event.block);
+ if(fr.spotSeenBlock[k])return;fr.spotSeenBlock[k]=true;
+ fr.spotInFlight++;
+ try{
+  const isV2=event.kind==="V2",selector=isV2?"0x0902f1ac":"0x3850c7bd";
+  const raw=await rpc("eth_call",[{to:meta.pairAddress,data:selector},toHex(event.block)],4500);
+  const words=String(raw||"0x").replace(/^0x/,"").match(/.{64}/g)||[];
+  let otherPerPdai;
+  const dec0=meta.isToken0?18:meta.otherDecimals,dec1=meta.isToken0?meta.otherDecimals:18;
+  if(isV2&&words.length>=2){
+   const r0=Number(BigInt("0x"+words[0]))/Math.pow(10,dec0);
+   const r1=Number(BigInt("0x"+words[1]))/Math.pow(10,dec1);
+   if(!(r0>0&&r1>0))return;
+   otherPerPdai=meta.isToken0?r1/r0:r0/r1;
+  }else if(!isV2&&words.length>=1){
+   const sqrt=Number(BigInt("0x"+words[0])),rawRatio=(sqrt*sqrt)/Math.pow(2,192);
+   const humanRatio=rawRatio*Math.pow(10,dec0-dec1);
+   if(!(humanRatio>0&&Number.isFinite(humanRatio)))return;
+   otherPerPdai=meta.isToken0?humanRatio:1/humanRatio;
+  }else return;
+  const price=otherPerPdai*meta.otherTokenPriceUsd;
+  if(!(price>0&&Number.isFinite(price)))return;
+  const prev=fr.lastSpotByPool[String(meta.pairAddress).toLowerCase()]||null;
+  const moveBps=prev&&prev.priceUsd>0?(price/prev.priceUsd-1)*10000:null;
+  const relBps=fr.referencePrice>0?(price/fr.referencePrice-1)*10000:null;
+  const sample={block:event.block,pairAddress:meta.pairAddress,dex:meta.dexId,kind:event.kind,
+   at:Date.now(),priceUsd:price,referenceUsd:fr.referencePrice,relativeBps:relBps,
+   moveBps:moveBps,blocksSincePrevious:prev?event.block-prev.block:null,
+   triggerAmountUsd:event.amountUsd||0,txHash:event.txHash||""};
+  fr.lastSpotByPool[String(meta.pairAddress).toLowerCase()]={priceUsd:price,block:event.block};
+  fr.spotSamples.unshift(sample);if(fr.spotSamples.length>100)fr.spotSamples.length=100;
+ }catch(e){fr.errors.push("Post-swap spot "+String(meta.pairAddress).slice(0,10)+": "+String(e.message||e).slice(0,90));}
+ finally{fr.spotInFlight=Math.max(0,fr.spotInFlight-1);}
+}
 function handleFastSwapLog(logItem){
  const fr=state.fastResearch;if(!fr)return;
  const event=decodeFastSwapLog(logItem);if(!event)return;
@@ -1016,6 +1057,7 @@ function handleFastSwapLog(logItem){
  const bucket=fr.blocks[event.block]||(fr.blocks[event.block]={swaps:0,pdaiIn:0,pdaiOut:0,txs:{}});
  bucket.swaps++;bucket.pdaiIn+=event.pdaiIn;bucket.pdaiOut+=event.pdaiOut;if(event.txHash)bucket.txs[event.txHash]=true;
  fr.events.unshift(event);if(fr.events.length>40)fr.events.length=40;
+ sampleFastPoolSpot(event).catch(e=>fr.errors.push("Spot sample: "+String(e.message||e).slice(0,80)));
  maybeFastPostSwapProbe(event).catch(e=>{fr.errors.push(String(e.message||e).slice(0,90));});
 }
 async function startFastEventMonitor(){
@@ -1478,11 +1520,13 @@ function createHandoff(){
  );
  sec("FAST EVENT / MEV RESEARCH",[
   "WSS="+(fr.status||"IDLE")+" endpoint="+FAST_WS_URL+" monitoredPools="+(fr.poolsMonitored||0)+" reconnects="+(fr.reconnects||0),
-  "Heads="+(fr.heads||0)+" head="+(fr.lastBlock||"n/a")+" avgBlockSec="+n(fr.avgBlockSec,2)+" pendingHashEvents="+(fr.pendingHashes||0)+" pendingSub="+(fr.pendingStatus||"not tested")+" swapLogSub="+(fr.logsStatus||"not tested"),
+  "Heads="+(fr.heads||0)+" head="+(fr.lastBlock||"n/a")+" avgBlockSec="+n(fr.avgBlockSec,2)+" multiSwapBlocks="+(fr.multiSwapBlocks||0)+" pendingHashEvents="+(fr.pendingHashes||0)+" pendingSub="+(fr.pendingStatus||"not tested")+" swapLogSub="+(fr.logsStatus||"not tested"),
   "pDAI swapLogs="+(fr.swapLogs||0)+" uniqueSwapTx="+(fr.uniqueSwapTxs||0)+" pDAI_IN_to_pool="+n(fr.pdaiIn,2)+" pDAI_OUT_from_pool="+n(fr.pdaiOut,2)+" netDemand="+n((fr.pdaiOut||0)-(fr.pdaiIn||0),2)+" pDAI (~"+money(((fr.pdaiOut||0)-(fr.pdaiIn||0))*Number(fr.referencePrice||0),2)+")",
+  "POST-SWAP SPOT: samples="+(fr.spotSamples||[]).length+" inFlight="+(fr.spotInFlight||0)+" last="+((fr.spotSamples||[])[0]?String(fr.spotSamples[0].dex)+" "+money(fr.spotSamples[0].priceUsd,8)+" rel="+n(fr.spotSamples[0].relativeBps,1)+"bp move="+n(fr.spotSamples[0].moveBps,1)+"bp":"none"),
   "Post-swap quote probes="+(fr.probeCount||0)+" skippedCooldown="+(fr.probeSkipped||0)+" last="+(fr.lastProbeAt?new Date(fr.lastProbeAt).toISOString():"n/a")+" size="+money(fr.lastProbeSizeUsd,2)+" trigger="+money(fr.lastTriggerUsd,2)+" lagMs="+n(fr.lastProbeLagMs,0)+" result="+(fr.lastProbeResult||"none")+" positiveConditional="+(fr.positiveProbes||0),
   "Method: browser WebSocket newHeads + optional newPendingTransactions hashes + canonical V2/V3 Swap logs for discovered pDAI pools; after sufficiently large executed pDAI swaps, request a venue-disjoint quote round trip with <=10s quote age. No full pending-tx decode, no bundle submission, no signing/broadcast, no sandwiching. Quotes remain sequential/non-atomic and are not booked.",
   ...fastEvents,
+  ...(fr.spotSamples||[]).slice(0,3).map(x=>"SPOT blk="+x.block+" "+x.dex+" "+money(x.priceUsd,8)+" rel="+n(x.relativeBps,1)+"bp Δ="+n(x.moveBps,1)+"bp prevBlocks="+(x.blocksSincePrevious===null?"n/a":x.blocksSincePrevious)),
   "FAST FEED ERRORS: "+(fr.errors||[]).slice(-4).join(" | ")
  ]);
  sec("DISCOVERY + FEEDS",[
@@ -3056,9 +3100,11 @@ function mapPDaiPair(p){
  if(!validAddr(p.pairAddress)||!(tokenPrice>0))return null;
  const tx=p.txns&&p.txns.h24||{},vol=Number(p.volume&&p.volume.h24||0),liq=Number(p.liquidity&&p.liquidity.usd||0);
  const baseBuys=Number(tx.buys||0),baseSells=Number(tx.sells||0),pdaiIsBase=base===PDAI_ADDRESS.toLowerCase();
+ const otherAddress=pdaiIsBase?quote:base;
+ const otherTokenPriceUsd=pdaiIsBase?(priceNative>0?priceUsd/priceNative:null):priceUsd;
  return {pairAddress:p.pairAddress,dexId:String(p.dexId||"unknown"),baseSymbol:String(p.baseToken&&p.baseToken.symbol||"?"),
   quoteSymbol:String(p.quoteToken&&p.quoteToken.symbol||"?"),baseAddress:base,quoteAddress:quote,priceUsd:tokenPrice,
-  liquidityUsd:liq,volume24hUsd:vol,txns24h:baseBuys+baseSells,pdaiBuyCount:pdaiIsBase?baseBuys:baseSells,
+  liquidityUsd:liq,volume24hUsd:vol,otherAddress:otherAddress,otherTokenPriceUsd:otherTokenPriceUsd,txns24h:baseBuys+baseSells,pdaiBuyCount:pdaiIsBase?baseBuys:baseSells,
   pdaiSellCount:pdaiIsBase?baseSells:baseBuys,priceChange24h:Number(p.priceChange&&p.priceChange.h24),
   pairCreatedAt:Number(p.pairCreatedAt)||null,url:String(p.url||""),sourceUpdatedAt:Date.now()};
 }
