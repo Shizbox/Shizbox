@@ -977,7 +977,7 @@ async function maybeFastPostSwapProbe(event){
  fr.probeCount++;fr.lastProbeResult="running";fr.referencePrice=price;
  const started=Date.now(),before=(state.opportunities||[]).length;
  try{
-  await quoteRoundTrip({address:PDAI_ADDRESS,symbol:"pDAI",priceUsd:price,decimals:18},size,10);
+  await quoteRoundTrip({address:PDAI_ADDRESS,symbol:"pDAI",priceUsd:price,decimals:18},size,10,["pulsex_v2","9mm_v3","phux_v2","tide_v3"]);
   const latest=(state.opportunities||[])[0];
   const fresh=latest&&Date.parse(latest.at)>=started?latest:null;
   fr.lastProbeLagMs=Date.now()-started;
@@ -1114,15 +1114,16 @@ function stopFastEventMonitor(){
  if(fastSocket){try{fastSocket.close();}catch(e){}fastSocket=null;}
  const fr=state.fastResearch;if(fr){fr.endedAt=Date.now();if(fr.status!=="FAILED")fr.status="STOPPED · "+fr.status;}
 }
-async function quoteRoundTrip(token,sizeUsd,maxQuoteAgeSeconds){
+async function quoteRoundTrip(token,sizeUsd,maxQuoteAgeSeconds,platformIds){
  if(!state.running||!state.plsUsd||!Number.isFinite(token.priceUsd)||token.priceUsd<=0||!Number.isInteger(token.decimals)){
   return;
  }
+ const quotePlatforms=Array.isArray(platformIds)&&platformIds.length?DIRECT_PLATFORMS.filter(p=>platformIds.includes(p.id)):DIRECT_PLATFORMS;
  state.currentCandidate=token.symbol+" · "+token.address.slice(0,8);state.currentSizeUsd=sizeUsd;renderAll();
  const inPLS=sizeUsd/state.plsUsd;
  const amountIn=BigInt(Math.floor(inPLS*1e18)).toString();
  const buyQuotes=[];
- for(const platform of DIRECT_PLATFORMS){
+ for(const platform of quotePlatforms){
   if(!state.running)return;
   const q=await requestQuote(platform.id,NATIVE,token.address,amountIn,state.plsUsd,token.priceUsd,sizeUsd);
   if(q)buyQuotes.push(q);
@@ -1136,7 +1137,7 @@ async function quoteRoundTrip(token,sizeUsd,maxQuoteAgeSeconds){
  if(!bestBuy)return;
  const buyTime=bestBuy.receivedAt;
  const sellQuotes=[];
- for(const platform of DIRECT_PLATFORMS){
+ for(const platform of quotePlatforms){
   if(!state.running)return;
   if(platform.id===bestBuy.platform)continue;
   const q=await requestQuote(platform.id,token.address,NATIVE,bestBuy.amountOut,token.priceUsd,state.plsUsd,sizeUsd);
