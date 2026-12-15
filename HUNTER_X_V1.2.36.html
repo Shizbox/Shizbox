@@ -4170,7 +4170,7 @@ const baseSampleFastPoolSpotV1236=sampleFastPoolSpot;
 sampleFastPoolSpot=async function(event){
  const fr0=state.fastResearch,meta0=fr0&&fr0.poolMap&&fr0.poolMap[String(event.pairAddress||"").toLowerCase()];
  const normalized=Object.assign({},event,{kind:meta0&&meta0.kind||event.kind});
- if(normalized.peerSnapshot&&!normalized.kind){ensureGodTierResearchV1236().peerSkipped++;return false;}
+ if(normalized.peerSnapshot&&!normalized.kind)return false;
  const ok=await baseSampleFastPoolSpotV1236(normalized);if(!ok)return false;
  const fr=state.fastResearch,g=ensureGodTierResearchV1236(),pair=String(event.pairAddress||"").toLowerCase(),block=Number(event.block);
  const sample=(fr.spotSamples||[]).find(x=>String(x.pairAddress||"").toLowerCase()===pair&&Number(x.block)===block);
