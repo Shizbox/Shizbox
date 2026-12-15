@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080d12">
-<title>HUNTER X V1.2.21 · Route Intelligence Core</title>
+<title>HUNTER X V1.2.24 · Route Intelligence Core</title>
 <style>
 :root{color-scheme:dark;--bg:#080d12;--panel:#101820;--panel2:#0c141b;--line:#21313a;--muted:#8b9aa5;--text:#edf5f6;--lime:#b9f36b;--cyan:#62d6d0;--red:#ff7f82;--amber:#f6c76a;--green:#83e6a3;--shadow:0 18px 60px #0007;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1b3836 0,transparent 35%),radial-gradient(ellipse at 0% 20%,#182332 0,transparent 32%),var(--bg);color:var(--text);min-height:100vh}
@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
 .note{font-size:10px;color:#84949c;line-height:1.55}.notice{border-left:2px solid var(--amber);padding:10px 12px;background:#211c13;border-radius:0 9px 9px 0;color:#cbb98f;font-size:10px;line-height:1.55}.research-link{color:var(--cyan);font-size:10px;text-decoration:none}.research-link:hover{text-decoration:underline}.bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:7px 2px;color:#62737d;font-size:9px}
 @media(max-width:900px){.hero,.two{grid-template-columns:1fr}.grid4{grid-template-columns:repeat(2,1fr)}.layout,.footer-grid{grid-template-columns:1fr}}@media(max-width:540px){.app{padding:15px 12px 30px}.top{align-items:flex-start;flex-direction:column}.top-actions{width:100%}.top-actions .btn{flex:1}.card{padding:14px}.hero-main{min-height:205px}.hero-foot{gap:14px}.grid4{gap:8px}.metric{padding:12px}.metric .v{font-size:18px}.nav-value strong{font-size:40px}}
 
-/* V1.2.21 · volatility harvester lab */
+/* V1.2.24 · volatility harvester lab */
 .hv-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
 .hv-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
 .hv-controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}
@@ -246,7 +246,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
     </div>
   </section>
 
-  <div class="bottom"><span>HUNTER X V1.2.21 · READ-ONLY MARKET INTELLIGENCE · PAPER RESEARCH ONLY</span><span>NO WALLET · NO KEYS · NO SIGNATURES · NO APPROVALS · NO BROADCASTS</span></div>
+  <div class="bottom"><span>HUNTER X V1.2.24 · READ-ONLY MARKET INTELLIGENCE · PAPER RESEARCH ONLY</span><span>NO WALLET · NO KEYS · NO SIGNATURES · NO APPROVALS · NO BROADCASTS</span></div>
 </div>
 
 <script>
@@ -1692,7 +1692,7 @@ window.addEventListener("unhandledrejection",function(ev){
 renderVenueRows();renderEvents();refreshHandoff();renderAll();
 log("HUNTER X V1.2.24 loaded · pDAI recovery + fast event/MEV research + read-only paper engine","good");
 
-/* ===== HUNTER X V1.2.21 route-provenance + historical-flow overlay ===== */
+/* ===== HUNTER X V1.2.24 route-provenance + historical-flow overlay ===== */
 const UMBRA_QUOTE_URL = "https://umbra.finance/quote";
 state.umbraStats = state.umbraStats || {requests:0, accepted:0, failed:0, last:"Not tested", lastError:null};
 state.routeAudits = state.routeAudits || [];
@@ -2131,7 +2131,7 @@ function renderOpps() {
 }
 
 
-/* ===== HUNTER X V1.2.21 · 5-hypothesis intelligence layer ===== */
+/* ===== HUNTER X V1.2.24 · 5-hypothesis intelligence layer ===== */
 const INTEL_STORE_KEY="hunterx_v121_intel_memory";
 let intelSampling=false;
 function loadIntelMemory(){
@@ -3049,7 +3049,7 @@ async function scanFactoryEvents(){
 
 
 
-/* ===== HUNTER X V1.2.21 · pDAI volatility harvester / shadow slots ===== */
+/* ===== HUNTER X V1.2.24 · pDAI volatility harvester / shadow slots ===== */
 const PDAI_ADDRESS = DAI;
 const HARVESTER_STORE_KEY = "hunterx-volatility-harvester-v1";
 const HARVESTER_DEFAULTS = {slotCount:10,capitalUsd:100,slotUsd:10,entryStepBps:100,targetNetBps:100,roundTripFrictionBps:200,gasRoundTripUsd:0.01,minLiquidityUsd:1000,minVolume24hUsd:50};
@@ -3570,7 +3570,7 @@ let harvesterTicker=setInterval(()=>{
   refreshPDaiPools(false).catch(e=>log("pDAI periodic pool refresh failed: "+String(e.message||e),"warn"));
 },5000);
 renderHarvester();refreshHandoff();
-log("HUNTER X V1.2.21 loaded · pDAI pool tape + 10-slot volatility shadow engine · read-only","good");
+log("HUNTER X V1.2.24 loaded · pDAI pool tape + 10-slot volatility shadow engine · read-only","good");
 
 })();
 </script>
