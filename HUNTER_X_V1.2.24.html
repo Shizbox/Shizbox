@@ -215,7 +215,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
   <div class="hv-wrap">
     <div>
       <div class="section-head"><h3>pDAI pool tape</h3><span id="hvPoolStamp">No snapshot yet</span></div>
-      <div class="scroll"><table class="hv-table"><thead><tr><th>Pair / venue</th><th>pDAI USD</th><th>Liquidity</th><th>Vol 24h</th><th>Txns 24h</th><th>Vol / liq</th></tr></thead><tbody id="hvPoolRows"><tr><td colspan="6" class="note">Press Refresh pDAI pools or start a ten-minute scan.</td></tr></tbody></table></div>
+      <div class="scroll"><table class="hv-table"><thead><tr><th>Pair / venue</th><th>pDAI USD</th><th>Liquidity</th><th>Vol 24h</th><th>Txns 24h</th><th>Vol / liq</th></tr></thead><tbody id="hvPoolRows"><tr><td colspan="6" class="note">Press Refresh pDAI pools or start a sixty-minute scan.</td></tr></tbody></table></div>
       <p class="hv-small" id="hvPoolNote">Pool prices are independent. No averaging across pools is used for entry decisions. Buy/sell counts are indexer orientation proxies, not signed swap amounts.</p>
     </div>
     <div>
@@ -254,7 +254,7 @@ button{font:inherit;cursor:pointer;border:0}.app{max-width:1440px;margin:auto;pa
 "use strict";
 const BUILD="HUNTER X V1.2.24";
 const OBSERVATION_DURATION_MS=60*60*1000;
-const MISSION="THE ULTIMATE EXTRACTOR: aspirational target $10/hour from the $100 PLS research baseline (10% hourly, not a forecast or promise). Maximize repeatable, independently verified net-positive market inefficiencies across PulseChain assets. Rank short-horizon movement, liquidity and flow; forward-test mathematical trade hypotheses after conservative friction. Run ten-minute decision-grade observations and five technically testable improvements per assistant update. Profit is the objective, never a promised result. Evidence, provenance and risk controls are mandatory. Read-only research and paper testing only: no wallet, keys, signatures, approvals, broadcasts, sandwiching, theft or exploits.";
+const MISSION="THE ULTIMATE EXTRACTOR: aspirational target $10/hour from the $100 PLS research baseline (10% hourly, not a forecast or promise). Maximize repeatable, independently verified net-positive market inefficiencies across PulseChain assets. Rank short-horizon movement, liquidity and flow; forward-test mathematical trade hypotheses after conservative friction. Run sixty-minute event-driven observations and five technically testable improvements per assistant update. Profit is the objective, never a promised result. Evidence, provenance and risk controls are mandatory. Read-only research and paper testing only: no wallet, keys, signatures, approvals, broadcasts, sandwiching, theft or exploits.";
 const CHAIN=369;
 const WPLS="0xA1077a294dDE1B09bB078844df40758a5D0f9a27";
 const PLSX="0x95B303987A60C71504D99Aa1b13B4DA07b0790ab";
@@ -1690,7 +1690,7 @@ window.addEventListener("unhandledrejection",function(ev){
  if(status)status.textContent="PROMISE ERROR · COPY DIAGNOSTICS";
 });
 renderVenueRows();renderEvents();refreshHandoff();renderAll();
-log("HUNTER X V1.2.21 loaded · Umbra route simulation + historical DAI flow watcher · no wallet interface","good");
+log("HUNTER X V1.2.24 loaded · pDAI recovery + fast event/MEV research + read-only paper engine","good");
 
 /* ===== HUNTER X V1.2.21 route-provenance + historical-flow overlay ===== */
 const UMBRA_QUOTE_URL = "https://umbra.finance/quote";
