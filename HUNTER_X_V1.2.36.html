@@ -1797,9 +1797,10 @@ function createHandoff(){
   "WSS="+(fr.status||"IDLE")+" endpoint="+FAST_WS_URL+" monitoredPools="+(fr.poolsMonitored||0)+" connects="+(fr.wsConnects||0)+" disconnects="+(fr.wsDisconnects||0)+" reconnects="+(fr.reconnects||0)+" liveSec="+n(wsLiveMs/1000,0)+" lastClose="+String(fr.lastDisconnectReason||"none").slice(0,55),
   "Heads="+(fr.heads||0)+" coverage="+(headCoverage===null?"n/a":n(headCoverage,1)+"%")+" head="+(fr.lastBlock||"n/a")+" avgBlockSec="+n(fr.avgBlockSec,2)+" gaps="+(fr.headGapBlocks||0)+" maxGap="+(fr.maxHeadGap||0)+" dupHeads="+(fr.duplicateHeads||0)+" multiSwapBlocks="+(fr.multiSwapBlocks||0)+" pending="+(fr.pendingHashes||0)+"/"+(fr.pendingUniqueHashes||0)+" pendingSub="+(fr.pendingStatus||"not tested")+" swapLogSub="+(fr.logsStatus||"not tested"),
   "LOG BACKFILL calls="+(fr.backfillCalls||0)+" logs="+(fr.backfilledLogs||0)+" errors="+(fr.backfillErrors||0)+" skippedBlocks="+(fr.backfillSkippedBlocks||0)+" duplicateLogs="+(fr.duplicateSwapLogs||0),
+  "POOL TYPES verified="+(fr.poolTypeVerified||0)+" unknown="+(fr.poolTypeUnknown||0)+" · V2 getReserves / V3 slot0 confirmed before peer sampling.",
   "SWAPS decoded="+(fr.swapLogs||0)+" uniqueTx="+(fr.uniqueSwapTxs||0)+" pDAIin="+n(fr.pdaiIn,2)+" out="+n(fr.pdaiOut,2)+" netPoolOut="+n((fr.pdaiOut||0)-(fr.pdaiIn||0),2)+" large≥$25="+(fr.largeSwapTriggers||0)+" small="+(fr.smallSwapEvents||0)+" probes="+(fr.probeCount||0)+" queued="+(fr.probeQueued||0)+" coalesced="+(fr.probeCoalesced||0)+" busySkip="+(fr.probeBusySkips||0)+" cooldownSkip="+(fr.probeCooldownSkips||0)+" positive="+(fr.positiveProbes||0),
   "POST-SWAP SPOT: samples="+(fr.spotSamples||[]).length+" errors="+(fr.spotErrors||0)+" inFlight="+(fr.spotInFlight||0)+" last="+((fr.spotSamples||[])[0]?String(fr.spotSamples[0].dex)+" pair="+addr(fr.spotSamples[0].pairAddress)+" offset="+(fr.spotSamples[0].reactionOffset||0)+" "+money(fr.spotSamples[0].priceUsd,8)+" rel="+n(fr.spotSamples[0].relativeBps,1)+"bp move="+n(fr.spotSamples[0].moveBps,1)+"bp":"none"),
-  "SAME-POOL REACTION jobs="+(fr.reversionScheduled||0)+" actualReads="+(fr.reversionUniqueReads||0)+" skipped="+(fr.reversionSkipped||0)+" coalesced="+(fr.reversionCoalesced||0)+" pending="+(fr.reversionQueue||[]).length+" errors="+(fr.reversionErrors||0),
+  "REACTION+PEER jobs="+(fr.reversionScheduled||0)+" actualReads="+(fr.reversionUniqueReads||0)+" skipped="+(fr.reversionSkipped||0)+" coalesced="+(fr.reversionCoalesced||0)+" pending="+(fr.reversionQueue||[]).length+" errors="+(fr.reversionErrors||0),
   "MULTI-SWAP BLOCKS "+(fr.multiSwapSummaries||[]).slice(0,3).map(x=>"blk="+x.block+" swaps="+x.swaps+" txs="+x.txs.map(t=>t.index+":"+t.hash).join(",")+" pools="+x.pairs.map(addr).join(",")+" pDAIin="+n(x.pdaiIn,1)+" out="+n(x.pdaiOut,1)).join(" | "),
   "Post-swap quote probes="+(fr.probeCount||0)+" queued="+(fr.probeQueued||0)+" coalesced="+(fr.probeCoalesced||0)+" queueLagMs="+n(fr.lastProbeQueueLagMs,0)+" skippedCooldown="+(fr.probeSkipped||0)+" last="+(fr.lastProbeAt?new Date(fr.lastProbeAt).toISOString():"n/a")+" size="+money(fr.lastProbeSizeUsd,2)+" trigger="+money(fr.lastTriggerUsd,2)+" lagMs="+n(fr.lastProbeLagMs,0)+" result="+(fr.lastProbeResult||"none")+" positiveConditional="+(fr.positiveProbes||0),
   "Scheduled pDAI quotes="+(fr.scheduledQuoteProbes||0)+" positives="+(fr.scheduledPositiveProbes||0)+" queued="+(fr.scheduledQueued||0)+" coalesced="+(fr.scheduledCoalesced||0)+" queueLagMs="+n(fr.lastScheduledQueueLagMs,0)+" busySkips="+(fr.scheduledBusySkips||0)+" last="+(fr.lastScheduledProbeAt?new Date(fr.lastScheduledProbeAt).toISOString():"n/a")+" result="+(fr.lastScheduledProbeResult||"none"),
@@ -4183,7 +4184,7 @@ sampleFastPoolSpot=async function(event){
  }else if(Number(event.reactionOffset)===0){
   sample.moveFromOriginBps=0;
  }
- if(sample.reserveRaw0&&sample.reserveRaw1){
+ if(!event.peerSnapshot&&!event.controlSample&&sample.reserveRaw0&&sample.reserveRaw1){
   try{
    const meta=fr.poolMap[pair],r0=Number(BigInt("0x"+sample.reserveRaw0))/Math.pow(10,meta&&meta.isToken0?18:Number(meta&&meta.otherDecimals||18));
    const r1=Number(BigInt("0x"+sample.reserveRaw1))/Math.pow(10,meta&&!meta.isToken0?18:Number(meta&&meta.otherDecimals||18));
@@ -4277,7 +4278,7 @@ godTierResearchRows=function(){
   if(row.startsWith("09 VOLATILITY REGIME:"))return "09 VOLATILITY REGIME: spot n="+samples.length+" peer n="+peer.length+
    " quiet controls="+g.controlSamples+" · regime classification awaits sufficient history.";
   if(row.startsWith("10 PREDICTIVE DISLOCATION:")){
-   const valid=responses.filter(x=>Number.isFinite(x.amountUsd)&&Number.isFinite(x.moveFromOriginBps));
+   const valid=responses.filter(x=>Number(x.offset)>0&&Number.isFinite(x.amountUsd)&&Number.isFinite(x.moveFromOriginBps));
    return "10 PREDICTIVE DISLOCATION: origin-paired reactions="+valid.length+" size/reaction model="+(valid.length>=10?"READY FOR VALIDATION":"INSUFFICIENT N")+
     " · peer/own-pool response retained for out-of-sample tests.";
   }
