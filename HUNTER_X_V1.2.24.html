@@ -968,11 +968,12 @@ function decodeFastSwapLog(logItem){
 async function maybeFastPostSwapProbe(event){
  const fr=state.fastResearch;if(!fr||!state.running||fr.quoteInFlight)return;
  if(Number(event.amountUsd)<25)return;
+ if(busy){fr.probeSkipped++;return;}
  if(Date.now()-Number(fr.lastProbeAt||0)<90000){fr.probeSkipped++;return;}
  const pools=harvesterEligiblePools(),price=median(pools.map(p=>Number(p.priceUsd)).filter(x=>x>0));
  if(!(price>0)){fr.errors.push("Post-swap quote skipped: no valid pDAI reference price");return;}
  const sizes=[2.5,5,10,25],size=sizes[fr.nextSizeIndex++%sizes.length];
- fr.quoteInFlight=true;fr.lastProbeAt=Date.now();fr.lastProbeSizeUsd=size;fr.lastTriggerUsd=Number(event.amountUsd);
+ busy=true;fr.quoteInFlight=true;fr.lastProbeAt=Date.now();fr.lastProbeSizeUsd=size;fr.lastTriggerUsd=Number(event.amountUsd);
  fr.probeCount++;fr.lastProbeResult="running";fr.referencePrice=price;
  const started=Date.now(),before=(state.opportunities||[]).length;
  try{
@@ -985,7 +986,7 @@ async function maybeFastPostSwapProbe(event){
    if(fresh.netUsd>0&&fresh.fresh&&fresh.gasVerified)fr.positiveProbes++;
   }else fr.lastProbeResult="no complete round-trip quote";
  }catch(e){fr.lastProbeResult="error: "+String(e.message||e).slice(0,90);fr.errors.push("Post-swap quote: "+String(e.message||e).slice(0,90));}
- finally{fr.quoteInFlight=false;refreshHandoff();}
+ finally{fr.quoteInFlight=false;busy=false;refreshHandoff();}
 }
 function handleFastPendingHash(value){
  const fr=state.fastResearch;if(!fr)return;
