@@ -1092,8 +1092,10 @@ function handleFastSwapLog(logItem,source){
  const bucket=fr.blocks[event.block]||(fr.blocks[event.block]={swaps:0,pdaiIn:0,pdaiOut:0,txs:{}});
  bucket.swaps++;bucket.pdaiIn+=event.pdaiIn;bucket.pdaiOut+=event.pdaiOut;if(event.txHash)bucket.txs[event.txHash]=true;
  fr.events.unshift(event);if(fr.events.length>40)fr.events.length=40;
- sampleFastPoolSpot(event).catch(e=>fr.errors.push("Spot sample: "+String(e.message||e).slice(0,80)));
- if(source!=="backfill")maybeFastPostSwapProbe(event).catch(e=>{fr.errors.push(String(e.message||e).slice(0,90));});
+ if(source!=="backfill"){
+  sampleFastPoolSpot(event).catch(e=>fr.errors.push("Spot sample: "+String(e.message||e).slice(0,80)));
+  maybeFastPostSwapProbe(event).catch(e=>{fr.errors.push(String(e.message||e).slice(0,90));});
+ }
  return true;
 }
 function scheduleFastReconnect(addresses,generation,reason){
