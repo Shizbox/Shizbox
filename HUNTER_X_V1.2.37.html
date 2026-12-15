@@ -889,11 +889,12 @@ async function requestQuote(platform,fromToken,toToken,amountIn,priceIn,priceOut
   const gas=Number(d.gasEstimate||0);
   const quote={platform:platform,amountIn:String(d.amountIn||amountIn),amountOut:String(d.amountOut),gasEstimate:gas,quoteId:d.quoteId||null,timestamp:json.timestamp||new Date().toISOString(),receivedAt:Date.now(),amountOutUSD:Number(d.amountOutUSD||0),rawQuoteData:d};
   stat.accepted++;stat.last="Quote OK";state.acceptedQuotes++;state.quoteApiState="CONNECTED · "+platform+" RESPONDED";
+  state.quoteCircuitHalfOpen=false;state.quoteCircuitUntil=0;
   return quote;
  }catch(e){
   const msg=String(e&&e.message||e);let failureClass="REQUEST_ERROR";
   if(String(e.name)==="AbortError"){failureClass="TIMEOUT";stat.timeoutCount=(stat.timeoutCount||0)+1;state.quoteNetworkError="Quote request timed out after 12 seconds";state.quoteCircuitOpen=true;state.quoteApiState="NETWORK TIMEOUT · CIRCUIT OPEN";}
-  else if(msg.includes("HTTP 429")){failureClass="RATE_LIMIT";stat.rateLimitCount=(stat.rateLimitCount||0)+1;state.quoteApiState="RATE LIMITED";}
+  else if(msg.includes("HTTP 429")){failureClass="RATE_LIMIT";stat.rateLimitCount=(stat.rateLimitCount||0)+1;state.quoteCircuitOpen=true;state.quoteNetworkError="HTTP 429 · quote service rate limit";state.quoteApiState="RATE LIMITED · CIRCUIT OPEN";}
   else if(msg.includes("HTTP ")){failureClass="HTTP_ERROR";stat.httpErrorCount=(stat.httpErrorCount||0)+1;const i=msg.indexOf("HTTP ")+5;stat.lastHttpStatus=Number(msg.slice(i,i+3))||null;}
   else if(msg==="Failed to fetch"||String(e.name)==="TypeError"){failureClass="NETWORK_OR_CORS";stat.networkErrorCount=(stat.networkErrorCount||0)+1;state.quoteCircuitOpen=true;state.quoteNetworkError="Browser fetch failed before an HTTP response.";state.quoteApiState="NETWORK UNREACHABLE · CIRCUIT OPEN";log("PulseSwap API unreachable; quote circuit opened.","bad");}
   stat.lastFailureClass=failureClass;stat.lastFailureDetail=msg.slice(0,180);stat.failed++;stat.last=state.quoteApiState||failureClass;state.rejectedQuotes++;
@@ -2942,7 +2943,7 @@ async function requestVenueObserved(platformId,fromToken,toToken,amountIn,priceI
  const quote=await requestQuote(platformId,fromToken,toToken,amountIn,priceIn,priceOut,amountUSD);
  const stat=state.venueStats[platformId]||{};
  const circuitOpen=!!(state.quoteCircuitOpen&&Number(state.quoteCircuitUntil||0)>Date.now());
- const failureClass=quote?null:(circuitOpen?"CIRCUIT_OPEN":String(stat.lastFailureClass||"NO_ROUTE"));
+ const failureClass=quote?null:(String(stat.lastFailureClass||"")||(circuitOpen?"CIRCUIT_OPEN":"NO_ROUTE"));
  pushObservation({at:new Date().toISOString(),token:token&&token.symbol||"unknown",tokenAddress:token&&token.address||null,
   side:side,sizeUsd:Number(amountUSD),platform:platformId,fromToken:fromToken,toToken:toToken,amountIn:String(amountIn),
   accepted:!!quote,outcome:quote?"QUOTE":failureClass,amountOut:quote?String(quote.amountOut):null,
