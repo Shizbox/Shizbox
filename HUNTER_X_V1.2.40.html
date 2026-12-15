@@ -2238,7 +2238,7 @@ function routeOverlap(buy,sell) {
     if(x.includes("9mm"))return "9mm";
     if(x.includes("phux"))return "phux";
     if(x.includes("tide"))return "tide";
-    return x.replace(/\\s+(v[0-9]+|stable).*$/,"");
+    return x.replace(/\s+(v[0-9]+|stable).*$/,"");
   };
   const sharedVenues=buy.route.venues.filter(v=>sell.route.venues.some(s=>s.toLowerCase()===v.toLowerCase()));
   const buyFamilies=[...new Set(buy.route.venues.map(family))],sellFamilies=[...new Set(sell.route.venues.map(family))];
@@ -3045,7 +3045,7 @@ async function quotePlatformMatrixRoundTrip(token,sizeUsd,inputPLS,amountIn,opti
   return Object.assign({},x,{tokenOut:tokenOut,gasP:gasP,scoreUsd:tokenOut*token.priceUsd-gasP*state.plsUsd});
  }).filter(x=>Number.isFinite(x.scoreUsd)&&x.tokenOut>0).sort((a,b)=>b.scoreUsd-a.scoreUsd);
  if(!buyRows.length){
-  log("Named-venue matrix: 0/"+matrixPlatforms.length+" buy quotes for "+token.symbol+"; recording mixed only as opaque benchmark.","warn");
+  log(eventMode?"Fast event matrix: 0/"+matrixPlatforms.length+" eligible buy venues responded for "+token.symbol: "Named-venue matrix: 0/"+matrixPlatforms.length+" buy quotes for "+token.symbol+"; recording mixed only as opaque benchmark.","warn");
   const mixed=eventMode?null:await pulseSwapIndicativeRoundTrip(token,sizeUsd,inputPLS,amountIn);
   return {status:"NO_BUY_QUOTES",buyResults:collect("BUY"),sellResults:[],mixedBenchmark:mixed,
    durationMs:Date.now()-started};
@@ -3063,7 +3063,7 @@ async function quotePlatformMatrixRoundTrip(token,sizeUsd,inputPLS,amountIn,opti
   return Object.assign({},x,{outPLS:outPLS,gasP:gasP,scorePLS:outPLS-gasP});
  }).filter(x=>Number.isFinite(x.scorePLS)&&x.outPLS>0).sort((a,b)=>b.scorePLS-a.scorePLS);
  if(!sellRows.length){
-  log("Named-venue matrix: buy route "+bestBuy.platform+" responded, but no independent sell endpoint quoted "+token.symbol+"; mixed fallback is opaque only.","warn");
+  log(eventMode?"Fast event matrix: buy route "+bestBuy.platform+" responded, but no shortlisted sell venue quoted "+token.symbol: "Named-venue matrix: buy route "+bestBuy.platform+" responded, but no independent sell endpoint quoted "+token.symbol+"; mixed fallback is opaque only.","warn");
   const mixed=eventMode?null:await pulseSwapIndicativeRoundTrip(token,sizeUsd,inputPLS,amountIn);
   return {status:"NO_SELL_QUOTES",buyPlatform:bestBuy.platform,buyResults:collect("BUY"),sellResults:collect("SELL"),
    mixedBenchmark:mixed,durationMs:Date.now()-started};
