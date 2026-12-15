@@ -3993,7 +3993,7 @@ handleFastSwapLog=function(logItem,source){
  let c=g.txClusters[key];
  if(!c)c=g.txClusters[key]={hash:hash||null,block:Number(event.block),transactionIndex:Number(event.transactionIndex||0),swapCount:0,pdaiIn:0,pdaiOut:0,pools:[],directions:[],senders:[],router:null};
  c.swapCount++;c.pdaiIn+=Number(event.pdaiIn||0);c.pdaiOut+=Number(event.pdaiOut||0);
- const pair=String(event.pairAddress||"").toLowerCase();if(pair&&!c.pools.includes(pair))c.pools.push(pair);
+ const pair=String(event.pairAddress||"").toLowerCase();if(pair&&!c.pools.includes(pair)){c.pools.forEach(other=>{const edge=[other,pair].sort().join("|");g.coTouchEdges[edge]=(g.coTouchEdges[edge]||0)+1;});c.pools.push(pair);}
  c.directions.push(event.pdaiOut>0?"POOL_OUT":"POOL_IN");if(c.pools.length>1&&!c.multiPoolCounted){c.multiPoolCounted=true;g.multiPoolTxCount++;}
  const pf=g.poolFlow[pair]||(g.poolFlow[pair]={pairAddress:event.pairAddress,dex:event.dex,swapCount:0,pdaiIn:0,pdaiOut:0});
  pf.swapCount++;pf.pdaiIn+=Number(event.pdaiIn||0);pf.pdaiOut+=Number(event.pdaiOut||0);
@@ -4062,15 +4062,15 @@ fingerprintFastSwapTransaction=async function(event){
  const tx=(fr.txFingerprints||[]).find(x=>String(x.hash||"").toLowerCase()===String(event&&event.txHash||"").toLowerCase());
  if(!tx)return;
  const sender=String(tx.from||"unknown").toLowerCase();
- const actor=g.actorClusters[sender]||(g.actorClusters[sender]={address:tx.from,txCount:0,pools:[],buyCount:0,sellCount:0,selectors:[]});
- actor.txCount++;actor.selectors.push(tx.selector);
- const cluster=g.txClusters[String(tx.hash||"").toLowerCase()];
+ const actor=g.actorClusters[sender]||(g.actorClusters[sender]={address:tx.from,txCount:0,pools:[],buyCount:0,sellCount:0,selectors:[],seenHashes:[]});
+ const hash=String(tx.hash||"").toLowerCase(),isNewTx=hash&&!actor.seenHashes.includes(hash);
+ if(isNewTx){actor.seenHashes.push(hash);actor.txCount++;actor.selectors.push(tx.selector);}
+ const cluster=g.txClusters[hash];
  if(cluster){cluster.sender=tx.from;cluster.router=tx.to;cluster.selector=tx.selector;cluster.pools.forEach(p=>{if(!actor.pools.includes(p))actor.pools.push(p);});
-  actor.buyCount+=cluster.directions.filter(x=>x==="POOL_OUT").length;actor.sellCount+=cluster.directions.filter(x=>x==="POOL_IN").length;}
+  if(isNewTx){actor.buyCount+=cluster.directions.filter(x=>x==="POOL_OUT").length;actor.sellCount+=cluster.directions.filter(x=>x==="POOL_IN").length;}}
  const routeKey=String(tx.to||"unknown").toLowerCase()+"|"+String(tx.selector||"").toLowerCase();
  const route=g.routerClusters[routeKey]||(g.routerClusters[routeKey]={to:tx.to,selector:tx.selector,count:0,senders:[],calldataBytes:[],gasUsed:[]});
- route.count++;if(tx.from&&!route.senders.includes(sender))route.senders.push(sender);
- route.calldataBytes.push(Number(tx.calldataBytes||0));if(tx.gasUsed)route.gasUsed.push(Number(tx.gasUsed));
+ if(isNewTx){route.count++;if(tx.from&&!route.senders.includes(sender))route.senders.push(sender);route.calldataBytes.push(Number(tx.calldataBytes||0));if(tx.gasUsed)route.gasUsed.push(Number(tx.gasUsed));}
 };
 const baseRecordFastQuoteV1235=recordFastQuoteOutcome;
 recordFastQuoteOutcome=function(outcome,sizeUsd,kind){
