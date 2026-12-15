@@ -1357,10 +1357,11 @@ async function runFastScheduledQuoteProbe(){
  const started=Date.now();
  try{
   const outcome=await quoteRoundTrip({address:PDAI_ADDRESS,symbol:"pDAI",priceUsd:price,decimals:18},size,10,["pulsex_v2","9mm_v3","phux_v2","tide_v3"]);
-  fr.lastScheduledProbeResult=recordFastQuoteOutcome(outcome,size,"TIMER");
+  if(outcome&&outcome.status==="PREEMPTED_BY_EVENT"){fr.scheduledYieldCount=(fr.scheduledYieldCount||0)+1;fr.lastScheduledProbeResult="YIELDED_TO_EVENT";}
+  else fr.lastScheduledProbeResult=recordFastQuoteOutcome(outcome,size,"TIMER");
   if(outcome&&outcome.status==="COMPLETE"&&outcome.netUsd>0&&outcome.fresh&&outcome.gasVerified)fr.scheduledPositiveProbes++;
  }catch(e){fr.lastScheduledProbeResult="error: "+String(e.message||e).slice(0,80);fr.errors.push("Scheduled pDAI quote: "+String(e.message||e).slice(0,80));}
- finally{fr.quoteInFlight=false;busy=false;refreshHandoff();}
+ finally{fr.quoteInFlight=false;busy=false;refreshHandoff();await drainFastQuoteQueue();}
 }
 async function drainFastQuoteQueue(){
  if(!state.running||busy||fastPostSwapDebounceTimer)return;
@@ -1858,7 +1859,7 @@ function createHandoff(){
   "REACTION+PEER jobs="+(fr.reversionScheduled||0)+" actualReads="+(fr.reversionUniqueReads||0)+" skipped="+(fr.reversionSkipped||0)+" coalesced="+(fr.reversionCoalesced||0)+" pending="+(fr.reversionQueue||[]).length+" errors="+(fr.reversionErrors||0),
   "MULTI-SWAP BLOCKS "+(fr.multiSwapSummaries||[]).slice(0,3).map(x=>"blk="+x.block+" swaps="+x.swaps+" txs="+x.txs.map(t=>t.index+":"+t.hash).join(",")+" pools="+x.pairs.map(addr).join(",")+" pDAIin="+n(x.pdaiIn,1)+" out="+n(x.pdaiOut,1)).join(" | "),
   "Post-swap quote probes="+(fr.probeCount||0)+" queuedEvents="+(fr.probeQueued||0)+" coalesced="+(fr.probeCoalesced||0)+" duplicateEvents="+(fr.probeDuplicateEvents||0)+" queueLagMs="+n(fr.lastProbeQueueLagMs,0)+" eventAgeMs="+n(fr.lastProbeEventAgeMs,0)+" quoteMs="+n(fr.lastProbeLagMs,0)+" totalEventMs="+n(fr.lastProbeTotalLatencyMs,0)+" preemptions="+(fr.eventProbePreemptions||0)+" eventLogs="+(fr.lastProbeEventLogs||0)+" last="+(fr.lastProbeAt?new Date(fr.lastProbeAt).toISOString():"n/a")+" size="+money(fr.lastProbeSizeUsd,2)+" trigger="+money(fr.lastTriggerUsd,2)+" sizing="+(fr.lastProbeSizing||"n/a")+" result="+(fr.lastProbeResult||"none")+" positiveConditional="+(fr.positiveProbes||0),
-  "Scheduled pDAI quotes="+(fr.scheduledQuoteProbes||0)+" positives="+(fr.scheduledPositiveProbes||0)+" queued="+(fr.scheduledQueued||0)+" coalesced="+(fr.scheduledCoalesced||0)+" queueLagMs="+n(fr.lastScheduledQueueLagMs,0)+" busySkips="+(fr.scheduledBusySkips||0)+" last="+(fr.lastScheduledProbeAt?new Date(fr.lastScheduledProbeAt).toISOString():"n/a")+" result="+(fr.lastScheduledProbeResult||"none"),
+  "Scheduled pDAI quotes="+(fr.scheduledQuoteProbes||0)+" positives="+(fr.scheduledPositiveProbes||0)+" queued="+(fr.scheduledQueued||0)+" coalesced="+(fr.scheduledCoalesced||0)+" yielded="+(fr.scheduledYieldCount||0)+" queueLagMs="+n(fr.lastScheduledQueueLagMs,0)+" busySkips="+(fr.scheduledBusySkips||0)+" last="+(fr.lastScheduledProbeAt?new Date(fr.lastScheduledProbeAt).toISOString():"n/a")+" result="+(fr.lastScheduledProbeResult||"none"),
   "Method: WebSocket block/pending-hash/V2-V3 swap feed; pDAI quote results distinguish no-buy, no-sell, skipped and complete with per-venue reasons. Large swaps schedule same-pool +1/+2/+5/+10 block checks and a capped confirmed-tx fingerprint. Read-only; no bundles, signing or sandwiching.",
   ...godTierResearchRows(),
   ...fastEvents,
@@ -3045,7 +3046,7 @@ async function quotePlatformMatrixRoundTrip(token,sizeUsd,inputPLS,amountIn,opti
  }).filter(x=>Number.isFinite(x.scoreUsd)&&x.tokenOut>0).sort((a,b)=>b.scoreUsd-a.scoreUsd);
  if(!buyRows.length){
   log("Named-venue matrix: 0/"+matrixPlatforms.length+" buy quotes for "+token.symbol+"; recording mixed only as opaque benchmark.","warn");
-  const mixed=await pulseSwapIndicativeRoundTrip(token,sizeUsd,inputPLS,amountIn);
+  const mixed=eventMode?null:await pulseSwapIndicativeRoundTrip(token,sizeUsd,inputPLS,amountIn);
   return {status:"NO_BUY_QUOTES",buyResults:collect("BUY"),sellResults:[],mixedBenchmark:mixed,
    durationMs:Date.now()-started};
  }
@@ -3063,7 +3064,7 @@ async function quotePlatformMatrixRoundTrip(token,sizeUsd,inputPLS,amountIn,opti
  }).filter(x=>Number.isFinite(x.scorePLS)&&x.outPLS>0).sort((a,b)=>b.scorePLS-a.scorePLS);
  if(!sellRows.length){
   log("Named-venue matrix: buy route "+bestBuy.platform+" responded, but no independent sell endpoint quoted "+token.symbol+"; mixed fallback is opaque only.","warn");
-  const mixed=await pulseSwapIndicativeRoundTrip(token,sizeUsd,inputPLS,amountIn);
+  const mixed=eventMode?null:await pulseSwapIndicativeRoundTrip(token,sizeUsd,inputPLS,amountIn);
   return {status:"NO_SELL_QUOTES",buyPlatform:bestBuy.platform,buyResults:collect("BUY"),sellResults:collect("SELL"),
    mixedBenchmark:mixed,durationMs:Date.now()-started};
  }
