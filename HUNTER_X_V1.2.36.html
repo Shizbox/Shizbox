@@ -1197,7 +1197,8 @@ async function sampleFastPoolSpot(event){
    moveBps:null,blocksSincePrevious:null,
    triggerAmountUsd:event.amountUsd||0,txHash:event.txHash||"",reactionOffset:Number(event.reactionOffset||0),originBlock:Number(event.originBlock||event.block),
    reserveRaw0:isV2&&words.length>=2?words[0]:null,reserveRaw1:isV2&&words.length>=2?words[1]:null,
-   sqrtPriceX96:!isV2&&words.length>=1?words[0]:null};
+   sqrtPriceX96:!isV2&&words.length>=1?words[0]:null,
+   tick:!isV2&&words.length>=2?Number(fastSignedWord(words[1])):null};
   fr.spotSamples.unshift(sample);if(fr.spotSamples.length>100)fr.spotSamples.length=100;
   recomputeFastSpotMoves(fr,meta.pairAddress);
   return true;
@@ -4151,9 +4152,25 @@ processFastReversionSamples=function(headBlock){
   });
  });
 };
+const basePrepareFastSwapPoolMapV1236=prepareFastSwapPoolMap;
+prepareFastSwapPoolMap=async function(){
+ const addresses=await basePrepareFastSwapPoolMapV1236(),fr=state.fastResearch;
+ const items=Object.values(fr&&fr.poolMap||{});let cursor=0;
+ async function probe(){while(cursor<items.length){const meta=items[cursor++];let kind=null;
+  try{const raw=await rpc("eth_call",[{to:meta.pairAddress,data:"0x0902f1ac"},"latest"],3000);const w=String(raw||"0x").replace(/^0x/,"").match(/.{64}/g)||[];if(w.length>=3)kind="V2";}catch(e){}
+  if(!kind){try{const raw=await rpc("eth_call",[{to:meta.pairAddress,data:"0x3850c7bd"},"latest"],3000);const w=String(raw||"0x").replace(/^0x/,"").match(/.{64}/g)||[];if(w.length>=7)kind="V3";}catch(e){}}
+  meta.kind=kind||null;
+ }}
+ await Promise.all([probe(),probe(),probe(),probe()]);
+ if(fr){fr.poolTypeVerified=items.filter(x=>x.kind).length;fr.poolTypeUnknown=items.length-fr.poolTypeVerified;}
+ return addresses;
+};
 const baseSampleFastPoolSpotV1236=sampleFastPoolSpot;
 sampleFastPoolSpot=async function(event){
- const ok=await baseSampleFastPoolSpotV1236(event);if(!ok)return false;
+ const fr0=state.fastResearch,meta0=fr0&&fr0.poolMap&&fr0.poolMap[String(event.pairAddress||"").toLowerCase()];
+ const normalized=Object.assign({},event,{kind:meta0&&meta0.kind||event.kind});
+ if(normalized.peerSnapshot&&!normalized.kind){ensureGodTierResearchV1236().peerSkipped++;return false;}
+ const ok=await baseSampleFastPoolSpotV1236(normalized);if(!ok)return false;
  const fr=state.fastResearch,g=ensureGodTierResearchV1236(),pair=String(event.pairAddress||"").toLowerCase(),block=Number(event.block);
  const sample=(fr.spotSamples||[]).find(x=>String(x.pairAddress||"").toLowerCase()===pair&&Number(x.block)===block);
  if(!sample)return true;
