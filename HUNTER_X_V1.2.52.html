@@ -4372,7 +4372,8 @@ function blankGodTierResearchV1236(){
  return {txClusters:{},actorClusters:{},routerClusters:{},poolFlow:{},blockFlow:{},
   sampleKeys:{},reserveTape:[],responsePairs:[],quoteOutcomes:[],eventTape:[],multiPoolTxCount:0,
   coTouchEdges:{},controlTape:[],peerScheduled:0,peerCompleted:0,peerSkipped:0,controlChecks:0,controlSamples:0,
-  controlErrors:0,controlInFlight:false,controlIndex:0};
+  controlErrors:0,controlInFlight:false,controlIndex:0,
+  controlQuietBlocks:0,controlNonQuietBlocks:0,controlRpcErrors:0,controlSampleErrors:0,controlSkippedNoPool:0};
 }
 function ensureGodTierResearchV1236(){
  const fr=state.fastResearch||(state.fastResearch=blankFastResearch());
@@ -4380,7 +4381,9 @@ function ensureGodTierResearchV1236(){
  const g=fr.godTier;
  ["txClusters","actorClusters","routerClusters","poolFlow","blockFlow","sampleKeys","coTouchEdges","lastEventBlockByPool"].forEach(k=>g[k]=g[k]||{});
  ["reserveTape","responsePairs","quoteOutcomes","eventTape","controlTape"].forEach(k=>g[k]=g[k]||[]);
- ["peerScheduled","peerCompleted","peerSkipped","controlChecks","controlSamples","controlErrors","controlIndex","eventReactionTriggers","eventReactionCooldownSkips"].forEach(k=>g[k]=Number(g[k]||0));
+ ["peerScheduled","peerCompleted","peerSkipped","controlChecks","controlSamples","controlErrors","controlIndex",
+  "controlQuietBlocks","controlNonQuietBlocks","controlRpcErrors","controlSampleErrors","controlSkippedNoPool",
+  "eventReactionTriggers","eventReactionCooldownSkips"].forEach(k=>g[k]=Number(g[k]||0));
  return g;
 }
 const baseScheduleFastReversionV1236=scheduleFastReversionSamples;
@@ -4507,18 +4510,23 @@ async function runFastQuietBlockControl(block){
  const fr=state.fastResearch;if(!fr||!state.running)return;
  const g=ensureGodTierResearchV1236();
  if(g.controlInFlight||g.controlChecks>=18||Number(block)%10!==0)return;
- const known=(fr.events||[]).find(e=>e&&e.pairAddress&&e.kind);
- if(!known)return;
+ const metas=Object.values(fr.poolMap||{}).filter(m=>m&&m.kind&&m.otherTokenPriceUsd>0&&Number.isInteger(m.otherDecimals));
+ const meta=metas.sort((a,b)=>(Number(b.liquidityUsd)||0)-(Number(a.liquidityUsd)||0))[0];
+ if(!meta){g.controlSkippedNoPool++;return;}
  g.controlInFlight=true;g.controlChecks++;
  try{
   const logs=await rpc("eth_getLogs",[{fromBlock:toHex(block),toBlock:toHex(block),address:Object.keys(fr.poolMap||{}),
    topics:[[SWAP_TOPIC_V2,SWAP_TOPIC_V3]]}],5500);
-  if(!Array.isArray(logs)||logs.length)return;
-  const ev=Object.assign({},known,{block:Number(block),originBlock:Number(block),amountUsd:0,amountPDAI:0,
-   direction:"QUIET_CONTROL",reactionOffset:0,controlSample:true,peerSnapshot:false});
+  if(!Array.isArray(logs)){g.controlRpcErrors++;g.controlErrors++;g.lastControlBlockResult="RPC_ERROR_BLOCK_"+block;return;}
+  if(logs.length){g.controlNonQuietBlocks++;g.lastControlBlockResult="NON_QUIET_BLOCK_"+block+"_LOGS_"+logs.length;return;}
+  g.controlQuietBlocks++;g.lastControlBlockResult="QUIET_CONFIRMED_BLOCK_"+block;
+  const ev={pairAddress:meta.pairAddress,dex:meta.dexId,kind:meta.kind,block:Number(block),
+   originBlock:Number(block),amountUsd:0,amountPDAI:0,pdaiIn:0,pdaiOut:0,
+   direction:"QUIET_CONTROL",reactionOffset:0,controlSample:true,peerSnapshot:false,txHash:""};
   const ok=await sampleFastPoolSpot(ev);
-  if(!ok)g.controlErrors++;
- }catch(e){g.controlErrors++;fr.errors.push("Quiet-block control: "+String(e.message||e).slice(0,90));}
+  if(!ok){g.controlSampleErrors++;g.controlErrors++;}
+ }catch(e){g.controlRpcErrors++;g.controlErrors++;g.lastControlBlockResult="ERROR_BLOCK_"+block;
+  fr.errors.push("Quiet-block control: "+String(e.message||e).slice(0,90));}
  finally{g.controlInFlight=false;refreshHandoff();}
 }
 const baseHandleFastHeadV1236=handleFastHead;
@@ -4554,8 +4562,10 @@ godTierResearchRows=function(){
  return prior.map(row=>{
   if(row.startsWith("02 POOL LEAD/LAG:"))return "02 POOL LEAD/LAG: pools="+new Set(samples.map(x=>String(x.pairAddress).toLowerCase())).size+
    " same-pool/peer reactions="+responses.length+" peer="+g.peerCompleted+"/"+g.peerScheduled+" · origin-relative returns="+peerMoves.length;
-  if(row.startsWith("05 LIQUIDITY SHOCK:"))return "05 LIQUIDITY SHOCK: reserve samples="+g.reserveTape.length+" median swap/reserve="+
-   (med(impact)===null?"n/a":med(impact).toFixed(4)+"%")+" controls="+g.controlSamples+"/"+g.controlChecks+" · controlErrors="+g.controlErrors;
+  if(row.startsWith("05 LIQUIDITY SHOCK:"))return "05 LIQUIDITY SHOCK: reserve samples="+g.reserveTape.length+
+   " median swap/reserve="+(med(impact)===null?"n/a":med(impact).toFixed(4)+"%")+
+   " quiet="+g.controlQuietBlocks+" nonquiet="+g.controlNonQuietBlocks+" samples="+g.controlSamples+
+   " attempts="+g.controlChecks+" rpc/sampleErr="+g.controlRpcErrors+"/"+g.controlSampleErrors+" noPool="+g.controlSkippedNoPool;
   if(row.startsWith("06 DISLOCATION HALF-LIFE:"))return "06 DISLOCATION HALF-LIFE: same-block multi-pool spreads="+spreads.length+
    " max="+(spreads.length?Math.max(...spreads).toFixed(1)+"bp":"n/a")+" · peer persistence observations="+peerMoves.length;
   if(row.startsWith("07 SIZE ELASTICITY:"))return "07 SIZE ELASTICITY (pDAI-only): "+sizes.join(" | ")+" · quote-only; sequential, not executable.";
