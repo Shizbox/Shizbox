@@ -4756,7 +4756,7 @@ async function walletShadowDirectLogScan(){
    from:fromAddr,to:toAddr,value:String(BigInt(l.data||"0x0")),source:"DIRECT_ETH_GETLOGS"});added++;
  }
  w.receiptTransfers=w.receiptTransfers.slice(-5000);
- if(!errors.length||all.length)w.directLogCursor=to;
+ if(!errors.length)w.directLogCursor=to;
  w.directLogAudit={status:errors.length?(all.length?"PARTIAL":"ERROR"):"OK",fromBlock:from,toBlock:to,
   queriedContracts:addresses.length,rawLogs:all.length,walletLogs:added,errors,at:Date.now()};
 }
