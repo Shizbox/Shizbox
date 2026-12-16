@@ -1093,7 +1093,7 @@ async function executeFastPostSwapProbe(event){
   fr.lastProbeResult=recordFastQuoteOutcome(outcome,size,"EVENT");
   if(outcome&&outcome.status==="COMPLETE"&&outcome.netUsd>0&&outcome.fresh&&outcome.gasVerified)fr.positiveProbes++;
  }catch(e){fr.lastProbeResult="error: "+String(e.message||e).slice(0,90);fr.errors.push("Post-swap quote: "+String(e.message||e).slice(0,90));}
- finally{fr.quoteInFlight=false;busy=false;refreshHandoff();}
+ finally{fr.quoteInFlight=false;busy=false;refreshHandoff();drainFastQuoteQueue().catch(e=>{if(state.fastResearch)state.fastResearch.errors.push("Event queue resume: "+String(e.message||e).slice(0,80));});}
 }
 function backfillFastSwapLogs(fromBlock,toBlock){
  const fr=state.fastResearch;if(!fr||!state.running)return;
