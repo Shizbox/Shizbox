@@ -1074,7 +1074,9 @@ async function maybeFastPostSwapProbe(event){
   if(bucket.amountUsd<threshold||bucket.logs<2)return;
   fr.smallSwapAggregateTriggers=(fr.smallSwapAggregateTriggers||0)+1;
   fr.smallSwapBatchedLogs=(fr.smallSwapBatchedLogs||0)+bucket.logs;
-  trigger=Object.assign({},bucket.firstEvent,{txHash:"BATCH_"+bucketKey,logIndex:"BATCH_"+bucket.logs,
+  fr.smallSwapBatchSeq=(fr.smallSwapBatchSeq||0)+1;
+  const batchId=windowId+"_"+fr.smallSwapBatchSeq+"_"+direction.replace(/[^a-z0-9]+/gi,"_");
+  trigger=Object.assign({},bucket.firstEvent,{txHash:"BATCH_"+batchId,logIndex:"BATCH_"+bucket.logs,
    pairAddress:bucket.pairs[0]||event.pairAddress,amountUsd:bucket.amountUsd,amountPDAI:bucket.amountPDAI,
    pdaiIn:bucket.pdaiIn,pdaiOut:bucket.pdaiOut,receivedAt:now,aggregateFirstAt:bucket.firstAt,
    aggregateWindowMs:now-bucket.firstAt,aggregateLogs:bucket.logs,aggregateTxCount:bucket.txHashes.length,
@@ -3218,7 +3220,8 @@ async function quotePlatformMatrixRoundTrip(token,sizeUsd,inputPLS,amountIn,opti
   quoteSource:"PulseSwap named venue endpoints",bothFullSimulation:false,taxVerified:false,gasVerified:gasOk,
   fresh:fresh,priceConflict:false,potentialEdge:false,reasons:reasons,booked:false,matrixSearch:matrixSearch,
   buyPlatform:buy.platform,sellPlatform:sell.platform,buyTxFingerprint:buyTx,sellTxFingerprint:sellTx,
-  routerKnown:best.routerKnown,routerDisjoint:best.routerDisjoint,routerAddressShared:best.routerShared,
+  routerKnown:best.routerKnown,routerDisjoint:!!(best.routerDisjoint&&overlap.venueDisjoint),
+  routerAddressDisjoint:best.routerDisjoint,routerAddressShared:best.routerShared,
   routerMatch:!!(buyTx.router&&sellTx.router&&String(buyTx.router).toLowerCase()===String(sellTx.router).toLowerCase()&&buyTx.selector===sellTx.selector),
   buyQuotes:buys.map(x=>({platform:x.platform,amountOut:x.quote.amountOut,gasEstimate:x.quote.gasEstimate,scoreUsd:x.scoreUsd,quoteId:x.quote.quoteId,receivedAt:x.quote.receivedAt})),
   sellQuotes:sellQuotes.map(x=>({platform:x.platform,forBuy:x.forBuy,amountIn:x.quote.amountIn,amountOut:x.quote.amountOut,gasEstimate:x.quote.gasEstimate,quoteId:x.quote.quoteId,receivedAt:x.quote.receivedAt})),
@@ -3249,7 +3252,8 @@ async function quotePlatformMatrixRoundTrip(token,sizeUsd,inputPLS,amountIn,opti
   potentialEdge:false,durationMs:Date.now()-started,buyAmountOut:buy.quote.amountOut,sellAmountOut:sell.quote.amountOut,
   buyQuoteId:buy.quote.quoteId,sellQuoteId:sell.quote.quoteId,buyTxFingerprint:buyTx,sellTxFingerprint:sellTx,
   routeOverlap:overlap,buyRoute:buyView.route,sellRoute:sellView.route,
-  routerKnown:best.routerKnown,routerDisjoint:best.routerDisjoint,routerAddressShared:best.routerShared,
+  routerKnown:best.routerKnown,routerDisjoint:!!(best.routerDisjoint&&overlap.venueDisjoint),
+  routerAddressDisjoint:best.routerDisjoint,routerAddressShared:best.routerShared,
   routerMatch:!!(buyTx.router&&sellTx.router&&
    String(buyTx.router).toLowerCase()===String(sellTx.router).toLowerCase()&&buyTx.selector===sellTx.selector),
   eventAgeSeconds:eventAge,eventFresh:eventFresh,eventHash:options.eventHash||null,eventLogs:options.eventLogs||null,
