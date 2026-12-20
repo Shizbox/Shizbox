@@ -939,8 +939,18 @@ function computeBotExperiments(txs,candidates){
  const gasMode=botModeShare(gas.map(x=>x.gasLimit));
  const valMean=values.length?values.reduce((p,x)=>p+x.value,0)/values.length:null;
  const valCv=valMean&&values.length>1?Math.sqrt(values.reduce((p,x)=>p+(x.value-valMean)*(x.value-valMean),0)/values.length)/valMean:null;
- const tuples={};a.forEach(x=>{if(x.block!==null&&x.to&&x.selector){const k=x.block+"|"+x.to+"|"+x.selector;tuples[k]=(tuples[k]||new Set());tuples[k].add(x.from);}});
+ const tuples={},callGroups={};a.forEach(x=>{if(x.block!==null&&x.to&&x.selector){
+  const k=x.block+"|"+x.to+"|"+x.selector;tuples[k]=(tuples[k]||new Set());tuples[k].add(x.from);
+  const ck=x.to+"|"+x.selector;(callGroups[ck]||(callGroups[ck]=[])).push({from:x.from,block:x.block});
+ }});
  const synchronized=Object.values(tuples).filter(s=>s.size>=2).length;
+ let nearBlockPairs=0,crossBlockCallSamples=0;
+ Object.values(callGroups).forEach(list=>{
+  crossBlockCallSamples+=list.length;
+  for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+   if(list[i].from!==list[j].from&&Math.abs(list[i].block-list[j].block)>=1&&Math.abs(list[i].block-list[j].block)<=3)nearBlockPairs++;
+  }
+ });
  let retries=0;
  for(let i=0;i<a.length;i++){const x=a[i];if(x.status!==false||x.block===null)continue;
   if(a.some(y=>y.from===x.from&&y.status===true&&y.to===x.to&&y.selector===x.selector&&y.block>x.block&&y.block<=x.block+3))retries++;
@@ -955,7 +965,7 @@ function computeBotExperiments(txs,candidates){
   {name:"Gas-limit template stability",result:gasMode===null?"NO GAS-LIMIT FIELDS":("modal gas-limit share="+(gasMode*100).toFixed(0)+"% · n="+gas.length),status:gasMode===null?"WAIT":"MEASURED"},
   {name:"Failed-call retry signature",result:"failed outcomes="+known.filter(x=>x.status===false).length+" · matching retry≤3 blocks="+retries,status:known.some(x=>x.status===false)?"MEASURED":"WAIT"},
   {name:"Native-value size dispersion",result:valCv===null?"NEED ≥2 POSITIVE VALUES":("positive-value n="+values.length+" · CV="+valCv.toFixed(2)),status:valCv===null?"WAIT":"MEASURED"},
-  {name:"Cross-sender execution cohorts",result:"multi-sender same-call cohorts="+synchronized+" · senders="+Object.keys(senderCounts).length,status:"MEASURED"}
+  {name:"Adjacent-block cross-sender call convergence",result:"different-sender call pairs within 1–3 blocks="+nearBlockPairs+" · call observations="+crossBlockCallSamples,status:crossBlockCallSamples>=5?"MEASURED":"WAIT"}
  ];
  return results;
 }
