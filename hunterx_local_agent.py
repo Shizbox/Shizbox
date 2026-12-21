@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.3.1"
+AGENT_VERSION="1.4.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -31,6 +31,9 @@ GAS_RESERVE=Decimal("250000")
 ENTRY_PCT=90
 SLIPPAGE_BPS=4
 TP_BPS=10300
+TP_MIN_BPS=10050
+TP_MAX_BPS=11500
+TP_STEP_BPS=50
 MIN_LIQ=Decimal("1500")
 MIN_TURNOVER_PCT=Decimal("0.05")
 MIN_SCORE=Decimal("40")
@@ -38,6 +41,7 @@ POLL_SECONDS=15
 APP_DIR=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"HunterX"
 KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
 POSITION_PATH=APP_DIR/"position.json"
+SETTINGS_PATH=APP_DIR/"settings.json"
 HTML_PATH=Path(__file__).with_name("HUNTER_X_LOCAL.html")
 HOST="127.0.0.1"
 PORT=8765
@@ -119,6 +123,38 @@ class Engine:
   self.decimals={}
   self.session=requests.Session()
   self.load_position()
+  self.take_profit_bps=TP_BPS
+  self.valuation_error=None
+  self.load_settings()
+ def load_settings(self):
+  try:
+   if SETTINGS_PATH.exists():
+    data=json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    value=data.get("take_profit_bps",TP_BPS) if isinstance(data,dict) else TP_BPS
+    if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
+     self.take_profit_bps=value
+  except Exception as exc:
+   self.log("Saved settings could not be read; using the default +3.00% target: "+str(exc)[:100],"warn")
+ def set_take_profit_bps(self,value):
+  if isinstance(value,bool) or not isinstance(value,int):
+   raise RuntimeError("Take-profit target must be an integer basis-point value.")
+  if value<TP_MIN_BPS or value>TP_MAX_BPS or (value-10000)%TP_STEP_BPS!=0:
+   raise RuntimeError("Take-profit target must be between +0.50% and +15.00% in 0.50% steps.")
+  with self.lock:
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Target change blocked until the pending transaction is reconciled.")
+   if self.busy:
+    raise RuntimeError("The trading engine is busy; change the target after this cycle finishes.")
+   APP_DIR.mkdir(parents=True,exist_ok=True)
+   tmp=SETTINGS_PATH.with_suffix(".tmp")
+   tmp.write_text(json.dumps({"take_profit_bps":value},indent=2),encoding="utf-8")
+   tmp.replace(SETTINGS_PATH)
+   previous=self.take_profit_bps
+   self.take_profit_bps=value
+  pct=format(Decimal(value-10000)/Decimal(100),".2f")
+  self.log("Take-profit target adjusted from +{}% to +{}% · saved locally.".format(
+   format(Decimal(previous-10000)/Decimal(100),".2f"),pct),"good")
+  return value
  def log(self,msg,level="info"):
   item={"at":time.time(),"message":str(msg)[:220],"level":level}
   with self.lock:
@@ -351,7 +387,8 @@ class Engine:
   self.preflight()
   with self.lock:
    self.armed=True; self.stop_event.clear()
-  self.log("AUTOPILOT ARMED · 90% PCOCK entries · full exit at +3% net PCOCK proceeds.","good")
+  self.log("AUTOPILOT ARMED · 90% PCOCK entries · full exit at +{}% net PCOCK proceeds.".format(
+   format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")),"good")
   self.thread=threading.Thread(target=self.loop,daemon=True); self.thread.start()
  def stop(self):
   with self.lock: self.armed=False; self.stop_event.set()
@@ -404,18 +441,21 @@ class Engine:
    "pair":m["pairAddress"],"fee":m["fee"],"entry_tx":tx,"opened_at":int(time.time())}
   self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx}
   self.last_trade_at=time.time()
-  self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+" PCOCK. Waiting for +3%.","good")
+  self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+
+   " PCOCK. Waiting for +{}%.".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")),"good")
  def record_exit_check(self,target,quote,cost):
   net_quote=quote*(10000-SLIPPAGE_BPS)//10000
-  threshold=cost*TP_BPS//10000
+  threshold=cost*self.take_profit_bps//10000
   pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
   self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
    "slippage_adjusted_pcock":units(net_quote,self.decimals_for("PCOCK")),
    "required_pcock":units(threshold,self.decimals_for("PCOCK")),
-   "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time()}
+   "estimated_profit_pcock":units(net_quote-cost,self.decimals_for("PCOCK")),
+   "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time(),
+   "quote_type":"slippage_adjusted_quoter_estimate_before_gas"}
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for +3%"
+   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for +{}%".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f"))
    self.log("EXIT CHECK "+target+" · net quote "+units(net_quote,self.decimals_for("PCOCK"))+
     " / target "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+"% · "+state,"good" if net_quote>=threshold else "info")
   return net_quote,threshold
@@ -431,9 +471,9 @@ class Engine:
   net_quote,threshold=self.record_exit_check(target,fresh,cost)
   if net_quote<threshold: return
   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
-  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +3% net PCOCK")
+  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +{}% net PCOCK".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")))
   received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
-  if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but +3% net proceeds/full quantity not verified.")
+  if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but configured net proceeds/full quantity not verified.")
   profit=received-cost
   self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK"))}
   self.position=None; self.save_position(); self.last_trade_at=time.time()
@@ -486,7 +526,8 @@ class Engine:
     self.last_trade_at=time.time()
     self.exit_status={"target":target,"quoted_pcock":units(fresh_quote,self.decimals_for("PCOCK")),
      "slippage_adjusted_pcock":units(min_out,self.decimals_for("PCOCK")),
-     "required_pcock":"manual cash out","estimated_net_pct":format((Decimal(received)/Decimal(cost)-Decimal(1))*Decimal(100),".3f"),
+     "required_pcock":"manual cash out","estimated_profit_pcock":units(profit,self.decimals_for("PCOCK")),
+     "estimated_net_pct":format((Decimal(received)/Decimal(cost)-Decimal(1))*Decimal(100),".3f"),
      "eligible":True,"manual":True,"updatedAt":time.time()}
    self.log("MANUAL CASH OUT confirmed · sold full "+target+" · received "+units(received,self.decimals_for("PCOCK"))+
     " PCOCK · realized "+units(profit,self.decimals_for("PCOCK"))+
@@ -504,6 +545,25 @@ class Engine:
    pls=units(self.pls(),18); chain=CHAIN_ID
   except Exception as exc:
    balances={}; pls=None; chain=None; self.last_error=str(exc)[:220]
+  valuation_position=None
+  with self.lock:
+   if self.position and not self.busy and not self.tx_outcome_uncertain and self.router_ok:
+    valuation_position=dict(self.position)
+    self.busy=True
+  if valuation_position:
+   try:
+    q=self.quote(valuation_position["target"],"PCOCK",int(valuation_position["amount_raw"]),int(valuation_position["fee"]))
+    with self.lock:
+     current=self.position
+     if current and current.get("amount_raw")==valuation_position.get("amount_raw") and current.get("cost_raw")==valuation_position.get("cost_raw"):
+      self.record_exit_check(valuation_position["target"],q,int(valuation_position["cost_raw"]))
+      self.valuation_error=None
+   except Exception as exc:
+    with self.lock:
+     self.valuation_error=str(exc)[:180]
+   finally:
+    with self.lock:
+     self.busy=False
   with self.lock:
    return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,
     "gasReserve":str(GAS_RESERVE),"routerVerified":self.router_ok,"routerError":self.router_error,
@@ -511,7 +571,7 @@ class Engine:
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
     "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
-    "allocationPct":ENTRY_PCT,"takeProfitBps":TP_BPS,"slippageBps":SLIPPAGE_BPS,
+    "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,\n    "slippageBps":SLIPPAGE_BPS,"valuationError":self.valuation_error,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
@@ -538,9 +598,12 @@ def main():
     self.json(403,{"ok":False,"error":"Local pairing token rejected."}); return
    try:
     size=min(int(self.headers.get("Content-Length","0")),4096)
-    if size: self.rfile.read(size)
+    raw=self.rfile.read(size) if size else b""
+    payload=json.loads(raw.decode("utf-8")) if raw else {}
+    if not isinstance(payload,dict): raise RuntimeError("Request body must be a JSON object.")
     if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/cashout": engine.cashout(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/refresh": engine.verify_deployments(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
