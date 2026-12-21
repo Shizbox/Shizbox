@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.1.1"
+AGENT_VERSION="1.2.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -30,10 +30,10 @@ FEES=(100,500,2500,10000)
 GAS_RESERVE=Decimal("250000")
 ENTRY_PCT=90
 SLIPPAGE_BPS=125
-TP_BPS=10500
+TP_BPS=10300
 MIN_LIQ=Decimal("1500")
 MIN_TURNOVER_PCT=Decimal("0.05")
-MIN_SCORE=Decimal("45")
+MIN_SCORE=Decimal("40")
 POLL_SECONDS=15
 APP_DIR=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"HunterX"
 KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
@@ -349,7 +349,7 @@ class Engine:
   self.preflight()
   with self.lock:
    self.armed=True; self.stop_event.clear()
-  self.log("AUTOPILOT ARMED · 90% PCOCK entries · full exit at +5% PCOCK proceeds.","good")
+  self.log("AUTOPILOT ARMED · 90% PCOCK entries · full exit at +3% net PCOCK proceeds.","good")
   self.thread=threading.Thread(target=self.loop,daemon=True); self.thread.start()
  def stop(self):
   with self.lock: self.armed=False; self.stop_event.set()
@@ -402,7 +402,7 @@ class Engine:
    "pair":m["pairAddress"],"fee":m["fee"],"entry_tx":tx,"opened_at":int(time.time())}
   self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx}
   self.last_trade_at=time.time()
-  self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+" PCOCK. Waiting for +5%.","good")
+  self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+" PCOCK. Waiting for +3%.","good")
  def record_exit_check(self,target,quote,cost):
   net_quote=quote*(10000-SLIPPAGE_BPS)//10000
   threshold=cost*TP_BPS//10000
@@ -413,7 +413,7 @@ class Engine:
    "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time()}
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for +5%"
+   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for +3%"
    self.log("EXIT CHECK "+target+" · net quote "+units(net_quote,self.decimals_for("PCOCK"))+
     " / target "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+"% · "+state,"good" if net_quote>=threshold else "info")
   return net_quote,threshold
@@ -429,9 +429,9 @@ class Engine:
   net_quote,threshold=self.record_exit_check(target,fresh,cost)
   if net_quote<threshold: return
   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
-  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +5% PCOCK")
+  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +3% net PCOCK")
   received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
-  if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but +5% proceeds/full quantity not verified.")
+  if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but +3% net proceeds/full quantity not verified.")
   profit=received-cost
   self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK"))}
   self.position=None; self.save_position(); self.last_trade_at=time.time()
