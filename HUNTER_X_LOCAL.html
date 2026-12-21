@@ -708,7 +708,8 @@ function applyAgentStatus(data){
   fee:Number(data.position.fee),entryTx:data.position.entry_tx||null}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
- state.slippageBps=Number(data.slippageBps??4);
+ state.slippageBps=Number(data.slippageBps??4);strategy.maxSlippagePct=state.slippageBps/100;
+ if(data.allocationPct)strategy.entryPct=Number(data.allocationPct);
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
  state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
  setText("walletError",data.lastError||"");
