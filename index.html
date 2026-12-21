@@ -1,1 +1,40 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d12"><title>HUNTER X V1.3.6 · Minimal Compounding Intelligence</title><meta http-equiv="refresh" content="0;url=./HUNTER_X_V1.3.6.html"><script>location.replace("./HUNTER_X_V1.3.6.html");</script></head><body style="margin:0;background:#080d12;color:#edf5f6;font:14px system-ui;display:grid;place-items:center;min-height:100vh"><main><h1>HUNTER X V1.3.6</h1><p>Opening Minimal Compounding Intelligence…</p><a style="color:#b9f36b" href="./HUNTER_X_V1.3.6.html">Open HUNTER X</a></main></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b0d">
+<title>HUNTER X · Local Auto Signer</title>
+<style>
+:root{color-scheme:dark;--bg:#080b0d;--panel:#11191c;--line:#263438;--text:#edf5f2;--muted:#91a1a4;--lime:#c8f477;--teal:#6de0c5;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -10%,#1b342b 0,transparent 38%),var(--bg);color:var(--text);display:grid;place-items:center;padding:24px}
+main{width:min(760px,100%)}.brand{display:flex;align-items:center;gap:14px;margin-bottom:26px}.logo{width:48px;height:48px;border-radius:15px;background:var(--lime);color:#10150b;display:grid;place-items:center;font-weight:1000;font-size:23px}.eyebrow{font-size:10px;letter-spacing:.18em;color:var(--teal)}h1{font-size:clamp(30px,6vw,46px);margin:4px 0 0;letter-spacing:-.04em}.panel{border:1px solid var(--line);background:#101619eF;border-radius:22px;padding:26px;margin:14px 0}.panel h2{margin:0 0 8px;font-size:20px}.lead{color:var(--muted);line-height:1.65;margin:0}.steps{padding-left:20px;color:var(--text);line-height:1.8}.steps li{padding-left:4px;margin:5px 0}.warn{border-left:3px solid #f2c66c;padding:12px 15px;background:#241d1122;color:#e8d2a2;line-height:1.6;border-radius:8px;margin-top:18px}.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.link{display:inline-flex;align-items:center;justify-content:center;padding:12px 16px;border-radius:12px;text-decoration:none;font-weight:750}.primary{background:var(--lime);color:#10150b}.secondary{border:1px solid var(--line);color:var(--text)}small{color:var(--muted);line-height:1.6;display:block;margin-top:12px}
+</style>
+</head>
+<body>
+<main>
+ <header class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · DEDICATED WALLET EXECUTION</div><h1>HUNTER X</h1></div></header>
+ <section class="panel">
+  <h2>Local 5% rotation autopilot</h2>
+  <p class="lead">The public website stays key-free. Automatic signing runs in a local process on your Windows PC using a dedicated trading wallet. The agent compares PNS/PCOCK and DEX/PCOCK, enters with 90% of available PCOCK, and exits the tracked position at the +5% PCOCK threshold.</p>
+  <div class="links">
+   <a class="link primary" href="https://raw.githubusercontent.com/Shizbox/Shizbox/caee82b191494a9f003aa7c58e21f7a8d55a3153/START_HUNTER_X_LOCAL.bat" download>Download Windows launcher</a>
+   <a class="link secondary" href="https://github.com/Shizbox/Shizbox/blob/main/HUNTER_X_LOCAL_README.md">Read setup instructions</a>
+  </div>
+  <small>Install Python 3.11 or newer first. Double-click the BAT file. It downloads pinned source files, installs the dependencies, prompts locally for the dedicated wallet private key (hidden input), encrypts the key in Windows local app data, and opens the local dashboard.</small>
+ </section>
+ <section class="panel">
+  <h2>Before arming</h2>
+  <ol class="steps">
+   <li>Use a new dedicated wallet, never your main wallet.</li>
+   <li>Import its private key only in the hidden local terminal prompt. Never send it to ChatGPT or paste it into the website.</li>
+   <li>Fund it with PLS for gas. The protected reserve is 250,000 PLS plus transaction gas headroom.</li>
+   <li>Transfer PCOCK into the same dedicated wallet. PLS is not used as trading capital.</li>
+   <li>Check the address and balances in the local dashboard, then arm the bot.</li>
+  </ol>
+  <div class="warn">This is a dedicated EOA with a local software-restricted signer, not an audited smart-account session key. Its key is encrypted at rest and decrypted in memory while running. A compromised PC or modified agent can still endanger the funds in that dedicated wallet. Only fund an amount you are prepared to risk.</div>
+ </section>
+ <small>Trading runs only while the local agent and PC remain on. It pauses on failed route, quote, balance or transaction checks. The +5% target is measured in PCOCK and does not include PLS gas. There is no stop-loss and no guarantee of profit.</small>
+</main>
+</body>
+</html>
