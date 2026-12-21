@@ -460,7 +460,7 @@ class Engine:
     if verified_fee!=fee:
      raise RuntimeError("Cash out blocked: saved pool fee no longer matches the verified pool.")
    initial_quote=self.quote(target,"PCOCK",amount,fee)
-   self.log("MANUAL CASH OUT requested · "+target+" full position · 0.04% maximum quote slippage · autopilot paused.","warn")
+   self.log("MANUAL CASH OUT requested · "+target+" full position · initial quote "+units(initial_quote,self.decimals_for("PCOCK"))+" PCOCK · 0.04% maximum quote slippage · autopilot paused.","warn")
    self.approve_exact(target,amount)
    fresh_quote=self.quote(target,"PCOCK",amount,fee)
    min_out=fresh_quote*(10000-SLIPPAGE_BPS)//10000
