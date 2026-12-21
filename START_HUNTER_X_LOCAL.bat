@@ -1,0 +1,41 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/ea59181cbde47892b3bd05affea0f82112ad48bb/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/98c3d6c34cf8c2ebc00fe29a6ae36b1939232a41/HUNTER_X_LOCAL.html"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
+echo.
+echo ==========================================
+echo       HUNTER X - LOCAL AUTO SIGNER
+echo ==========================================
+echo.
+echo This installs the local trading process.
+echo Your wallet key is entered only in this terminal's hidden prompt.
+echo Never paste your key or recovery phrase into a website or chat.
+echo.
+where py >nul 2>nul
+if errorlevel 1 (
+  echo Python 3.11 or newer was not found.
+  echo Install it from https://www.python.org/downloads/windows/
+  echo Enable "Add Python to PATH", then run this file again.
+  pause
+  exit /b 1
+)
+echo Downloading pinned HUNTER X source files...
+curl.exe -fL "%AGENT%" -o "hunterx_local_agent.py" || goto :error
+curl.exe -fL "%DASH%" -o "HUNTER_X_LOCAL.html" || goto :error
+curl.exe -fL "%REQS%" -o "requirements_hunterx.txt" || goto :error
+echo.
+echo Installing required Python packages...
+py -3 -m pip install --user -r requirements_hunterx.txt
+if errorlevel 1 goto :error
+echo.
+echo Starting HUNTER X local signer...
+py -3 hunterx_local_agent.py
+if errorlevel 1 goto :error
+exit /b 0
+:error
+echo.
+echo Setup failed or the local agent exited. No key was uploaded to GitHub or ChatGPT.
+pause
+exit /b 1
