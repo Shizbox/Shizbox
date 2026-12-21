@@ -14,6 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
+AGENT_VERSION="1.1.1"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -107,6 +108,7 @@ class Engine:
   self.last_trade=None
   self.last_error=None
   self.last_update=0
+  self.started_at=time.time()
   self.last_trade_at=0
   self.tx_outcome_uncertain=False
   self.pending_tx_hash=None
@@ -447,6 +449,7 @@ class Engine:
     "gasReserve":str(GAS_RESERVE),"routerVerified":self.router_ok,"routerError":self.router_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"position":self.position,"lastTrade":self.last_trade,
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
+    "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":ENTRY_PCT,"takeProfitBps":TP_BPS,"mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
