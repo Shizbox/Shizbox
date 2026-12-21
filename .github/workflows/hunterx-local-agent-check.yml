@@ -22,5 +22,17 @@ jobs:
         run: python -m pip install -r requirements_hunterx.txt
       - name: Compile local agent
         run: python -m py_compile hunterx_local_agent.py
+      - name: Check dashboard JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("HUNTER_X_LOCAL.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          if not scripts:
+              raise SystemExit("No inline dashboard script found")
+          Path("/tmp/hunterx-dashboard.js").write_text("\\n".join(scripts), encoding="utf-8")
+          PY
+          node --check /tmp/hunterx-dashboard.js
       - name: Import smoke test
-        run: python -c "import hunterx_local_agent as h; assert h.CHAIN_ID == 369; assert h.ENTRY_PCT == 90; assert h.TP_BPS == 10500; print('HUNTER X local agent import OK')"
+        run: python -c "import hunterx_local_agent as h; assert h.CHAIN_ID == 369; assert h.ENTRY_PCT == 90; assert h.TP_BPS == 10500; assert h.AGENT_VERSION == '1.1.1'; assert len(h.RPC_URLS) >= 2; print('HUNTER X local agent import OK')"
