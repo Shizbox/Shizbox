@@ -37,4 +37,4 @@ jobs:
           PY
           node --check /tmp/hunterx-dashboard.js
       - name: Import smoke test
-        run: python -c "import hunterx_local_agent as h; assert h.CHAIN_ID == 369; assert h.ENTRY_PCT == 90; assert h.MIN_SCORE == 40; assert h.TP_BPS == 10300; assert h.AGENT_VERSION == '1.2.0'; assert len(h.RPC_URLS) >= 2; print('HUNTER X local agent import OK')"
+        run: python -c "import hunterx_local_agent as h; assert h.CHAIN_ID == 369; assert h.ENTRY_PCT == 90; assert h.MIN_SCORE == 40; assert h.TP_BPS == 10300; assert h.SLIPPAGE_BPS == 4; assert h.AGENT_VERSION == '1.3.0'; assert callable(getattr(h.Engine, 'cashout', None)); assert len(h.RPC_URLS) >= 2; print('HUNTER X local agent import OK')"
