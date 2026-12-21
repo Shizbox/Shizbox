@@ -407,6 +407,9 @@ class Engine:
     raise RuntimeError("Saved position quantity is not present in the wallet.")
    self.quote(self.position["target"],"PCOCK",int(self.position["amount_raw"]),int(self.position["fee"]))
   else:
+   for symbol in ("PNS","DEX"):
+    if self.balance(symbol)>0:
+     raise RuntimeError("An untracked "+symbol+" balance exists. Reconcile or sell it before arming the one-position rotation engine.")
    markets=self.markets()
    if not markets: raise RuntimeError("No exact factory-verified PNS/PCOCK or DEX/PCOCK candidate yet.")
    amount=self.balance("PCOCK")*ENTRY_PCT//100
