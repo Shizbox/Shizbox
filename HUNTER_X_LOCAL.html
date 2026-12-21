@@ -806,6 +806,8 @@ async function quoteSellState(metric,position){
  return {quote,minOut,target,gainPct,ready:minOut>=target};
 }
 async function runAutoCycle(){
+ // All execution belongs to the local Python signer. Never run the legacy browser-side trading loop.
+ if(state.localMode||state.provider?.localAgent)return;
  if(!state.autoArmed||state.autoBusy)return;
  state.autoBusy=true;renderAutoPanel();
  try{
