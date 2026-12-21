@@ -2267,6 +2267,20 @@ async function quoteSweep(){
    }
    if(state.quoteCircuitOpen)break;
   }
+  // Dedicated same-size quote for the serial $100 compounder book.
+  // Its intended first allocation is $90, so smaller generic scan sizes cannot satisfy its quote gate.
+  const compounderCandidate=(state.marketResearch&&state.marketResearch.universe||[]).filter(autoCompounderEligible).sort((a,b)=>autoCompounderScore(b)-autoCompounderScore(a))[0];
+  if(compounderCandidate&&Date.now()-Number(state.compounderQuoteAt||0)>=180000&&observationRemainingMs()>90000&&!state.quoteCircuitOpen){
+   const candidateToken=(state.candidates||[]).find(t=>String(t.address||"").toLowerCase()===String(compounderCandidate.address||"").toLowerCase());
+   const quoteToken=Object.assign({},candidateToken||{},compounderCandidate);
+   if(!Number.isInteger(quoteToken.decimals)&&candidateToken&&Number.isInteger(candidateToken.decimals))quoteToken.decimals=candidateToken.decimals;
+   if(Number.isInteger(quoteToken.decimals)){
+    state.compounderQuoteAt=Date.now();
+    log("Serial compounder dedicated $90 quote · "+quoteToken.symbol,"info");
+    await quoteRoundTrip(quoteToken,90);
+    busy=false;await drainFastQuoteQueue();busy=true;
+   }else log("Compounder quote skipped: selected token decimals are not verified","warn");
+  }
   log("Quote sweep "+state.sweepCount+" complete","good");
  }finally{
   busy=false;
@@ -5332,7 +5346,7 @@ function autoStrategyTick(now){
    m.cashUsd+=notional+t.net0;m.closes++;
   });
   m.openPositions=keep;autoStrategyLearn(m,now);
-  const shadow5=autoStrategyShadowStats(m,5),compounderStats=def.id==="LIQUIDITY_COMPOUNDER"?autoCompounderStats(m):null,compounder2=compounderStats&&compounderStats["2"],trainingGate=def.id==="LIQUIDITY_COMPOUNDER"?(compounder2.n>=30&&Number(compounder2.meanNet0)<=0):(shadow5.n>=30&&Number(shadow5.meanNet0)<=0);
+  const shadow5=autoStrategyShadowStats(m,5),compounderTarget=Number(m.compounderTargetPct)||2,compounderGateRows=def.id==="LIQUIDITY_COMPOUNDER"?(m.compounderShadow||[]).map(sig=>sig.outcomes&&sig.outcomes[String(compounderTarget)]).filter(x=>x&&x.status==="OK").slice(-30):[],compounderGateMean=compounderGateRows.length?compounderGateRows.reduce((z,x)=>z+Number(x.net0||0),0)/compounderGateRows.length:null,trainingGate=def.id==="LIQUIDITY_COMPOUNDER"?(compounderGateRows.length>=30&&compounderGateMean<=0):(shadow5.n>=30&&Number(shadow5.meanNet0)<=0);
   let picks=universe.filter(r=>Number(r.priceUsd)>0&&def.test(r))
    .filter(r=>!m.openPositions.some(x=>String(x.address).toLowerCase()===String(r.address).toLowerCase()))
    .filter(r=>now-Number(m.lastEntryByAsset[String(r.address).toLowerCase()]||0)>=300000)
