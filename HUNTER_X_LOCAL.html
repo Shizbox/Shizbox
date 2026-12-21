@@ -45,6 +45,30 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 #autoState.armed{color:var(--green)}
 #autoPosition{white-space:pre-line;min-height:55px}
 
+
+/* Live trading cockpit */
+.trade-console{position:relative;isolation:isolate;overflow:hidden;border:1px solid #29413f;border-radius:16px;padding:16px;background:radial-gradient(ellipse at 86% 8%,#163e3b 0,transparent 34%),linear-gradient(140deg,#0d191c,#0a1115 68%);box-shadow:inset 0 1px 0 #b8fff014,0 14px 36px #0005}
+.trade-console:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.17;background-image:linear-gradient(#7de2ce17 1px,transparent 1px),linear-gradient(90deg,#7de2ce17 1px,transparent 1px);background-size:27px 27px;mask-image:linear-gradient(110deg,#000,transparent 78%)}
+.console-head{display:flex;align-items:center;gap:13px;min-width:0}.signal-orbit{width:52px;height:52px;flex:0 0 52px;position:relative;border:1px solid #5a9f91;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 22px #5ee4c52a,inset 0 0 16px #5ee4c518}
+.signal-orbit:before,.signal-orbit:after{content:"";position:absolute;inset:5px;border:1px dashed #6de0c57c;border-radius:50%;animation:orbit 9s linear infinite}.signal-orbit:after{inset:12px;border-style:solid;border-color:#c8f4779a;animation-duration:5s;animation-direction:reverse}
+.signal-core{width:10px;height:10px;border-radius:50%;background:var(--lime);box-shadow:0 0 15px #c8f477;animation:corePulse 1.8s ease-in-out infinite}
+.console-title{min-width:0;flex:1}.console-title b{display:block;font-size:19px;letter-spacing:-.04em;margin-top:3px}.console-title small{display:block;color:#93aaa8;font-size:9px;margin-top:5px;line-height:1.4}
+.console-state{font-size:8px;letter-spacing:.13em;font-weight:950;border:1px solid #35574b;background:#11251f;color:var(--green);padding:7px 9px;border-radius:8px;white-space:nowrap}.console-state.warn{border-color:#564929;background:#261f12;color:var(--amber)}.console-state.bad{border-color:#66343a;background:#251316;color:var(--red)}
+.live-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:16px}.live-metric{padding:10px;border:1px solid #26383a;background:#091215c9;border-radius:10px;min-width:0}
+.live-metric label{display:block;color:#8ea4a3;font-size:8px;letter-spacing:.11em;font-weight:900}.live-metric strong{display:block;font-size:15px;letter-spacing:-.035em;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.live-metric small{display:block;color:#7f9695;font-size:8px;margin-top:4px}
+.pnl-number.up{color:var(--green)}.pnl-number.down{color:var(--red)}.gain-rail{height:6px;margin-top:12px;border-radius:20px;background:#233235;overflow:hidden}.gain-rail i{display:block;height:100%;width:0;border-radius:20px;background:linear-gradient(90deg,#4ba99a,var(--lime));box-shadow:0 0 14px #79e8c65c;transition:width .6s ease}.gain-rail i.negative{background:linear-gradient(90deg,#9c444c,#ff7d82);box-shadow:0 0 14px #ff7d8252}
+.console-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:7px;color:#849997;font-size:8px}.target-control{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:15px;padding:12px;border:1px solid #304544;border-radius:12px;background:#0b1518}
+.target-copy{min-width:0}.target-copy label{display:block;font-size:8px;letter-spacing:.13em;color:#9bb1ae;font-weight:900}.target-copy small{display:block;font-size:8px;color:#718987;margin-top:5px}
+.target-buttons{display:flex;align-items:center;gap:9px;flex:0 0 auto}.target-step{width:36px;height:36px;border:1px solid #45645e;border-radius:10px;background:#132622;color:#dffbed;font-size:21px;font-weight:800;line-height:1;transition:transform .15s,border-color .15s,background .15s}.target-step:hover:not(:disabled){transform:translateY(-1px);border-color:var(--teal);background:#1b3530}.target-step:disabled{opacity:.35;cursor:not-allowed}
+.target-value{min-width:74px;text-align:center;font-size:18px;font-weight:950;letter-spacing:-.04em;color:var(--lime);font-variant-numeric:tabular-nums}
+.market-cue{font-size:9px;color:#9cb3af;line-height:1.5;padding:9px 10px;margin-top:9px;border-left:2px solid var(--teal);background:#10201f}.market-cue.strong{border-color:var(--green)}.market-cue.weak{border-color:var(--amber)}
+.trade-actions{display:grid;grid-template-columns:1.35fr 1fr .65fr;gap:8px;margin-top:12px}.trade-actions .btn{min-height:42px}.trade-actions .btn.cash{background:linear-gradient(135deg,#7d3039,#4a2028);border:1px solid #a34c58;color:#fff2f2;box-shadow:0 7px 22px #ff465117}.trade-actions .btn.cash:disabled{opacity:.35;box-shadow:none}
+.hud-note{font-size:8px;color:#7f9694;line-height:1.55;margin-top:9px}
+@keyframes orbit{to{transform:rotate(360deg)}}@keyframes corePulse{0%,100%{transform:scale(.8);opacity:.75}50%{transform:scale(1.25);opacity:1}}
+@media(max-width:760px){.live-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.trade-actions{grid-template-columns:1fr 1fr}.trade-actions .btn.cash{grid-column:1/-1}}
+@media(max-width:420px){.target-control{align-items:flex-start;flex-direction:column}.target-buttons{width:100%;justify-content:space-between}.console-title b{font-size:16px}}
+@media(prefers-reduced-motion:reduce){.signal-orbit:before,.signal-orbit:after,.signal-core{animation:none}.gain-rail i,.target-step{transition:none}}
+
 </style>
 </head>
 <body>
@@ -155,7 +179,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
     <section class="section">
      <div class="secthead"><h3>Compounding profile</h3><span id="strategyStatus">DRAFT · PAPER ONLY</span></div>
-     <div class="tiny">Fixed local-agent execution profile · 90% PCOCK entry · 3% full-position exit · 0.04% slippage ceiling · 250,000 PLS gas reserve. The local agent enforces these values; browser controls are disabled.</div>
+     <div class="tiny">Core execution profile · 90% PCOCK entry · user-adjustable take-profit target · 0.04% slippage ceiling · 250,000 PLS gas reserve. The local signer validates and persists the live target.</div>
      <div class="auto-grid">
       <div class="field"><label>PCOCK per entry · % of available</label><input id="strategyEntryPct" disabled type="number" min="1" max="90" step="1" value="90"></div>
       <div class="field"><label>Max deployment · % of current PCOCK</label><input id="strategyMaxExposurePct" disabled type="number" min="1" max="90" step="1" value="90"></div>
@@ -167,8 +191,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="automation-preview" id="strategyPreview">Waiting for live pair data and wallet balance.</div>
      <div class="profit-ladder">
       <b>One-position rinse / repeat rule</b>
-      <div class="ladder-row"><span>Entry</span><strong>90% PCOCK per trade</strong><span>Exit</span><strong>+3% net quote</strong></div>
-      <div class="tiny">Buy the stronger of PNS/PCOCK or DEX/PCOCK using 5m quote volume plus upward movement. Hold the tracked lot until a fresh on-chain sell quote, after slippage allowance, guarantees at least 103% of the actual PCOCK spent. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
+      <div class="ladder-row"><span>Entry</span><strong>90% PCOCK per trade</strong><span>Exit</span><strong>Live adjustable target</strong></div>
+      <div class="tiny">Buy the stronger of PNS/PCOCK or DEX/PCOCK using 5m quote volume plus upward movement. Hold the tracked lot until the fresh on-chain sell quote, after the configured slippage allowance, clears the current user-selected PCOCK profit target. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
      </div>
      <div class="auto-actions">
       <button class="btn primary" id="saveStrategyBtn" disabled>Agent profile fixed</button>
@@ -178,15 +202,39 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="tiny">The local agent submits signed approvals and swaps from the dedicated wallet. Never paste a seed phrase or private key into this page.</div>
     </section>
     <section class="section">
-     <div class="secthead"><h3>5% wallet-confirmed autopilot</h3><span id="autoState">OFF</span></div>
-     <div class="tiny">One open position at a time. Selects the strongest volume / positive-momentum candidate, buys from PCOCK, and monitors a live sell quote for a 5% PCOCK gain. The local agent and computer must remain on. No wallet confirmation popups are used after you arm it.</div>
-     <div class="automation-preview" id="autoPosition">No open HUNTER X position.</div>
-     <div class="auto-actions">
-      <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
-      <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
-      <button class="btn danger" id="cashOutBtn" disabled>Cash out position</button>
+     <div class="secthead"><h3>LIVE POSITION CONSOLE</h3><span id="autoState">OFF</span></div>
+     <div class="trade-console" id="tradeConsole">
+      <div class="console-head">
+       <div class="signal-orbit" aria-hidden="true"><i class="signal-core"></i></div>
+       <div class="console-title"><div class="eyebrow">REAL-TIME POSITION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">Scanning PNS/PCOCK and DEX/PCOCK · waiting for a verified entry.</small></div>
+       <span class="console-state warn" id="positionSignal">SCANNING</span>
+      </div>
+      <div class="live-metrics">
+       <div class="live-metric"><label>ESTIMATED NET P/L</label><strong class="pnl-number" id="livePnl">— PCOCK</strong><small id="livePnlPct">Waiting for live sell quote</small></div>
+       <div class="live-metric"><label>LIVE EXIT VALUE</label><strong id="liveExitValue">—</strong><small>PCOCK · after 0.04% quote buffer</small></div>
+       <div class="live-metric"><label>ACTUAL ENTRY COST</label><strong id="liveEntryCost">—</strong><small>PCOCK spent · gas excluded</small></div>
+       <div class="live-metric"><label>TRACKED POSITION</label><strong id="livePositionQty">—</strong><small id="livePositionSymbol">Target inventory</small></div>
+      </div>
+      <div class="gain-rail"><i id="livePnlBar"></i></div>
+      <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +3.00%</span></div>
+      <div class="target-control">
+       <div class="target-copy"><label>TAKE-PROFIT TARGET · NET PCOCK</label><small>Adjusts the automatic full-position exit threshold. Saved locally by the signer.</small></div>
+       <div class="target-buttons">
+        <button class="target-step" id="tpMinus" type="button" aria-label="Reduce take-profit target">−</button>
+        <strong class="target-value" id="takeProfitValue">+3.00%</strong>
+        <button class="target-step" id="tpPlus" type="button" aria-label="Increase take-profit target">+</button>
+       </div>
+      </div>
+      <div class="market-cue" id="targetMarketCue">Market cue: waiting for live volume, momentum and buy-pressure samples.</div>
+      <div class="trade-actions">
+       <button class="btn cash" id="cashOutBtn" disabled>Cash out position</button>
+       <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
+       <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
+      </div>
+      <div class="hud-note">Cash out sells the entire tracked position immediately at a fresh Liberty V3 quote, bypassing the target. The estimated P/L is a quote, not a guaranteed fill, and excludes PLS gas. Raising the target can extend holding time and increase pullback risk.</div>
      </div>
-     <div class="tiny">The local process signs approvals and swaps automatically using the dedicated wallet key unlocked in the local terminal. Stop prevents new transactions but cannot cancel a transaction already broadcast.</div>
+     <div class="automation-preview" id="autoPosition" aria-live="polite">No open HUNTER X position.</div>
+     <div class="tiny">The local process signs approvals and swaps through the dedicated wallet key unlocked in the local terminal. The signer must remain running. Stop prevents new entries; it does not reverse a transaction already broadcast.</div>
     </section>
    </aside>
   </div>
@@ -212,7 +260,7 @@ const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
 const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
-const TAKE_PROFIT_BPS=10300;
+const DEFAULT_TAKE_PROFIT_BPS=10300,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
 const state={
@@ -222,7 +270,8 @@ const state={
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,
- agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4
+ agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4,
+ takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null
 };
 const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:0.04};
 const strategy={...STRATEGY_DEFAULTS};
