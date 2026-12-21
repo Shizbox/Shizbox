@@ -467,7 +467,7 @@ class Engine:
   self.approve_exact("PCOCK",amount)
   if not self.armed: return
   fresh=self.quote("PCOCK",m["target"],amount,m["fee"])
-  min_out=fresh*(10000-SLIPPAGE_BPS)//10000
+  min_out=fresh*(10000-self.slippage_bps)//10000
   before_pcock=self.balance("PCOCK"); before_target=self.balance(m["target"])
   tx=self.swap("PCOCK",m["target"],amount,min_out,m["fee"],"BUY "+m["target"]+" using 90% PCOCK")
   spent=before_pcock-self.balance("PCOCK"); bought=self.balance(m["target"])-before_target
@@ -552,7 +552,7 @@ class Engine:
      thread=self.thread
     thread.start()
  def record_exit_check(self,target,quote,cost):
-  net_quote=quote*(10000-SLIPPAGE_BPS)//10000
+  net_quote=quote*(10000-self.slippage_bps)//10000
   threshold=cost*self.take_profit_bps//10000
   pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
   self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
