@@ -5140,7 +5140,7 @@ function autoStrategyQuoteGate(row,sizeUsd,now){
  const candidates=audits.filter(a=>String(a.tokenAddress||"").toLowerCase()===address&&
   Math.abs(Number(a.sizeUsd||0)-Number(sizeUsd||0))<=tolerance)
   .sort((a,b)=>Date.parse(b.at||0)-Date.parse(a.at||0));
- const a=candidates.find(x=>Number.isFinite(Date.parse(x.at||""))&&now-Date.parse(x.at)<=90000);
+ const a=candidates.find(x=>Number.isFinite(Date.parse(x.at||""))&&now-Date.parse(x.at)>=0&&now-Date.parse(x.at)<=90000);
  if(!a)return {ok:false,reason:"NO_FRESH_SIZE_MATCH",audit:null};
  const age=Number(a.quoteAgeSeconds);
  if(!a.fresh||!a.gasVerified||!Number.isFinite(age)||age<0||age>20)
@@ -5237,7 +5237,7 @@ function renderAutoStrategyBoard(){
  body.innerHTML=ranked.map(x=>{const rate=x.estimate.rate===null?"FORMING":(x.estimate.rate>=0?"+":"")+fmtUsd(x.estimate.rate,4),cls=x.estimate.rate===null?"auto-wait":x.estimate.rate>=0?"auto-up":"auto-down";return "<tr><td><b>"+escapeHtml(x.label)+"</b></td><td>"+escapeHtml(x.state)+"</td><td class='"+cls+"'><b>"+rate+"</b></td><td>"+x.samples+"</td><td>"+(x.net===null?"—":(x.net>=0?"+":"")+fmtUsd(x.net,4))+"</td><td>"+escapeHtml(x.confidence)+"</td></tr>";}).join("");
  ["MOMENTUM","RELATIVE","FLUSH","VOLUME","PULLBACK","DISPERSION"].forEach(id=>autoStrategyRenderRate("auto"+id.charAt(0)+id.slice(1).toLowerCase(),autoStrategyEstimate(m[id].closedTrades,"net200")));
  autoStrategyRenderRate("autoPDai",p);const s=document.getElementById("autoStrategyStatus");if(s)s.textContent=(state.running?"AUTO-EXECUTING":"AUTO-READY")+" · ADAPTIVE PAPER";
- const f=document.getElementById("autoStrategyFoot");if(f)f.textContent="Open positions show live mark-to-market separately from realized P&L. Each qualified signal is independently shadow-scored at 1/3/5/10/15 minutes after 100/200/300bp costs. Gross take-profit is raised above the 200bp + impact + gas break-even hurdle. After 30 recent five-minute strategy-qualified shadow outcomes, a model is gated only when its mean net200 expectancy is non-positive; hit rate alone cannot suppress a profitable low-win-rate model. DISPERSION is shadow-only until both route legs are quote-verified. All fills remain synthetic indexed marks.";
+ const f=document.getElementById("autoStrategyFoot");if(f)f.textContent="Funded entries require a recent same-token / similar-size two-leg venue quote, fresh quote pair, verified gas estimates and positive 200bp-stressed net output. Open positions show live mark-to-market separately from realized P&L. Each qualified and near-miss signal is independently shadow-scored at 1/3/5/10/15 minutes after 100/200/300bp costs. Gross take-profit is raised above the 200bp + impact + gas break-even hurdle. After 30 recent five-minute strategy-qualified shadow outcomes, a model is gated only when its mean net200 expectancy is non-positive. DISPERSION remains shadow-only until the strategy itself is separately validated. All fills remain synthetic indexed marks.";
 }
 function autoStrategyCostAttribution(models){
  const rows=Object.values(models||{}).flatMap(m=>m.closedTrades||[]);
