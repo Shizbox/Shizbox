@@ -1052,9 +1052,9 @@ function botRadarRowsFrom(body){
  return Array.isArray(body)?body:(Array.isArray(body&&body.items)?body.items:(Array.isArray(body&&body.data)?body.data:null));
 }
 function botRadarCursorUrl(base,params){
- const url=new URL(base);
- Object.entries(params||{}).forEach(([k,v])=>{if(v!==null&&v!==undefined&&typeof v!=="object")url.searchParams.set(k,String(v));});
- return url.toString();
+ const query=Object.entries(params||{}).filter(([k,v])=>v!==null&&v!==undefined&&typeof v!=="object")
+  .map(([k,v])=>encodeURIComponent(k)+"="+encodeURIComponent(String(v))).join("&");
+ return query?base+(base.includes("?")?"&":"?")+query:base;
 }
 async function botRadarFetchJson(url){
  const response=await fetchTimed(url,{headers:{accept:"application/json"},cache:"no-store"},8000);
@@ -1074,12 +1074,13 @@ function botRadarMergeRows(rows,seen,b,maxRows){
 }
 async function botRadarEnrichActor(b,seen){
  const candidate=(b.candidates||[]).find(x=>x.count>=3&&validAddr(x.address));
- if(!candidate||b.addressHistoryComplete)return;
+ if(!candidate)return;
  const now=Date.now();
  if(b.addressHistoryAddress&&b.addressHistoryAddress!==candidate.address){
   b.addressHistoryAddress=candidate.address;b.addressHistoryCursor=null;b.addressHistoryPages=0;
   b.addressHistoryTotal=0;b.addressHistoryComplete=false;b.addressHistoryLastAt=0;
  }
+ if(b.addressHistoryComplete)return;
  if(b.addressHistoryLastAt&&now-b.addressHistoryLastAt<170000)return;
  const addr=candidate.address;if(!b.addressHistoryAddress)b.addressHistoryAddress=addr;
  const base="https://scan.pulsefusion.io/api/v2/addresses/"+addr+"/transactions?filter=from";
