@@ -20,7 +20,7 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 - The agent tries the PublicNode PulseChain RPC first and the PulseChain RPC endpoint as a verified fallback (both must report chain ID 369 and the configured Liberty factory/router/Quoter deployments).
 - A recoverable RPC transport failure during reads triggers endpoint failover and a safe retry of the next cycle. If both RPC endpoints fail, the agent pauses.
 - The agent does **not** blindly retry when a transaction submission or receipt status is uncertain. It stops and displays the transaction hash for manual reconciliation before re-arming.
-- While a position is open, the dashboard activity log reports a slippage-adjusted sell quote and the PCOCK amount required for the +5% exit about once per minute. This is a quote check, not a guarantee of execution price or profit.
+- While a position is open, the dashboard activity log reports a slippage-adjusted sell quote and the PCOCK amount required for the +3% exit about once per minute. This is a quote check, not a guarantee of execution price or profit.
 - The dashboard also displays the agent build version, active RPC endpoint and most recent completed trading-cycle time.
 - The live position panel shows the latest slippage-adjusted sell quote, required PCOCK proceeds, estimated net percentage, eligibility and quote timestamp. The Copy live snapshot button includes these diagnostics.
 - An older running process does not update itself. Stop the old agent and restart it with the latest launcher to load the new agent and dashboard.
@@ -46,9 +46,9 @@ Only the new wallet's public address is safe to share.
 - PNS/PCOCK and DEX/PCOCK only
 - relative five-minute quote volume has the largest ranking weight; upward one- and five-minute price movement and buy pressure add to the rank
 - 90% of the available PCOCK balance per entry
-- full-position exit only when the fresh sell quote, reduced by the 1.25% slippage allowance, is still at least 105% of actual PCOCK cost
+- full-position exit only when the fresh sell quote, reduced by the 1.25% slippage allowance, is still at least 103% of actual PCOCK cost
 - no stop-loss
-- PLS gas is not included in the +5% PCOCK profit threshold
+- PLS gas is not included in the +3% PCOCK profit threshold
 
 The bot pauses on a failed quote, pool verification, balance check, gas-reserve check or reverted transaction. It only operates while this computer and the local agent remain running.
 
