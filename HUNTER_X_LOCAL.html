@@ -1104,6 +1104,7 @@ async function startAutomation(){await localAgentAction("/arm");}
 async function stopAutomation(){await localAgentAction("/stop");}
 async function adjustTakeProfit(delta){
  if(!state.localMode||!state.address){setText("walletError","Start the local signer before changing the take-profit target.");return;}
+ if(state.txOutcomeUncertain||state.pendingTxHash){setText("walletError","Target changes are locked until the pending transaction is reconciled.");return;}
  if(state.autoBusy){setText("walletError","The local signer is busy; retry the target change after its current cycle.");return;}
  const next=Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)+delta;
  if(next<TP_MIN_BPS||next>TP_MAX_BPS){renderAutoPanel();return;}
@@ -1117,6 +1118,51 @@ async function adjustTakeProfit(delta){
  }catch(e){
   setText("walletError",String(e.message||e).slice(0,180));
   log("Take-profit adjustment rejected · "+String(e.message||e).slice(0,140),"warn");
+  await refreshLocalAgent();
+ }finally{renderAutoPanel();}
+}
+async function setSlippageBps(next){
+ if(!state.localMode||!state.address){setText("walletError","Start the local signer before changing slippage.");return;}
+ if(state.txOutcomeUncertain||state.pendingTxHash){setText("walletError","Slippage changes are locked until the pending transaction is reconciled.");return;}
+ if(state.autoBusy){setText("walletError","The signer is completing a quote or transaction. Slippage applies to the next execution after this cycle finishes.");return;}
+ next=Math.round(Number(next));
+ if(!Number.isInteger(next)||next<SLIPPAGE_MIN_BPS||next>SLIPPAGE_MAX_BPS){renderAutoPanel();return;}
+ try{
+  const result=await localApi("/slippage","POST",{slippageBps:next});
+  if(result.status)applyAgentStatus(result.status);
+  await refreshLocalAgent();
+  log("Maximum slippage set to "+slippagePctText(next)+" · saved by the local signer.","good");
+  setText("walletError","");
+ }catch(e){
+  const msg=String(e.message||e).slice(0,180);setText("walletError",msg);
+  log("Slippage adjustment rejected · "+msg,"warn");await refreshLocalAgent();
+ }finally{renderAutoPanel();}
+}
+function adjustSlippage(delta){setSlippageBps(Number(state.slippageBps||4)+delta);}
+function selectBuyTarget(target){
+ if(target!=="PNS"&&target!=="DEX")return;
+ state.selectedBuyTarget=target;renderCockpitControls();
+}
+async function forceBuySelected(){
+ const target=state.selectedBuyTarget==="PNS"?"PNS":"DEX";
+ if(!state.localMode||!state.address){setText("walletError","Local signer is not connected.");return;}
+ if(state.position){setText("walletError","A tracked position is already open. Cash it out or let its exit complete first.");return;}
+ if(state.txOutcomeUncertain||state.pendingTxHash){setText("walletError","Force Buy is locked until the pending transaction is reconciled.");return;}
+ if(state.autoBusy){setText("walletError","The signer is busy. Wait for its current quote or transaction to finish.");return;}
+ const message="FORCE BUY "+target+"/PCOCK NOW?\n\nThe local signer will spend 90% of available PCOCK on the selected token. This bypasses leader/score ranking for this one entry only, but it does NOT bypass canonical Liberty V3 pool verification, active liquidity, the $1,500 liquidity floor, 0.05% turnover/activity checks, fresh quotes, "+slippagePctText(state.slippageBps)+" maximum slippage, or the 250,000 PLS gas reserve.\n\nAfter a confirmed fill, HUNTER X automatically arms the normal take-profit exit and rinse/repeat rotation cycle. The trade can lose money. Continue?";
+ if(!window.confirm(message))return;
+ const button=$("forceBuyBtn");if(button)button.disabled=true;
+ setText("forceBuyHint","FORCE BUY REQUESTED · signer is verifying the selected pool and preparing a fresh quote.");
+ try{
+  const result=await localApi("/force-buy","POST",{target});
+  if(result.status)applyAgentStatus(result.status);
+  await refreshLocalAgent();
+  log("Force Buy "+target+" accepted by local signer · automatic position management enabled.","good");
+  setText("walletError","");
+ }catch(e){
+  const msg=String(e.message||e).slice(0,200);
+  setText("walletError",msg);setText("forceBuyHint","ORDER NOT CONFIRMED · "+msg);
+  log("Force Buy "+target+" rejected or unresolved · "+msg,"bad");
   await refreshLocalAgent();
  }finally{renderAutoPanel();}
 }
@@ -1319,6 +1365,13 @@ $("stopAutoBtn").addEventListener("click",stopAutomation);
 $("cashOutBtn").addEventListener("click",cashOutPosition);
 $("tpMinus").addEventListener("click",()=>adjustTakeProfit(-TP_STEP_BPS));
 $("tpPlus").addEventListener("click",()=>adjustTakeProfit(TP_STEP_BPS));
+$("slippageMinus").addEventListener("click",()=>adjustSlippage(-SLIPPAGE_STEP_BPS));
+$("slippagePlus").addEventListener("click",()=>adjustSlippage(SLIPPAGE_STEP_BPS));
+$("slippageRange").addEventListener("input",()=>{const v=Number($("slippageRange").value);setText("slippageValue",slippagePctText(v));setText("slippageDisplay",slippagePctText(v));setText("slippageBpsDisplay",Math.round(v)+" BPS");});
+$("slippageRange").addEventListener("change",()=>setSlippageBps(Number($("slippageRange").value)));
+$("selectPns").addEventListener("click",()=>selectBuyTarget("PNS"));
+$("selectDex").addEventListener("click",()=>selectBuyTarget("DEX"));
+$("forceBuyBtn").addEventListener("click",forceBuySelected);
 ["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
 const switchBtn=$("switchNetworkBtn");
 boot();
