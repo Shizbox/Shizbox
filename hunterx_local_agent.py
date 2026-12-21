@@ -571,7 +571,8 @@ class Engine:
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
     "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
-    "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,\n    "slippageBps":SLIPPAGE_BPS,"valuationError":self.valuation_error,
+    "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
+    "slippageBps":SLIPPAGE_BPS,"valuationError":self.valuation_error,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
