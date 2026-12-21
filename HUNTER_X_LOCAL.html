@@ -218,7 +218,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="gain-rail"><i id="livePnlBar"></i></div>
       <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +3.00%</span></div>
       <div class="target-control">
-       <div class="target-copy"><label>TAKE-PROFIT TARGET · NET PCOCK</label><small>Adjusts the automatic full-position exit threshold. Saved locally by the signer.</small></div>
+       <div class="target-copy"><label>TAKE-PROFIT TARGET · NET PCOCK</label><small>Adjusts the automatic full-position exit. Range +0.50% to +15.00% in +0.50% steps; saved locally.</small></div>
        <div class="target-buttons">
         <button class="target-step" id="tpMinus" type="button" aria-label="Reduce take-profit target">−</button>
         <strong class="target-value" id="takeProfitValue">+3.00%</strong>
@@ -959,7 +959,7 @@ async function runAutoCycle(){
    const metric=bestMetric(state.position.target);
    if(!metric||!state.verified[metric.key]?.ok)throw new Error("Open position has no currently verified V3 sell pool.");
    const quoteState=await quoteSellState(metric,state.position);
-   const positionText="OPEN POSITION · "+state.position.target+"/PCOCK\nQuoted sell return: "+fmtPct(quoteState.gainPct)+" before PLS gas · +3% target requires minimum "+fmtQty(Number(formatUnits(quoteState.target,state.tokenMeta.PCOCK??18)),4)+" PCOCK.\n"+(quoteState.ready?"EXIT TRIGGERED · preparing exact-amount allowance and sell.":"Waiting for a sell quote whose slippage-adjusted proceeds clear +3%.");
+   const positionText="OPEN POSITION · "+state.position.target+"/PCOCK\nQuoted sell return: "+fmtPct(quoteState.gainPct)+" before PLS gas · "+targetPctText(state.takeProfitBps)+" target requires minimum "+fmtQty(Number(formatUnits(quoteState.target,state.tokenMeta.PCOCK??18)),4)+" PCOCK.\n"+(quoteState.ready?"EXIT TRIGGERED · preparing exact-amount allowance and sell.":"Waiting for a sell quote whose slippage-adjusted proceeds clear "+targetPctText(state.takeProfitBps)+".");
    setText("autoPosition",positionText);
    if(!quoteState.ready)return;
    const qty=BigInt(state.position.amountRaw),cost=BigInt(state.position.costPcockRaw);
@@ -969,7 +969,7 @@ async function runAutoCycle(){
    if(!fresh.ready)return;
    const beforePcock=await rawTokenBalance("PCOCK",state.address);
    const beforeTarget=await rawTokenBalance(state.position.target,state.address);
-   const sellTx=await swapExactInput(metric,state.position.target,"PCOCK",qty,fresh.target,"Sell "+state.position.target+" at +3% net PCOCK");
+   const sellTx=await swapExactInput(metric,state.position.target,"PCOCK",qty,fresh.target,"Sell "+state.position.target+" at "+targetPctText(state.takeProfitBps)+" net PCOCK");
    const afterPcock=await rawTokenBalance("PCOCK",state.address);
    const afterTarget=await rawTokenBalance(state.position.target,state.address);
    const received=afterPcock-beforePcock,spentTarget=beforeTarget-afterTarget;
@@ -1006,7 +1006,7 @@ async function runAutoCycle(){
    pairAddress:leader.m.pair.pairAddress,fee:latestQuote.fee,openedAt:Date.now(),entryPriceUsd:leader.m.price};
   state.lastTrade={side:"BUY",target:symbol,tx:buyTx.hash,spentRaw:String(spent),boughtRaw:String(bought),at:Date.now()};
   persistPosition();state.lastTradeAt=Date.now();
-  log("Entry confirmed · "+symbol+" · spent "+fmtQty(Number(formatUnits(spent,decimals)),5)+" PCOCK. Waiting for +3% net PCOCK quote.","good");
+  log("Entry confirmed · "+symbol+" · spent "+fmtQty(Number(formatUnits(spent,decimals)),5)+" PCOCK. Waiting for "+targetPctText(state.takeProfitBps)+" net PCOCK quote.","good");
   await refreshWallet();
  }catch(e){
   const message=String(e.message||e).slice(0,180);
@@ -1027,14 +1027,14 @@ function renderAutomationPlan(){
  let lines=[];
  if(state.position){
   const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)/10000n;
-  lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach +3% PCOCK over actual cost.");
+  lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach "+targetPctText(state.takeProfitBps)+" PCOCK over actual cost.");");
   lines.push("Cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · exit floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
  }else if(winner){
   lines.push("LEADER: "+winner.m.target+"/PCOCK · ranked using 5m quote volume (60%), upward 1m/5m movement (25%) and buy pressure (15%).");
   lines.push("5m volume "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5)+" · rank "+winner.score.toFixed(3)+".");
  }else lines.push("No entry yet: waiting for measurable 5m quote volume or upward movement and a factory-verified V3 pool.");
  lines.push(pcock===null?"Wallet balance: connect on PulseChain to calculate the PCOCK entry size.":"Indicative entry: "+fmtQty(order,4)+" PCOCK base (strength-scaled); max allocation: "+fmtQty(exposure,4)+" PCOCK.");
- lines.push("Exit: sell the full tracked lot only when the sell quote after the slippage floor is at least 103% of actual PCOCK spent. PLS gas is separate.");
+ lines.push("Exit: sell the full tracked lot when the fresh sell quote after the slippage floor clears "+targetPctText(state.takeProfitBps)+" above actual PCOCK cost. PLS gas is separate.");
  lines.push("Execution: "+(state.localMode&&state.routerVerified.ok?"Local dedicated signer active; all approvals and swaps are signed by the local process.":"LOCKED · local agent or verified route unavailable."));
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
@@ -1048,7 +1048,7 @@ async function copySnapshot(){
  const lines=["HUNTER X LOCAL LIVE SNAPSHOT","AT="+new Date().toISOString(),"WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
   "BALANCES PCOCK="+(state.balances.PCOCK??"n/a")+" PNS="+(state.balances.PNS??"n/a")+" DEX="+(state.balances.DEX??"n/a")+" PLS="+(state.plsBalance??"n/a")+" gasReserve="+state.gasReserve,
   "PROFILE entryPct="+strategy.entryPct+" maxDeploymentPct="+strategy.maxExposurePct+" minLiquidityUSD="+strategy.minLiquidity+" min5mTurnoverPct="+strategy.minTurnoverPct+" minScore="+strategy.minScore+" maxSlippagePct="+strategy.maxSlippagePct+" saved="+strategySaved,
-  "EXIT=Full tracked position sold only when slippage-adjusted V3 sell quote is at least 103% of actual PCOCK spent; excludes PLS gas",
+  "EXIT=Full tracked position sold only when slippage-adjusted V3 sell quote clears "+targetPctText(state.takeProfitBps)+" above actual PCOCK cost; excludes PLS gas",
   ...metrics,"EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
   "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
   "AGENT_VERSION="+(state.agentVersion||"not reported")+" RPC="+(state.rpcUrl||"not reported")+" LAST_CYCLE="+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():"not reported"),
