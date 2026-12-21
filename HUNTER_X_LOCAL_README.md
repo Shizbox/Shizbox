@@ -21,6 +21,9 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 - A recoverable RPC transport failure during reads triggers endpoint failover and a safe retry of the next cycle. If both RPC endpoints fail, the agent pauses.
 - The agent does **not** blindly retry when a transaction submission or receipt status is uncertain. It stops and displays the transaction hash for manual reconciliation before re-arming.
 - While a position is open, the dashboard activity log reports a slippage-adjusted sell quote and the PCOCK amount required for the +5% exit about once per minute. This is a quote check, not a guarantee of execution price or profit.
+- The dashboard also displays the agent build version, active RPC endpoint and most recent completed trading-cycle time.
+- The live position panel shows the latest slippage-adjusted sell quote, required PCOCK proceeds, estimated net percentage, eligibility and quote timestamp. The Copy live snapshot button includes these diagnostics.
+- An older running process does not update itself. Stop the old agent and restart it with the latest launcher to load the new agent and dashboard.
 
 On later starts, double-click the same BAT and enter the keystore password. The terminal must remain open while the agent is running. Press Ctrl+C in that terminal to stop it.
 
