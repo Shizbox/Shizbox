@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/ea59181cbde47892b3bd05affea0f82112ad48bb/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/98c3d6c34cf8c2ebc00fe29a6ae36b1939232a41/HUNTER_X_LOCAL.html"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/81568ad13a0a8fc890d20b457e5b04dcf508f9c1/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
