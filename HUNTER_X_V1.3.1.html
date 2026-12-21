@@ -146,7 +146,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="tiny">Aggressive research preset · PCOCK funds entries and receives exits · PLS remains gas-only. Settings save in this browser; they do not authorize trades.</div>
      <div class="auto-grid">
       <div class="field"><label>PCOCK per entry · % of available</label><input id="strategyEntryPct" type="number" min="0.5" max="10" step="0.5" value="3"></div>
-      <div class="field"><label>Max deployment · % of PCOCK baseline</label><input id="strategyMaxExposurePct" type="number" min="3" max="70" step="1" value="20"></div>
+      <div class="field"><label>Max deployment · % of current PCOCK</label><input id="strategyMaxExposurePct" type="number" min="3" max="70" step="1" value="20"></div>
       <div class="field"><label>Minimum pool liquidity · USD</label><input id="strategyMinLiquidity" type="number" min="1000" max="10000000" step="1000" value="10000"></div>
       <div class="field"><label>Minimum 5m turnover · % of liquidity</label><input id="strategyMinTurnover" type="number" min="0" max="25" step="0.25" value="1"></div>
       <div class="field"><label>Minimum trend score</label><input id="strategyMinScore" type="number" min="50" max="95" step="1" value="70"></div>
@@ -594,6 +594,11 @@ function loadStrategy(){
  }catch(e){}
  setStrategyInputs();
 }
+function previewStrategyChanges(){
+ const next=strategyInputs();
+ if(!validStrategy(next)){setText("strategyStatus","CHECK SETTINGS");return;}
+ Object.assign(strategy,next);strategySaved=false;renderAutomationPlan();
+}
 function saveStrategy(){
  const next=strategyInputs();
  if(!validStrategy(next)){
@@ -705,7 +710,7 @@ $("gasReserve").addEventListener("change",saveGasReserve);
 $("snapshotBtn").addEventListener("click",copySnapshot);
 $("saveStrategyBtn").addEventListener("click",saveStrategy);
 $("resetStrategyBtn").addEventListener("click",resetStrategy);
-["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",renderAutomationPlan));
+["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
 const switchBtn=$("switchNetworkBtn");
 boot();
 })();
