@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.3.0"
+AGENT_VERSION="1.3.1"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -346,6 +346,8 @@ class Engine:
  def arm(self):
   with self.lock:
    if self.armed: return
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
   self.preflight()
   with self.lock:
    self.armed=True; self.stop_event.clear()
@@ -440,6 +442,8 @@ class Engine:
  def cashout(self):
   # Manual full-position sale: bypass take-profit, retain the configured strict slippage floor.
   with self.lock:
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
    if self.busy:
     raise RuntimeError("Trading cycle is currently busy. Wait for it to finish, then retry Cash out.")
    if not self.position:
