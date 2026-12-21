@@ -439,6 +439,7 @@ class Engine:
   if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   self.position={"wallet":self.address,"target":m["target"],"amount_raw":str(bought),"cost_raw":str(spent),
    "pair":m["pairAddress"],"fee":m["fee"],"entry_tx":tx,"opened_at":int(time.time())}
+  self.exit_status=None; self.valuation_error=None
   self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx}
   self.last_trade_at=time.time()
   self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+
