@@ -690,13 +690,23 @@ async function libertyResearchHydrate(){
   libertyBuildWallets();renderLibertyResearch();
  }catch(e){state.libertyResearch.storageWarning=String(e&&e.message||e).slice(0,90);}
 }
+function libertyApplyDecimals(address,d){
+ const k=String(address||"").toLowerCase(),m=state.libertyResearch;
+ if(!Number.isInteger(d)||d<0||d>36)return null;
+ m.tokenMeta[k]={address,decimals:d};
+ const token=(state.tokens||[]).find(x=>String(x.address||"").toLowerCase()===k);
+ if(token)token.decimals=d;
+ const row=(state.marketResearch&&state.marketResearch.universe||[]).find(x=>String(x.address||"").toLowerCase()===k);
+ if(row)row.decimals=d;
+ return d;
+}
 async function libertyDecimals(address){
  const m=state.libertyResearch,k=String(address||"").toLowerCase();
- if(m.tokenMeta[k]&&Number.isInteger(m.tokenMeta[k].decimals))return m.tokenMeta[k].decimals;
+ if(m.tokenMeta[k]&&Number.isInteger(m.tokenMeta[k].decimals))return libertyApplyDecimals(address,m.tokenMeta[k].decimals);
  try{
   const raw=await rpc("eth_call",[{to:address,data:"0x313ce567"},"latest"],3500);
   const d=hexNum(raw);
-  if(Number.isInteger(d)&&d>=0&&d<=36){m.tokenMeta[k]={address,decimals:d};return d;}
+  if(Number.isInteger(d)&&d>=0&&d<=36)return libertyApplyDecimals(address,d);
  }catch(e){}
  return null;
 }
@@ -723,13 +733,16 @@ async function refreshLibertyUniverse(force){
     if(String(p.chainId||"pulsechain").toLowerCase()!=="pulsechain"||!validAddr(p.pairAddress))continue;
     if(!LIBERTY_ASSETS.some(x=>x.address.toLowerCase()===ba||x.address.toLowerCase()===qa))continue;
     addPair(p,"LibertyRadar:"+res.seed.symbol);pairRows++;
-    map.set(p.pairAddress.toLowerCase(),Object.assign(map.get(p.pairAddress.toLowerCase())||{},{
+    const prior=map.get(p.pairAddress.toLowerCase())||{};
+    map.set(p.pairAddress.toLowerCase(),Object.assign(prior,{
      pairAddress:p.pairAddress,baseToken:b,quoteToken:q,dexId:p.dexId||"unknown",
      priceUsd:Number(p.priceUsd)||null,liquidity:Number(p.liquidity&&p.liquidity.usd||0),
      volume5m:Number(p.volume&&p.volume.m5||0),
      txns5m:Number(p.txns&&p.txns.m5&&p.txns.m5.buys||0)+Number(p.txns&&p.txns.m5&&p.txns.m5.sells||0),
      targetAssets:LIBERTY_ASSETS.filter(x=>x.address.toLowerCase()===ba||x.address.toLowerCase()===qa).map(x=>x.symbol),
-     validation:"PENDING",validationOk:false
+     validation:prior.validation||"PENDING",validationOk:!!prior.validationOk,
+     token0Address:prior.token0Address||null,token1Address:prior.token1Address||null,
+     token0Decimals:prior.token0Decimals,token1Decimals:prior.token1Decimals
     }));
    }
   }
