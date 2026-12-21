@@ -672,14 +672,15 @@ function renderAutoPanel(){
  const status=$("autoState");
  if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · LOCAL SIGNER":state.localMode?"LOCAL SIGNER READY":"AGENT OFFLINE";status.className=state.autoArmed?"armed":"";}
  const start=$("startAutoBtn"),stop=$("stopAutoBtn");
- if(start)start.disabled=state.autoArmed||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
+ if(start)start.disabled=state.autoArmed||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
- if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.autoBusy||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
  const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));
  setText("takeProfitValue",targetPctText(target));setText("liveTargetStamp","TAKE PROFIT · "+targetPctText(target));
- const minus=$("tpMinus"),plus=$("tpPlus"),canAdjust=state.localMode&&!state.autoBusy&&!!state.address&&Number(state.chainId)===CHAIN;
+ const minus=$("tpMinus"),plus=$("tpPlus"),canAdjust=state.localMode&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash&&!!state.address&&Number(state.chainId)===CHAIN;
  if(minus)minus.disabled=!canAdjust||target<=TP_MIN_BPS;if(plus)plus.disabled=!canAdjust||target>=TP_MAX_BPS;
+ renderCockpitControls();
  const panel=$("autoPosition"),market=$("positionMarket"),sub=$("positionSub"),signal=$("positionSignal");
  const pnlEl=$("livePnl"),pnlPct=$("livePnlPct"),exitEl=$("liveExitValue"),costEl=$("liveEntryCost"),qtyEl=$("livePositionQty"),qtySymbol=$("livePositionSymbol"),bar=$("livePnlBar");
  if(!panel)return;const lines=[];
@@ -703,7 +704,7 @@ function renderAutoPanel(){
   lines.push("Configured exit floor: "+fmtQty(Number(formatUnits(threshold,pcockDecimals)),4)+" PCOCK · "+targetPctText(target)+" over actual cost.");
   if(x)lines.push("Latest estimated net value: "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · estimated P/L "+fmtQty(Number(x.estimated_profit_pcock),4)+" PCOCK ("+Number(x.estimated_net_pct).toFixed(3)+"%).");
   else lines.push("LIVE QUOTE: no successful Quoter valuation reported yet.");
-  if(x)lines.push("Quote timestamp: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+" · estimate deducts the 0.04% slippage buffer but excludes PLS gas.");
+  if(x)lines.push("Quote timestamp: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+" · estimate deducts the configured "+slippagePctText(state.slippageBps)+" slippage buffer but excludes PLS gas.");
   if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
   if(x&&x.eligible)lines.push("TAKE-PROFIT CONDITION MET · local agent is checking the exit cycle.");
   if(p.owner.toLowerCase()!==String(state.address||"").toLowerCase())lines.push("WALLET MISMATCH · automation paused");
@@ -720,7 +721,7 @@ function renderAutoPanel(){
  lines.push("LOCAL AGENT: "+(state.agentVersion||"legacy / version not reported")+(state.rpcUrl?" · RPC "+state.rpcUrl:" · RPC not reported"));
  lines.push("LAST ENGINE CYCLE: "+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toLocaleTimeString():"not reported"));
  if(state.exitStatus&&state.exitStatus.manual)lines.push("LAST MANUAL CASH OUT · "+state.exitStatus.target+" · realized "+Number(state.exitStatus.estimated_net_pct).toFixed(3)+"% versus cost.");
- if(state.pendingTxHash)lines.push("TRANSACTION STATUS UNCERTAIN · "+state.pendingTxHash+" · reconcile before re-arming");
+ if(state.pendingTxHash||state.txOutcomeUncertain)lines.push("TRANSACTION STATUS UNCERTAIN · "+String(state.pendingTxHash||"pending hash unavailable")+" · reconcile before any new order");
  if(state.positionError)lines.push("ENGINE ERROR: "+state.positionError);
  panel.textContent=lines.join("\n");renderTargetMarketCue();
 }
@@ -1123,7 +1124,7 @@ async function cashOutPosition(){
  const p=state.position;
  if(!state.localMode||!p){setText("walletError","No tracked open position is available for cash out.");return;}
  if(state.autoBusy){setText("walletError","The trading engine is busy. Try Cash out again when the current cycle finishes.");return;}
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh Liberty V3 quote with a maximum 0.04% slippage allowance, then sell the full tracked position.\n\nAutopilot will remain OFF after cash out. A transaction already broadcast cannot be recalled.";
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh Liberty V3 quote with a maximum "+slippagePctText(state.slippageBps)+" slippage allowance, then sell the full tracked position.\n\nAutopilot will remain OFF after cash out. A transaction already broadcast cannot be recalled.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
  setText("walletError","Manual cash out in progress · local signer is quoting and preparing the full-position sale.");
