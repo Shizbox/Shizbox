@@ -802,7 +802,7 @@ function botRadarApplySaved(x){
  if(!x||!/^hunterx-bot-radar-v[12]$/.test(String(x.schema||"")))return false;
  const b=state.botRadar,seen=new Set((b.txs||[]).map(t=>t.hash).filter(Boolean));
  (Array.isArray(x.txs)?x.txs:[]).forEach(t=>{if(!t.hash||!seen.has(t.hash)){b.txs.push(t);if(t.hash)seen.add(t.hash);}});
- b.txs=b.txs.slice(-480);
+ b.txs=b.txs.slice(-480).map(t=>normalizeBotTx(t)||t);
  b.totalFetched=Math.max(Number(b.totalFetched)||0,Number(x.totalFetched)||0);
  b.lastAt=Math.max(Number(b.lastAt)||0,Number(x.lastAt)||0)||null;
  b.lastHttpStatus=x.lastHttpStatus||b.lastHttpStatus;b.coverage=x.coverage||b.coverage||"CACHED_SAMPLE";
@@ -937,9 +937,9 @@ function normalizeBotTx(raw){
  const nonce=botNum(raw.nonce);
  const ts=botTimestamp(botValue(raw,["timestamp","block_timestamp","created_at","time"])||(raw.block&&typeof raw.block==="object"?raw.block.timestamp:null));
  const index=botNum(botValue(raw,["position","transaction_index","transactionIndex","index"]));
- const gasUsedRaw=botIntegerString(botValue(raw,["gas_used","gasUsed"]));
- const gasPriceRaw=botIntegerString(botValue(raw,["gas_price","gasPrice"]));
- const gasLimitRaw=botIntegerString(botValue(raw,["gas_limit","gasLimit"]));
+ const gasUsedRaw=botIntegerString(botValue(raw,["gas_used","gasUsed","gasUsedRaw"]));
+ const gasPriceRaw=botIntegerString(botValue(raw,["gas_price","gasPrice","gasPriceRaw"]));
+ const gasLimitRaw=botIntegerString(botValue(raw,["gas_limit","gasLimit","gasLimitRaw"]));
  const gasUsed=botNum(gasUsedRaw),gasLimit=botNum(gasLimitRaw),gasPrice=botNum(gasPriceRaw),value=botNum(raw.value);
  let status=null,sv=botValue(raw,["status","result","success"]);
  if(typeof sv==="boolean")status=sv;
