@@ -1004,6 +1004,7 @@ function applyAgentStatus(data){
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.slippageBps=Number(data.slippageBps??4);strategy.maxSlippagePct=state.slippageBps/100;state.txOutcomeUncertain=!!data.txOutcomeUncertain;
+ const slipInput=$("strategyMaxSlippage");if(slipInput)slipInput.value=String(state.slippageBps/100);
  state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.valuationError=data.valuationError||null;
  if(data.allocationPct)strategy.entryPct=Number(data.allocationPct);
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
