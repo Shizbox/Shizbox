@@ -479,6 +479,78 @@ class Engine:
   self.last_trade_at=time.time()
   self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+
    " PCOCK. Waiting for +{}%.".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")),"good")
+ def force_buy(self,target):
+  target=str(target or "").upper()
+  if target not in ("PNS","DEX"):
+   raise RuntimeError("Force Buy target must be PNS or DEX.")
+  with self.lock:
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
+   if self.busy:
+    raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
+   if self.position:
+    raise RuntimeError("Force Buy blocked: a tracked position is already open. Cash it out or let its exit complete first.")
+   was_armed=self.armed
+   self.armed=False
+   self.stop_event.set()
+   self.busy=True
+   old_thread=self.thread
+  restarted=False
+  try:
+   if old_thread and old_thread.is_alive() and old_thread is not threading.current_thread():
+    old_thread.join(timeout=3)
+    if old_thread.is_alive():
+     raise RuntimeError("Autopilot is still stopping. Retry Force Buy after the loop has stopped.")
+   if not self.verify_deployments():
+    raise RuntimeError("Force Buy blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
+   self.chain_check()
+   if self.pls()<int(GAS_RESERVE*(Decimal("10")**18)):
+    raise RuntimeError("Force Buy blocked: protected PLS gas reserve is not available.")
+   for symbol in ("PNS","DEX"):
+    if self.balance(symbol)>0:
+     raise RuntimeError("Force Buy blocked: wallet already contains untracked "+symbol+" inventory. Reconcile that balance before opening a new tracked lot.")
+   rows=self.verified_market_rows(target)
+   if not rows:
+    raise RuntimeError("Force Buy blocked: no "+target+"/PCOCK pool passed canonical Liberty V3, $1,500 liquidity, active-liquidity, 5m turnover and transaction-activity checks.")
+   market=max(rows,key=lambda x:(x["volume5m"],x["liquidity"]))
+   amount=self.balance("PCOCK")*ENTRY_PCT//100
+   if amount<=0:
+    raise RuntimeError("Force Buy blocked: the wallet has no available PCOCK.")
+   initial_quote=self.quote("PCOCK",target,amount,market["fee"])
+   min_out=initial_quote*(10000-self.slippage_bps)//10000
+   self.approve_exact("PCOCK",amount)
+   fresh_quote=self.quote("PCOCK",target,amount,market["fee"])
+   min_out=fresh_quote*(10000-self.slippage_bps)//10000
+   if min_out<=0:
+    raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
+   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
+   tx=self.swap("PCOCK",target,amount,min_out,market["fee"],"FORCE BUY "+target+" using 90% PCOCK")
+   spent=before_pcock-self.balance("PCOCK")
+   bought=self.balance(target)-before_target
+   if spent<=0 or bought<=0:
+    raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the transaction and wallet before retrying.")
+   self.position={"wallet":self.address,"target":target,"amount_raw":str(bought),"cost_raw":str(spent),
+    "pair":market["pairAddress"],"fee":market["fee"],"entry_tx":tx,"opened_at":int(time.time())}
+   self.exit_status=None; self.valuation_error=None
+   self.save_position()
+   self.last_trade={"side":"FORCE_BUY","target":target,"tx":tx}
+   self.last_trade_at=time.time()
+   self.log("FORCE BUY confirmed · "+target+" · spent "+units(spent,self.decimals_for("PCOCK"))+
+    " PCOCK · received "+units(bought,self.decimals_for(target))+
+    " · ranking/score override only; automatic exit and rinse/repeat now armed.","good")
+   restarted=True
+   return tx
+  finally:
+   with self.lock:
+    self.busy=False
+    self.last_update=time.time()
+   if restarted or (was_armed and not self.tx_outcome_uncertain):
+    with self.lock:
+     self.armed=True
+     self.stop_event.clear()
+     self.thread=threading.Thread(target=self.loop,daemon=True)
+     thread=self.thread
+    thread.start()
  def record_exit_check(self,target,quote,cost):
   net_quote=quote*(10000-SLIPPAGE_BPS)//10000
   threshold=cost*self.take_profit_bps//10000
