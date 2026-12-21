@@ -1027,7 +1027,7 @@ function renderAutomationPlan(){
  let lines=[];
  if(state.position){
   const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)/10000n;
-  lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach "+targetPctText(state.takeProfitBps)+" PCOCK over actual cost.");");
+  lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach "+targetPctText(state.takeProfitBps)+" PCOCK over actual cost.");
   lines.push("Cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · exit floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
  }else if(winner){
   lines.push("LEADER: "+winner.m.target+"/PCOCK · ranked using 5m quote volume (60%), upward 1m/5m movement (25%) and buy pressure (15%).");
