@@ -4605,12 +4605,12 @@ function updatePDAICrossPoolResearch(poolList,now){
  for(const p of eligible){
   const key=String(p.pairAddress||"").toLowerCase();if(!key)continue;
   const devBps=(Number(p.priceUsd)/reference-1)*10000,series=tape.samplesByPool[key]||(tape.samplesByPool[key]=[]),last=series.length?Number(series[series.length-1].ts):0;
-  if(!last||now-last>=15000){series.push({ts:now,price:Number(p.priceUsd),refPrice:reference,devBps,liquidityUsd:Number(p.liquidityUsd),volume24hUsd:Number(p.volume24hUsd),dexId:p.dexId});if(series.length>900)series.splice(0,series.length-900);}
+  if(!last||now-last>=15000){series.push({ts:now,price:Number(p.priceUsd),refPrice:reference,devBps,liquidityUsd:Number(p.liquidityUsd),volume24hUsd:Number(p.volume24hUsd),txns24h:Number(p.txns24h)||0,dexId:p.dexId});if(series.length>900)series.splice(0,series.length-900);}
   for(const threshold of PDAI_CROSS_POOL_THRESHOLDS){
    if(devBps>-threshold)continue;
    const signalKey=key+"|"+threshold,lastAt=Number(tape.lastByKey[signalKey]||0);if(now-lastAt<300000)continue;
    tape.lastByKey[signalKey]=now;
-   tape.signals.push({id:"pdx_"+now+"_"+key.slice(2,8)+"_"+threshold,poolAddress:p.pairAddress,dexId:p.dexId,entryAt:now,entryPrice:Number(p.priceUsd),entryRefPrice:reference,entryDevBps:devBps,thresholdBps:threshold,liquidityUsd:Number(p.liquidityUsd),volume24hUsd:Number(p.volume24hUsd),notionalUsd:5,gasUsd:Number(cfg.gasRoundTripUsd)||.01,outcomes:{}});
+   tape.signals.push({id:"pdx_"+now+"_"+key.slice(2,8)+"_"+threshold,poolAddress:p.pairAddress,dexId:p.dexId,entryAt:now,entryPrice:Number(p.priceUsd),entryRefPrice:reference,entryDevBps:devBps,thresholdBps:threshold,liquidityUsd:Number(p.liquidityUsd),volume24hUsd:Number(p.volume24hUsd),entryTxns24h:Number(p.txns24h)||0,notionalUsd:5,gasUsd:Number(cfg.gasRoundTripUsd)||.01,outcomes:{}});
   }
  }
  for(const sig of tape.signals){
@@ -4618,13 +4618,13 @@ function updatePDAICrossPoolResearch(poolList,now){
   for(const horizon of PDAI_CROSS_POOL_HORIZONS){
    const hk=String(horizon);if(sig.outcomes&&sig.outcomes[hk])continue;
    const target=Number(sig.entryAt)+horizon*60000;if(now<target)continue;
-   const sample=series.find(x=>Number(x.ts)>=target&&Number(x.ts)<=target+135000&&Number(x.ts)>Number(sig.entryAt));
+   const sample=series.find(x=>Number(x.ts)>=target&&Number(x.ts)<=target+135000&&Number(x.ts)>Number(sig.entryAt)&&Number(x.txns24h||0)>Number(sig.entryTxns24h||0));
    if(sample){
     const notional=Number(sig.notionalUsd)||5,grossPct=(Number(sample.price)/Number(sig.entryPrice)-1)*100,impactBps=autoStrategyImpactBps(notional,{liquidity:Number(sig.liquidityUsd),poolCount:1}),gasUsd=Math.max(0,Number(sig.gasUsd)||0);
     const net=bps=>notional*(grossPct-(impactBps+bps)/100)/100-gasUsd;
-    const out={id:sig.id+"_"+hk,poolAddress:sig.poolAddress,dexId:sig.dexId,thresholdBps:sig.thresholdBps,entryAt:sig.entryAt,exitAt:Number(sample.ts),horizonMin:horizon,entryDevBps:Number(sig.entryDevBps),exitDevBps:Number(sample.devBps),convergenceBps:Math.abs(Number(sig.entryDevBps))-Math.abs(Number(sample.devBps)),grossReturnPct:grossPct,impactBps,gasUsd,breakEvenExtraBps:grossPct*100-impactBps-gasUsd/notional*10000,net0:net(0),net25:net(25),net50:net(50),net100:net(100),net200:net(200),net300:net(300),net500:net(500),status:"OK"};
+    const out={id:sig.id+"_"+hk,poolAddress:sig.poolAddress,dexId:sig.dexId,thresholdBps:sig.thresholdBps,entryAt:sig.entryAt,exitAt:Number(sample.ts),horizonMin:horizon,entryTxns24h:Number(sig.entryTxns24h)||0,exitTxns24h:Number(sample.txns24h)||0,entryDevBps:Number(sig.entryDevBps),exitDevBps:Number(sample.devBps),convergenceBps:Math.abs(Number(sig.entryDevBps))-Math.abs(Number(sample.devBps)),grossReturnPct:grossPct,impactBps,gasUsd,breakEvenExtraBps:grossPct*100-impactBps-gasUsd/notional*10000,net0:net(0),net25:net(25),net50:net(50),net100:net(100),net200:net(200),net300:net(300),net500:net(500),status:"OK"};
     sig.outcomes=sig.outcomes||{};sig.outcomes[hk]=out;tape.outcomes.push(out);
-   }else if(now>target+180000){sig.outcomes=sig.outcomes||{};sig.outcomes[hk]={status:"MISSED",at:now};}
+   }else if(now>target+180000){sig.outcomes=sig.outcomes||{};sig.outcomes[hk]={status:"MISSED_NO_NEW_TRADE",at:now};}
   }
  }
  tape.signals=tape.signals.filter(x=>now-Number(x.entryAt||0)<48*3600000).slice(-1400);tape.outcomes=tape.outcomes.filter(x=>Number(x.exitAt||0)>=now-48*3600000).slice(-5000);
@@ -4633,7 +4633,7 @@ function updatePDAICrossPoolResearch(poolList,now){
 function pdaiCrossPoolSummary(){
  const tape=state.harvester&&state.harvester.live&&state.harvester.live.crossPoolTape||{},out=(tape.outcomes||[]).filter(x=>x.status==="OK"&&Number(x.exitAt||0)>=Date.now()-7*86400000);
  const stats=h=>{const a=out.filter(x=>Number(x.horizonMin)===h),avg=k=>a.length?a.reduce((z,x)=>z+Number(x[k]||0),0)/a.length:null;return {n:a.length,gross:avg("grossReturnPct"),convergence:avg("convergenceBps"),net0:avg("net0"),net50:avg("net50"),net200:avg("net200"),hit0:a.length?a.filter(x=>Number(x.net0)>0).length/a.length*100:null,hit200:a.length?a.filter(x=>Number(x.net200)>0).length/a.length*100:null};};
- return {reference:tape.lastReference||null,signals:(tape.signals||[]).length,outcomes:out.length,horizons:Object.fromEntries(PDAI_CROSS_POOL_HORIZONS.map(h=>[h,stats(h)]))};
+ return {reference:tape.lastReference||null,signals:(tape.signals||[]).length,outcomes:out.length,noNewTrade:(tape.signals||[]).reduce((n,s)=>n+Object.values(s.outcomes||{}).filter(x=>x.status==="MISSED_NO_NEW_TRADE").length,0),horizons:Object.fromEntries(PDAI_CROSS_POOL_HORIZONS.map(h=>[h,stats(h)]))};
 }
 async function refreshPDaiPools(force){
  const h=state.harvester;if(h.pollInFlight)return h.pools;
@@ -5333,7 +5333,7 @@ function autoStrategyReportRows(){
  out.push("NEAR_MISS_TOURNAMENT "+nearH.join(" | "));
  const p=autoStrategyPDAiEstimate();out.push("PDAI_10_SLOT closes="+p.n+" realized="+fmtUsd(p.total,4)+" USD/hr="+(p.rate===null?"FORMING":fmtUsd(p.rate,5))+" span="+p.spanHours.toFixed(2)+"h "+p.confidence);
  const px=pdaiCrossPoolSummary(),pr=px.reference||{},px5=px.horizons&&px.horizons[5];
- out.push("PDAI_CROSS_POOL_REFERENCE pools="+(pr.poolCount||0)+" rawMedian="+(pr.rawMedian?Number(pr.rawMedian).toFixed(8):"n/a")+" weightedMedian="+(pr.weightedMedian?Number(pr.weightedMedian).toFixed(8):"n/a")+" weightedVsRaw="+(pr.weightedVsRawBps===null||pr.weightedVsRawBps===undefined?"n/a":Number(pr.weightedVsRawBps).toFixed(1)+"bp")+" rangeQ10-Q90="+(pr.rangeBps===null||pr.rangeBps===undefined?"n/a":Number(pr.rangeBps).toFixed(1)+"bp")+" signals="+px.signals+" outcomes="+px.outcomes+" · indexed mark observations");
+ out.push("PDAI_CROSS_POOL_REFERENCE pools="+(pr.poolCount||0)+" rawMedian="+(pr.rawMedian?Number(pr.rawMedian).toFixed(8):"n/a")+" weightedMedian="+(pr.weightedMedian?Number(pr.weightedMedian).toFixed(8):"n/a")+" weightedVsRaw="+(pr.weightedVsRawBps===null||pr.weightedVsRawBps===undefined?"n/a":Number(pr.weightedVsRawBps).toFixed(1)+"bp")+" rangeQ10-Q90="+(pr.rangeBps===null||pr.rangeBps===undefined?"n/a":Number(pr.rangeBps).toFixed(1)+"bp")+" signals="+px.signals+" outcomes="+px.outcomes+" noNewTrade="+px.noNewTrade+" · transaction-confirmed indexed marks");
  out.push("PDAI_REVERSION_5M n="+(px5?px5.n:0)+" gross="+(px5&&px5.gross!==null?Number(px5.gross).toFixed(3)+"%":"n/a")+" convergence="+(px5&&px5.convergence!==null?Number(px5.convergence).toFixed(1)+"bp":"n/a")+" net0/50/200="+(px5?[px5.net0,px5.net50,px5.net200].map(v=>v===null?"n/a":fmtUsd(v,4)).join("/"):"n/a")+" hit0/200="+(px5?[px5.hit0,px5.hit200].map(v=>v===null?"n/a":Number(v).toFixed(1)+"%").join("/"):"n/a")+" · $5 buy-low counterfactual");
  const bot=state.botRadar||{},w=bot.watchWallet||{};out.push("WALLET_FOLLOWER pages="+(w.pages||0)+" rows="+(w.totalRows||0)+" complete="+!!w.complete+" address="+BOT_WATCH_ADDRESS+" · no follower PnL booked");
  const fr=state.fastResearch||{};out.push("MEV_EVENT_RESEARCH heads="+(fr.heads||0)+" spotSamples="+((fr.spotSamples||[]).length)+" probes="+(fr.probeCount||0)+" · non-sandwich event observer");
