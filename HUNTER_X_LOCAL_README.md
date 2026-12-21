@@ -45,6 +45,8 @@ Only the new wallet's public address is safe to share.
 - one tracked position at a time
 - PNS/PCOCK and DEX/PCOCK only
 - relative five-minute quote volume has the largest ranking weight; upward one- and five-minute price movement and buy pressure add to the rank
+- minimum pool liquidity remains $1,500; minimum five-minute turnover remains 0.05% of liquidity
+- entry score floor reduced from 45 to 40 to admit somewhat more candidates, while exact pair, canonical factory, fee-tier and active-liquidity verification remain mandatory
 - 90% of the available PCOCK balance per entry
 - full-position exit only when the fresh sell quote, reduced by the 1.25% slippage allowance, is still at least 103% of actual PCOCK cost
 - no stop-loss
