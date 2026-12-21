@@ -1,0 +1,20 @@
+name: HUNTER X local agent syntax check
+on:
+  push:
+    paths:
+      - "hunterx_local_agent.py"
+      - ".github/workflows/hunterx-local-agent-check.yml"
+  pull_request:
+    paths:
+      - "hunterx_local_agent.py"
+      - ".github/workflows/hunterx-local-agent-check.yml"
+jobs:
+  python-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile local agent
+        run: python -m py_compile hunterx_local_agent.py
