@@ -3,11 +3,13 @@ on:
   push:
     paths:
       - "hunterx_local_agent.py"
+      - "HUNTER_X_LOCAL.html"
       - "requirements_hunterx.txt"
       - ".github/workflows/hunterx-local-agent-check.yml"
   pull_request:
     paths:
       - "hunterx_local_agent.py"
+      - "HUNTER_X_LOCAL.html"
       - "requirements_hunterx.txt"
       - ".github/workflows/hunterx-local-agent-check.yml"
 jobs:
