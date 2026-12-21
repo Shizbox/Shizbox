@@ -775,9 +775,9 @@ function renderExecutionGates(verifiedCount,pairCount){
  setClass("executionTag","tag"+(unlocked?"":" warn"));
  renderAutoPanel();
 }
-async function localApi(path,method="GET"){
+async function localApi(path,method="GET",payload=null){
  const opts={method,cache:"no-store",headers:{"X-HunterX-Token":LOCAL_TOKEN}};
- if(method==="POST")opts.headers["Content-Type"]="application/json";
+ if(method==="POST"){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(payload||{});}
  const r=await fetch(LOCAL_API+path,opts);
  const j=await r.json();
  if(!r.ok||j.ok===false)throw new Error(j.error||("Local agent HTTP "+r.status));
@@ -793,10 +793,11 @@ function applyAgentStatus(data){
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,amountRaw:String(data.position.amount_raw),
   costPcockRaw:String(data.position.cost_raw),pairAddress:data.position.pair_address||data.position.pair,
-  fee:Number(data.position.fee),entryTx:data.position.entry_tx||null}:null;
+  fee:Number(data.position.fee),entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.slippageBps=Number(data.slippageBps??4);strategy.maxSlippagePct=state.slippageBps/100;
+ state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.valuationError=data.valuationError||null;
  if(data.allocationPct)strategy.entryPct=Number(data.allocationPct);
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
  state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
@@ -894,11 +895,29 @@ function automationMarketCheck(m){
 }
 async function startAutomation(){await localAgentAction("/arm");}
 async function stopAutomation(){await localAgentAction("/stop");}
+async function adjustTakeProfit(delta){
+ if(!state.localMode||!state.address){setText("walletError","Start the local signer before changing the take-profit target.");return;}
+ if(state.autoBusy){setText("walletError","The local signer is busy; retry the target change after its current cycle.");return;}
+ const next=Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)+delta;
+ if(next<TP_MIN_BPS||next>TP_MAX_BPS){renderAutoPanel();return;}
+ const minus=$("tpMinus"),plus=$("tpPlus");if(minus)minus.disabled=true;if(plus)plus.disabled=true;
+ try{
+  const result=await localApi("/take-profit","POST",{takeProfitBps:next});
+  if(result.status)applyAgentStatus(result.status);
+  await refreshLocalAgent();
+  log("Take-profit target set to "+targetPctText(next)+" · saved locally by the signer.","good");
+  setText("walletError","");
+ }catch(e){
+  setText("walletError",String(e.message||e).slice(0,180));
+  log("Take-profit adjustment rejected · "+String(e.message||e).slice(0,140),"warn");
+  await refreshLocalAgent();
+ }finally{renderAutoPanel();}
+}
 async function cashOutPosition(){
  const p=state.position;
  if(!state.localMode||!p){setText("walletError","No tracked open position is available for cash out.");return;}
  if(state.autoBusy){setText("walletError","The trading engine is busy. Try Cash out again when the current cycle finishes.");return;}
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the +3% take-profit target and may realize a loss. The local signer will use a fresh Liberty V3 quote with a maximum 0.04% slippage allowance, then sell the full tracked position.\n\nAutopilot will remain OFF after cash out. A transaction already broadcast cannot be recalled.";
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh Liberty V3 quote with a maximum 0.04% slippage allowance, then sell the full tracked position.\n\nAutopilot will remain OFF after cash out. A transaction already broadcast cannot be recalled.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
  setText("walletError","Manual cash out in progress · local signer is quoting and preparing the full-position sale.");
@@ -920,7 +939,7 @@ async function quoteSellState(metric,position){
  const qty=BigInt(position.amountRaw);
  const quote=await quoteExactInput(metric,position.target,"PCOCK",qty);
  const minOut=quote.amountOut*BigInt(10000-Math.round(strategy.maxSlippagePct*100))/10000n;
- const target=BigInt(position.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
+ const target=BigInt(position.costPcockRaw)*BigInt(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)/10000n;
  const gainPct=Number((quote.amountOut*10000n/BigInt(position.costPcockRaw))-10000n)/100;
  return {quote,minOut,target,gainPct,ready:minOut>=target};
 }
@@ -958,7 +977,7 @@ async function runAutoCycle(){
    const pnl=received-cost;
    state.realizedPcockRaw=(BigInt(state.realizedPcockRaw||"0")+pnl).toString();
    state.lastTrade={side:"SELL",target:state.position.target,tx:sellTx.hash,receivedRaw:String(received),pnlRaw:String(pnl),at:Date.now()};
-   log("5% cycle exit confirmed · "+state.position.target+" · realized "+fmtQty(Number(formatUnits(pnl,state.tokenMeta.PCOCK??18)),5)+" PCOCK before PLS gas.","good");
+   log("Target exit confirmed · "+state.position.target+" · realized "+fmtQty(Number(formatUnits(pnl,state.tokenMeta.PCOCK??18)),5)+" PCOCK before PLS gas.","good");
    state.position=null;state.positionError=null;persistPosition();state.lastTradeAt=Date.now();await refreshWallet();
    return;
   }
@@ -1007,7 +1026,7 @@ function renderAutomationPlan(){
  setText("strategyStatus",winner?"LEADER · "+winner.m.target:profile);
  let lines=[];
  if(state.position){
-  const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
+  const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)/10000n;
   lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach +3% PCOCK over actual cost.");
   lines.push("Cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · exit floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
  }else if(winner){
@@ -1033,6 +1052,7 @@ async function copySnapshot(){
   ...metrics,"EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
   "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
   "AGENT_VERSION="+(state.agentVersion||"not reported")+" RPC="+(state.rpcUrl||"not reported")+" LAST_CYCLE="+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():"not reported"),
+  "AGENT_TAKE_PROFIT_BPS="+state.takeProfitBps+" ("+targetPctText(state.takeProfitBps)+")",
   "AGENT_SLIPPAGE_BPS="+state.slippageBps+" (0.04%)",
   "EXIT_STATUS="+(state.exitStatus?state.exitStatus.target+" netPCOCK="+state.exitStatus.slippage_adjusted_pcock+" requiredPCOCK="+state.exitStatus.required_pcock+" estimatedNetPct="+state.exitStatus.estimated_net_pct+" eligible="+state.exitStatus.eligible+" checkedAt="+new Date(Number(state.exitStatus.updatedAt)*1000).toISOString():"not yet reported"),
   "PENDING_TX="+(state.pendingTxHash||"none"),"ENGINE_ERROR="+(state.positionError||"none"),
@@ -1090,6 +1110,8 @@ $("resetStrategyBtn").addEventListener("click",resetStrategy);
 $("startAutoBtn").addEventListener("click",startAutomation);
 $("stopAutoBtn").addEventListener("click",stopAutomation);
 $("cashOutBtn").addEventListener("click",cashOutPosition);
+$("tpMinus").addEventListener("click",()=>adjustTakeProfit(-TP_STEP_BPS));
+$("tpPlus").addEventListener("click",()=>adjustTakeProfit(TP_STEP_BPS));
 ["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
 const switchBtn=$("switchNetworkBtn");
 boot();
