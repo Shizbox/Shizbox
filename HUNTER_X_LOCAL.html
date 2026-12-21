@@ -435,6 +435,33 @@ function chooseLeader(){
   return {m,score,sizeBoost:maxScoreBoost,volumeLeader:m.volume5m===maxVol,upward:(m.r1||0)>0||(m.r5||0)>0};
  }).filter(x=>x.volumeLeader||x.upward).sort((a,b)=>b.score-a.score)[0]||null;
 }
+function targetPctText(bps){
+ return "+"+((Number(bps||DEFAULT_TAKE_PROFIT_BPS)-10000)/100).toFixed(2)+"%";
+}
+function renderTargetMarketCue(){
+ const cue=$("targetMarketCue");if(!cue)return;
+ if(!state.position){
+  const w=chooseLeader();cue.className="market-cue";
+  cue.textContent=w?"MARKET SCAN · "+w.m.target+" leads current pair ranking · 5m volume "+fmtMoney(w.m.volume5m,0)+" · "+fmtPct(w.m.r1)+" 1m / "+fmtPct(w.m.r5)+" 5m. Target changes are saved for the next position.":
+   "MARKET SCAN · waiting for a qualified volume and momentum leader. Target changes are saved for the next position.";
+  return;
+ }
+ const m=bestMetric(state.position.target);
+ if(!m){cue.className="market-cue";cue.textContent="MARKET CUE · no fresh DexScreener sample for this position. The take-profit target remains unchanged.";return;}
+ const other=bestMetric(state.position.target==="PNS"?"DEX":"PNS");
+ const volumeLeader=!other||m.volume5m>=other.volume5m;
+ const r1=num(m.r1)??0,r5=num(m.r5)??0,pressure=num(m.pressure)??0.5;
+ if(volumeLeader&&r1>0&&r5>0&&pressure>=0.55){
+  cue.className="market-cue strong";
+  cue.textContent="FLOW STRONG · "+m.target+" leads 5m volume with positive 1m/5m momentum and buy pressure. You may raise the target to pursue more upside, but that can extend hold time.";
+ }else if(r1<0&&r5<0&&pressure<0.5){
+  cue.className="market-cue weak";
+  cue.textContent="FLOW WEAKENING · negative 1m/5m movement and sell-side pressure. A lower target may exit sooner; it does not guarantee a profitable sale.";
+ }else{
+  cue.className="market-cue";
+  cue.textContent="FLOW MIXED · 5m volume "+fmtMoney(m.volume5m,0)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+". Keep or adjust the target manually; no automatic target drift.";
+ }
+}
 function renderAutoPanel(){
  const status=$("autoState");
  if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · LOCAL SIGNER":state.localMode?"LOCAL SIGNER READY":"AGENT OFFLINE";status.className=state.autoArmed?"armed":"";}
@@ -443,42 +470,54 @@ function renderAutoPanel(){
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
  if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.autoBusy||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
- const panel=$("autoPosition");
- if(!panel)return;
- const lines=[];
+ const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));
+ setText("takeProfitValue",targetPctText(target));setText("liveTargetStamp","TAKE PROFIT · "+targetPctText(target));
+ const minus=$("tpMinus"),plus=$("tpPlus"),canAdjust=state.localMode&&!state.autoBusy&&!!state.address&&Number(state.chainId)===CHAIN;
+ if(minus)minus.disabled=!canAdjust||target<=TP_MIN_BPS;if(plus)plus.disabled=!canAdjust||target>=TP_MAX_BPS;
+ const panel=$("autoPosition"),market=$("positionMarket"),sub=$("positionSub"),signal=$("positionSignal");
+ const pnlEl=$("livePnl"),pnlPct=$("livePnlPct"),exitEl=$("liveExitValue"),costEl=$("liveEntryCost"),qtyEl=$("livePositionQty"),qtySymbol=$("livePositionSymbol"),bar=$("livePnlBar");
+ if(!panel)return;const lines=[];
  if(state.position){
-  const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
+  const p=state.position,costRaw=BigInt(p.costPcockRaw),qtyRaw=BigInt(p.amountRaw);
+  const decimals=state.tokenMeta[p.target]??18,pcockDecimals=state.tokenMeta.PCOCK??18;
+  const cost=Number(formatUnits(costRaw,pcockDecimals)),qty=Number(formatUnits(qtyRaw,decimals));
+  const x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
+  const threshold=costRaw*BigInt(target)/10000n;
+  if(market)setText("positionMarket",p.target+" / PCOCK");
+  if(sub)setText("positionSub","Tracked lot open · entry "+(p.openedAt?new Date(p.openedAt).toLocaleTimeString():"time unavailable")+" · signer "+(state.agentVersion||"connecting"));
+  if(signal){signal.textContent=x?(x.eligible?"TARGET REACHED":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(x&&x.eligible?"":!x?" warn":"");}
+  if(pnlEl){const profit=x?num(x.estimated_profit_pcock):null;pnlEl.textContent=profit===null?"— PCOCK":(profit>0?"+":"")+fmtQty(profit,4)+" PCOCK";pnlEl.className="pnl-number "+(profit===null?"":profit>=0?"up":"down");}
+  if(pnlPct){const pct=x?num(x.estimated_net_pct):null;pnlPct.textContent=pct===null?"Quote pending":(pct>0?"+":"")+pct.toFixed(3)+"% vs actual cost · PLS gas excluded";}
+  if(exitEl)exitEl.textContent=x?fmtQty(Number(x.slippage_adjusted_pcock),4):"—";
+  if(costEl)costEl.textContent=fmtQty(cost,4);if(qtyEl)qtyEl.textContent=fmtQty(qty,4);if(qtySymbol)setText("livePositionSymbol",p.target+" inventory");
+  if(bar){const pct=x?num(x.estimated_net_pct):0,goal=Math.max(.01,(target-10000)/100);bar.style.width=Math.max(0,Math.min(100,(pct/goal)*100))+"%";bar.className=pct<0?"negative":"";}
+  setText("liveQuoteStamp",x?"QUOTER UPDATE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+(state.valuationError?" · last refresh error":" · gas excluded"):"LIVE QUOTE · waiting for local signer valuation");
   lines.push("OPEN POSITION · "+p.target+"/PCOCK");
-  lines.push("Tracked: "+fmtQty(Number(formatUnits(BigInt(p.amountRaw),state.tokenMeta[p.target]??18)),4)+" "+p.target);
-  lines.push("Actual PCOCK cost: "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4));
-  lines.push("Minimum exit proceeds: "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK (5% above cost)");
+  lines.push("Tracked quantity: "+fmtQty(qty,4)+" "+p.target+" · actual PCOCK cost: "+fmtQty(cost,4));
+  lines.push("Configured exit floor: "+fmtQty(Number(formatUnits(threshold,pcockDecimals)),4)+" PCOCK · "+targetPctText(target)+" over actual cost.");
+  if(x)lines.push("Latest estimated net value: "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · estimated P/L "+fmtQty(Number(x.estimated_profit_pcock),4)+" PCOCK ("+Number(x.estimated_net_pct).toFixed(3)+"%).");
+  else lines.push("LIVE QUOTE: no successful Quoter valuation reported yet.");
+  if(x)lines.push("Quote timestamp: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+" · estimate deducts the 0.04% slippage buffer but excludes PLS gas.");
+  if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
+  if(x&&x.eligible)lines.push("TAKE-PROFIT CONDITION MET · local agent is checking the exit cycle.");
   if(p.owner.toLowerCase()!==String(state.address||"").toLowerCase())lines.push("WALLET MISMATCH · automation paused");
  }else{
-  const winner=chooseLeader();
+  if(market)setText("positionMarket","NO ACTIVE POSITION");
+  const winner=chooseLeader();if(sub)setText("positionSub",winner?"Watching "+winner.m.target+"/PCOCK · "+fmtMoney(winner.m.volume5m,0)+" 5m volume · "+fmtPct(winner.m.r1)+" 1m / "+fmtPct(winner.m.r5)+" 5m":"Scanning both verified pair markets for a qualified leader.");
+  if(signal){signal.textContent=state.autoArmed?"ARMED · SCANNING":"SCANNING";signal.className="console-state warn";}
+  if(pnlEl){pnlEl.textContent="— PCOCK";pnlEl.className="pnl-number";}if(pnlPct)pnlPct.textContent="No open tracked position";
+  if(exitEl)exitEl.textContent="—";if(costEl)costEl.textContent="—";if(qtyEl)qtyEl.textContent="—";if(qtySymbol)setText("livePositionSymbol","Target inventory");
+  if(bar){bar.style.width="0%";bar.className="";}setText("liveQuoteStamp","LIVE QUOTE · waiting for open position");
   lines.push(winner?"LEADER · "+winner.m.target+"/PCOCK · rank "+winner.score.toFixed(3)+" · 5m "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5):
    "No verified volume / upward-momentum leader yet. Waiting for pair activity and canonical V3 pool checks.");
  }
- lines.push("LOCAL AGENT: "+(state.agentVersion||"legacy / version not reported")+
-  (state.rpcUrl?" · RPC "+state.rpcUrl:" · RPC not reported"));
+ lines.push("LOCAL AGENT: "+(state.agentVersion||"legacy / version not reported")+(state.rpcUrl?" · RPC "+state.rpcUrl:" · RPC not reported"));
  lines.push("LAST ENGINE CYCLE: "+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toLocaleTimeString():"not reported"));
- if(state.exitStatus){
-  const x=state.exitStatus;
-  if(x.manual){
-   lines.push("LAST MANUAL CASH OUT · "+x.target+" · slippage-adjusted minimum "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · realized "+Number(x.estimated_net_pct).toFixed(3)+"% versus cost.");
-  }else{
-   lines.push("LAST EXIT QUOTE · "+x.target+" → "+fmtQty(Number(x.slippage_adjusted_pcock),4)+
-    " PCOCK net / "+fmtQty(Number(x.required_pcock),4)+" required · "+(Number(x.estimated_net_pct)>=0?"+":"")+Number(x.estimated_net_pct).toFixed(3)+
-    "% · "+(x.eligible?"EXIT THRESHOLD MET":"WAITING · +3% not met"));
-  }
-  lines.push("EXIT QUOTE TIME: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString());
- }else if(state.position){
-  lines.push("EXIT QUOTE: NOT YET REPORTED BY THIS AGENT SESSION");
- }
+ if(state.exitStatus&&state.exitStatus.manual)lines.push("LAST MANUAL CASH OUT · "+state.exitStatus.target+" · realized "+Number(state.exitStatus.estimated_net_pct).toFixed(3)+"% versus cost.");
  if(state.pendingTxHash)lines.push("TRANSACTION STATUS UNCERTAIN · "+state.pendingTxHash+" · reconcile before re-arming");
  if(state.positionError)lines.push("ENGINE ERROR: "+state.positionError);
- panel.textContent=lines.join("\n");
+ panel.textContent=lines.join("\n");renderTargetMarketCue();
 }
-
 function fromHex(h){try{return BigInt(h||"0x0");}catch(e){return 0n;}}
 function padAddress(a){return String(a).toLowerCase().replace(/^0x/,"").padStart(64,"0");}
 function formatUnits(raw,decimals,maxDecimals){
