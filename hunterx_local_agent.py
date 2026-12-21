@@ -4,7 +4,7 @@ HUNTER X local signer. The encrypted keystore and signing key stay on this PC.
 Only PNS/PCOCK and DEX/PCOCK swaps are constructed through the configured Liberty V3 router.
 """
 from __future__ import annotations
-import getpass, json, os, secrets, threading, time
+import getpass, json, os, secrets, threading, time, webbrowser
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -79,8 +79,9 @@ def setup_wallet():
  print("\nEncrypted keystore saved locally:",KEYSTORE_PATH)
  print("Dedicated wallet address:",account.address)
  key=""; password=""
+ return account
 def load_account():
- if not KEYSTORE_PATH.exists(): setup_wallet()
+ if not KEYSTORE_PATH.exists(): return setup_wallet()
  try: data=json.loads(KEYSTORE_PATH.read_text(encoding="utf-8"))
  except Exception as exc: raise SystemExit("Could not read local keystore: "+str(exc))
  password=getpass.getpass("Unlock dedicated wallet (password hidden): ")
@@ -409,6 +410,7 @@ def main():
  if not engine.router_ok: print("Route check:",engine.router_error)
  print("\nOpen the local dashboard: http://127.0.0.1:{}/".format(PORT))
  print("Keep this terminal window open while trading is armed. Press Ctrl+C to stop.\n")
+ threading.Timer(1.5,lambda:webbrowser.open("http://127.0.0.1:{}/".format(PORT))).start()
  server=ThreadingHTTPServer((HOST,PORT),Handler)
  try: server.serve_forever()
  except KeyboardInterrupt:
