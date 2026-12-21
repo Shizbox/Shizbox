@@ -5062,14 +5062,14 @@ function autoStrategyDefaults(){
  const out={};[["MOMENTUM","Market Momentum"],["RELATIVE","Relative Strength"],["FLUSH","Flush Reversal"],["VOLUME","Volume Impulse Breakout"],["PULLBACK","Trend Pullback"],["DISPERSION","Cross-Pool Dislocation"],["LIQUIDITY_COMPOUNDER","High-Liquidity Serial Compounder"]]
  .forEach(([id,name])=>out[id]={id,name,initialCapitalUsd:25,cashUsd:25,realizedNet100:0,realizedNet200:0,realizedNet300:0,openPositions:[],closedTrades:[],shadowSignals:[],shadowClosed:[],lastEntryByAsset:{},lastShadowByAsset:{},shadowGateBlocks:0,quoteGateBlocks:0,quoteGateReasons:{},quoteGatePasses:0,quoteGateRawNegative:0,quoteGateRawPositive:0,entries:0,closes:0,edgeMultiplier:1,
   learning:{sampleN:0,winRate:null,meanNet0:null,meanNet200:null,maxDrawdownPct:null,topFactor:"forming",topFactorCorr:null,lastUpdatedAt:0}});
- out.LIQUIDITY_COMPOUNDER.initialCapitalUsd=100;out.LIQUIDITY_COMPOUNDER.cashUsd=100;out.LIQUIDITY_COMPOUNDER.compounderShadow=[];out.LIQUIDITY_COMPOUNDER.compounderTargetPct=2.5;
+ out.LIQUIDITY_COMPOUNDER.initialCapitalUsd=100;out.LIQUIDITY_COMPOUNDER.cashUsd=100;out.LIQUIDITY_COMPOUNDER.compounderShadow=[];out.LIQUIDITY_COMPOUNDER.compounderTargetPct=2;
  return out;
 }
 function autoStrategyEnsure(){
  if(!state.autoStrategies)state.autoStrategies=autoStrategyDefaults();const defs=autoStrategyDefaults();
  Object.keys(defs).forEach(k=>{if(!state.autoStrategies[k])state.autoStrategies[k]=defs[k];const x=state.autoStrategies[k];
   x.openPositions=Array.isArray(x.openPositions)?x.openPositions:[];x.closedTrades=Array.isArray(x.closedTrades)?x.closedTrades:[];
-  x.shadowSignals=Array.isArray(x.shadowSignals)?x.shadowSignals:[];x.shadowClosed=Array.isArray(x.shadowClosed)?x.shadowClosed:[];x.compounderShadow=Array.isArray(x.compounderShadow)?x.compounderShadow:[];x.compounderTargetPct=Number(x.compounderTargetPct)||2.5;
+  x.shadowSignals=Array.isArray(x.shadowSignals)?x.shadowSignals:[];x.shadowClosed=Array.isArray(x.shadowClosed)?x.shadowClosed:[];x.compounderShadow=Array.isArray(x.compounderShadow)?x.compounderShadow:[];x.compounderTargetPct=Number(x.compounderTargetPct)||2;
   x.lastEntryByAsset=x.lastEntryByAsset||{};x.lastShadowByAsset=x.lastShadowByAsset||{};x.shadowGateBlocks=Number(x.shadowGateBlocks)||0;
   x.quoteGateBlocks=Number(x.quoteGateBlocks)||0;x.quoteGatePasses=Number(x.quoteGatePasses)||0;x.quoteGateRawNegative=Number(x.quoteGateRawNegative)||0;x.quoteGateRawPositive=Number(x.quoteGateRawPositive)||0;x.quoteGateReasons=x.quoteGateReasons||{};x.cashUsd=Number.isFinite(Number(x.cashUsd))?Number(x.cashUsd):Number(x.initialCapitalUsd||25);
   x.initialCapitalUsd=Number(x.initialCapitalUsd)||25;x.edgeMultiplier=Math.max(.5,Math.min(1.75,Number(x.edgeMultiplier)||1));
@@ -5181,6 +5181,20 @@ function autoCompounderStats(model){
    avgHoldMin:avg("holdMin")};
  });
  return stats;
+}
+function autoCompounderTune(model,now){
+ const completed=(model.compounderShadow||[]).filter(sig=>COMPOUNDER_TARGET_GRID.every(t=>sig.outcomes&&sig.outcomes[String(t)]&&sig.outcomes[String(t)].status==="OK"));
+ if(completed.length<30)return model.compounderTuning||{status:"FORMING",n:completed.length};
+ const sample=completed.slice(-30),train=sample.slice(0,20),holdout=sample.slice(20);
+ const avg=(rows,target)=>rows.reduce((z,sig)=>z+Number(sig.outcomes[String(target)].net0||0),0)/Math.max(1,rows.length);
+ const ranked=COMPOUNDER_TARGET_GRID.map(target=>({target,trainMean:avg(train,target),holdoutMean:avg(holdout,target),
+  holdoutHit:holdout.filter(sig=>Number(sig.outcomes[String(target)].net0)>0).length/holdout.length*100})).sort((a,b)=>b.trainMean-a.trainMean);
+ const best=ranked[0],valid=best.holdoutMean>0&&best.holdoutHit>=50;
+ if(valid)model.compounderTargetPct=best.target;
+ model.compounderTuning={status:valid?"HOLDOUT_POSITIVE":"NOT_VALIDATED",n:completed.length,trainN:train.length,holdoutN:holdout.length,
+  candidateTargetPct:best.target,trainMeanNet0:best.trainMean,holdoutMeanNet0:best.holdoutMean,holdoutHit:best.holdoutHit,
+  activeTargetPct:Number(model.compounderTargetPct)||2,updatedAt:now};
+ return model.compounderTuning;
 }
 function autoStrategyImpactBps(notional,row){
  const liquidity=Math.max(1,Number(row&&row.liquidity||0));
@@ -5294,6 +5308,7 @@ function autoStrategyTick(now){
  const byAddress=new Map(universe.map(x=>[String(x.address||"").toLowerCase(),x])),gas=autoStrategyGasUsd();
  autoStrategyShadowTick(now,universe,defs,gas);
  autoCompounderShadowTick(now,universe,models.LIQUIDITY_COMPOUNDER,gas);
+ autoCompounderTune(models.LIQUIDITY_COMPOUNDER,now);
  defs.forEach(def=>{
   const m=models[def.id],keep=[];
   (m.openPositions||[]).forEach(pos=>{
@@ -5317,7 +5332,7 @@ function autoStrategyTick(now){
    m.cashUsd+=notional+t.net0;m.closes++;
   });
   m.openPositions=keep;autoStrategyLearn(m,now);
-  const shadow5=autoStrategyShadowStats(m,5),trainingGate=shadow5.n>=30&&Number(shadow5.meanNet0)<=0;
+  const shadow5=autoStrategyShadowStats(m,5),compounderStats=def.id==="LIQUIDITY_COMPOUNDER"?autoCompounderStats(m):null,compounder2=compounderStats&&compounderStats["2"],trainingGate=def.id==="LIQUIDITY_COMPOUNDER"?(compounder2.n>=30&&Number(compounder2.meanNet0)<=0):(shadow5.n>=30&&Number(shadow5.meanNet0)<=0);
   let picks=universe.filter(r=>Number(r.priceUsd)>0&&def.test(r))
    .filter(r=>!m.openPositions.some(x=>String(x.address).toLowerCase()===String(r.address).toLowerCase()))
    .filter(r=>now-Number(m.lastEntryByAsset[String(r.address).toLowerCase()]||0)>=300000)
@@ -5412,7 +5427,7 @@ function autoStrategyReportRows(){
  });
  out.push("SIGNAL_SHADOW_TOURNAMENT qualified "+horizons.join(" | "));
  const cm=m.LIQUIDITY_COMPOUNDER||{},cs=autoCompounderStats(cm);
- out.push("LIQUIDITY_COMPOUNDER bankroll=$"+fmtUsd(cm.initialCapitalUsd||100,2)+" cash="+fmtUsd(cm.cashUsd||0,2)+" target="+Number(cm.compounderTargetPct||2.5).toFixed(1)+"% NET after modeled costs maxOpen=1 allocation=90% stop=-1.5% NET maxHold=30m");
+ const ct=cm.compounderTuning||{};out.push("LIQUIDITY_COMPOUNDER bankroll=$"+fmtUsd(cm.initialCapitalUsd||100,2)+" cash="+fmtUsd(cm.cashUsd||0,2)+" target="+Number(cm.compounderTargetPct||2).toFixed(1)+"% NET maxOpen=1 allocation=90% stop=-1.5% NET maxHold=30m tune="+(ct.status||"FORMING")+" train/holdout="+(ct.trainN||0)+"/"+(ct.holdoutN||0)+" candidate="+(ct.candidateTargetPct||"n/a")+" holdoutMean="+(ct.holdoutMeanNet0===undefined?"n/a":fmtUsd(ct.holdoutMeanNet0,4))+" holdoutHit="+(ct.holdoutHit===undefined?"n/a":Number(ct.holdoutHit).toFixed(1)+"%"));
  out.push("COMPOUNDER_TARGET_TOURNAMENT "+COMPOUNDER_TARGET_GRID.map(t=>{const x=cs[String(t)]||{};return t.toFixed(1)+"% n="+(x.n||0)+" meanNet0="+(x.meanNet0===null?"n/a":fmtUsd(x.meanNet0,4))+" meanNet200="+(x.meanNet200===null?"n/a":fmtUsd(x.meanNet200,4))+" target/stop/time="+[x.targetRate,x.stopRate,x.timeRate].map(v=>v===null||v===undefined?"n/a":Number(v).toFixed(1)+"%").join("/")+" hold="+(x.avgHoldMin===null?"n/a":Number(x.avgHoldMin).toFixed(1)+"m");}).join(" | "));
  const surface=(qualified)=>{const a=Object.values(m).flatMap(x=>(x.shadowClosed||[]).filter(t=>Number(t.horizonMin)===5&&t.status==="OK"&&(qualified?t.signalQualified!==false:t.signalQualified===false)));const avg=k=>a.length?a.reduce((z,t)=>z+Number((k==="net0"&&!Number.isFinite(Number(t.net0)))?t.net200:(t[k]||0)),0)/a.length:null;return "n="+a.length+" meanNet0/50/100/200/300/500="+["net0","net50","net100","net200","net300","net500"].map(k=>avg(k)===null?"n/a":fmtUsd(avg(k),4)).join("/");};
  out.push("SHADOW_COST_SURFACE qualified5m "+surface(true));out.push("SHADOW_COST_SURFACE nearMiss5m "+surface(false));
