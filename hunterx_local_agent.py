@@ -1,0 +1,418 @@
+#!/usr/bin/env python3
+"""
+HUNTER X local signer. The encrypted keystore and signing key stay on this PC.
+Only PNS/PCOCK and DEX/PCOCK swaps are constructed through the configured Liberty V3 router.
+"""
+from __future__ import annotations
+import getpass, json, os, secrets, threading, time
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+import requests
+from eth_abi import encode
+from eth_account import Account
+from web3 import Web3
+
+CHAIN_ID=369
+RPC_URL="https://pulsechain-rpc.publicnode.com"
+DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
+FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
+ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")
+QUOTER=Web3.to_checksum_address("0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95")
+TOKENS={
+ "PCOCK":Web3.to_checksum_address("0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f"),
+ "PNS":Web3.to_checksum_address("0x1e0bbbd12207279fa8e6919ef27139849022032e"),
+ "DEX":Web3.to_checksum_address("0x4570ec29744701ec3d09fd54fa7538c7a27df30c"),
+}
+FEES=(100,500,2500,10000)
+GAS_RESERVE=Decimal("250000")
+ENTRY_PCT=90
+SLIPPAGE_BPS=125
+TP_BPS=10500
+MIN_LIQ=Decimal("1500")
+MIN_TURNOVER_PCT=Decimal("0.05")
+MIN_SCORE=Decimal("45")
+POLL_SECONDS=15
+APP_DIR=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"HunterX"
+KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
+POSITION_PATH=APP_DIR/"position.json"
+HTML_PATH=Path(__file__).with_name("HUNTER_X_LOCAL.html")
+HOST="127.0.0.1"
+PORT=8765
+
+ERC20_ABI=[
+ {"type":"function","name":"balanceOf","stateMutability":"view","inputs":[{"name":"owner","type":"address"}],"outputs":[{"type":"uint256"}]},
+ {"type":"function","name":"allowance","stateMutability":"view","inputs":[{"name":"owner","type":"address"},{"name":"spender","type":"address"}],"outputs":[{"type":"uint256"}]},
+ {"type":"function","name":"decimals","stateMutability":"view","inputs":[],"outputs":[{"type":"uint8"}]},
+]
+
+def sel(selector, types, values):
+ return selector+encode(types,values).hex()
+def uint_word(raw, index=0):
+ h=raw.hex() if isinstance(raw,bytes) else str(raw).removeprefix("0x")
+ start=index*64
+ if len(h)<start+64: raise RuntimeError("Contract returned incomplete data.")
+ return int(h[start:start+64],16)
+def address_word(raw):
+ h=raw.hex() if isinstance(raw,bytes) else str(raw).removeprefix("0x")
+ if len(h)<64: raise RuntimeError("Contract returned invalid address.")
+ return Web3.to_checksum_address("0x"+h[-40:])
+def units(raw,decimals=18):
+ return format(Decimal(raw)/(Decimal(10)**decimals),"f")
+
+def setup_wallet():
+ print("\nHUNTER X local signer setup")
+ print("Use only the NEW dedicated trading wallet. Never use your main wallet.")
+ print("The private key is entered only into this hidden local terminal prompt.\n")
+ key=getpass.getpass("Dedicated trading wallet private key (hidden): ").strip()
+ if key.startswith("0x"): key=key[2:]
+ if len(key)!=64: raise SystemExit("Expected a 32-byte private key. Nothing was saved.")
+ try: account=Account.from_key(bytes.fromhex(key))
+ except Exception as exc: raise SystemExit("Key import failed: "+str(exc))
+ password=getpass.getpass("Create local keystore password (12+ characters, hidden): ")
+ if len(password)<12: raise SystemExit("Use a password of at least 12 characters.")
+ if password!=getpass.getpass("Confirm local keystore password (hidden): "):
+  raise SystemExit("Password mismatch. Nothing was saved.")
+ APP_DIR.mkdir(parents=True,exist_ok=True)
+ KEYSTORE_PATH.write_text(json.dumps(Account.encrypt(account.key,password,kdf="scrypt")),encoding="utf-8")
+ print("\nEncrypted keystore saved locally:",KEYSTORE_PATH)
+ print("Dedicated wallet address:",account.address)
+ key=""; password=""
+def load_account():
+ if not KEYSTORE_PATH.exists(): setup_wallet()
+ try: data=json.loads(KEYSTORE_PATH.read_text(encoding="utf-8"))
+ except Exception as exc: raise SystemExit("Could not read local keystore: "+str(exc))
+ password=getpass.getpass("Unlock dedicated wallet (password hidden): ")
+ try: key=Account.decrypt(data,password); account=Account.from_key(key)
+ except Exception: raise SystemExit("Keystore unlock failed. Nothing was broadcast.")
+ password=""
+ return account
+
+class Engine:
+ def __init__(self,account):
+  self.w3=Web3(Web3.HTTPProvider(RPC_URL,request_kwargs={"timeout":12}))
+  self.account=account
+  self.address=Web3.to_checksum_address(account.address)
+  self.lock=threading.RLock()
+  self.stop_event=threading.Event()
+  self.thread=None
+  self.armed=False
+  self.busy=False
+  self.router_ok=False
+  self.router_error="Not checked"
+  self.position=None
+  self.last_trade=None
+  self.last_error=None
+  self.last_update=0
+  self.last_trade_at=0
+  self.events=[]
+  self.history={}
+  self.decimals={}
+  self.session=requests.Session()
+  self.load_position()
+ def log(self,msg,level="info"):
+  item={"at":time.time(),"message":str(msg)[:220],"level":level}
+  with self.lock:
+   self.events.insert(0,item); self.events=self.events[:20]
+  print("["+level.upper()+"] "+item["message"],flush=True)
+ def call(self,to,data):
+  return self.w3.eth.call({"to":Web3.to_checksum_address(to),"data":data})
+ def chain_check(self):
+  chain=int(self.w3.eth.chain_id)
+  if chain!=CHAIN_ID: raise RuntimeError("RPC chain id is not PulseChain 369.")
+ def verify_deployments(self):
+  try:
+   self.chain_check()
+   codes=[self.w3.eth.get_code(x) for x in (FACTORY,ROUTER,QUOTER)]
+   if any(not x for x in codes): raise RuntimeError("Factory, router or Quoter has no bytecode.")
+   rf=address_word(self.call(ROUTER,"0xc45a0155"))
+   qf=address_word(self.call(QUOTER,"0xc45a0155"))
+   if rf.lower()!=FACTORY.lower() or qf.lower()!=FACTORY.lower():
+    raise RuntimeError("Router/Quoter factory() did not match the configured Liberty factory.")
+   self.router_ok=True; self.router_error=""
+  except Exception as exc:
+   self.router_ok=False; self.router_error=str(exc)[:220]
+  return self.router_ok
+ def token(self,symbol):
+  return self.w3.eth.contract(address=TOKENS[symbol],abi=ERC20_ABI)
+ def decimals_for(self,symbol):
+  if symbol not in self.decimals:
+   d=int(self.token(symbol).functions.decimals().call())
+   if d<0 or d>36: raise RuntimeError("Invalid token decimals.")
+   self.decimals[symbol]=d
+  return self.decimals[symbol]
+ def balance(self,symbol):
+  return int(self.token(symbol).functions.balanceOf(self.address).call())
+ def pls(self):
+  return int(self.w3.eth.get_balance(self.address))
+ def verify_pool(self,pair,target):
+  pair=Web3.to_checksum_address(pair)
+  if not self.w3.eth.get_code(pair): raise RuntimeError("Pool has no bytecode.")
+  t0=address_word(self.call(pair,"0x0dfe1681"))
+  t1=address_word(self.call(pair,"0xd21220a7"))
+  factory=address_word(self.call(pair,"0xc45a0155"))
+  fee=uint_word(self.call(pair,"0xddca3f43"))
+  liquidity=uint_word(self.call(pair,"0x1a686502"))
+  expected=sorted([TOKENS[target].lower(),TOKENS["PCOCK"].lower()])
+  if sorted([t0.lower(),t1.lower()])!=expected: raise RuntimeError("Pool token composition mismatch.")
+  if factory.lower()!=FACTORY.lower(): raise RuntimeError("Pool factory mismatch.")
+  if fee not in FEES or liquidity<=0: raise RuntimeError("Pool fee tier or active liquidity invalid.")
+  query=sel("0x1698ee82",["address","address","uint24"],[t0,t1,fee])
+  canonical=address_word(self.call(FACTORY,query))
+  if canonical.lower()!=pair.lower(): raise RuntimeError("Pool is not factory.getPool canonical address.")
+  return fee
+ def pair_rows(self,target):
+  response=self.session.get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
+  response.raise_for_status()
+  raw=response.json()
+  rows=[]
+  for p in raw if isinstance(raw,list) else []:
+   if str(p.get("chainId","")).lower()!="pulsechain" or not p.get("pairAddress"): continue
+   b=str((p.get("baseToken") or {}).get("address","")).lower()
+   q=str((p.get("quoteToken") or {}).get("address","")).lower()
+   tok=TOKENS[target].lower(); pc=TOKENS["PCOCK"].lower()
+   if not ((b==tok and q==pc) or (b==pc and q==tok)): continue
+   px=Decimal(str(p.get("priceUsd") or "0"))
+   native=Decimal(str(p.get("priceNative") or "0"))
+   if px<=0: continue
+   target_usd=px if b==tok else (px/native if native>0 else Decimal("0"))
+   liq=Decimal(str(((p.get("liquidity") or {}).get("usd")) or "0"))
+   vol=Decimal(str(((p.get("volume") or {}).get("m5")) or "0"))
+   tx=(p.get("txns") or {}).get("m5") or {}
+   buys=int(tx.get("buys") or 0); sells=int(tx.get("sells") or 0); total=buys+sells
+   pressure=Decimal(buys)/Decimal(total) if total else Decimal("0.5")
+   key=str(p["pairAddress"]).lower(); now=time.time()
+   hist=self.history.setdefault(key,[])
+   hist.append((now,float(target_usd))); hist[:]=[x for x in hist if now-x[0]<=600]
+   prior=next((x for x in reversed(hist[:-1]) if now-x[0]>=55),None)
+   r1=((float(target_usd)/prior[1]-1)*100) if prior and prior[1]>0 else None
+   changes=p.get("priceChange") or {}
+   r5=float(changes["m5"]) if changes.get("m5") is not None else None
+   turnover=vol/liq if liq>0 else Decimal("0")
+   rows.append({"target":target,"pairAddress":Web3.to_checksum_address(p["pairAddress"]),
+    "priceUsd":str(target_usd),"liquidity":liq,"volume5m":vol,"buys":buys,"sells":sells,
+    "txns":total,"pressure":pressure,"turnover":turnover,"r1":r1,"r5":r5})
+  return rows
+ def markets(self):
+  all_rows=self.pair_rows("PNS")+self.pair_rows("DEX")
+  verified=[]
+  for m in sorted(all_rows,key=lambda x:x["liquidity"],reverse=True):
+   if m["liquidity"]<MIN_LIQ or m["volume5m"]<=0 or m["txns"]<1: continue
+   if m["turnover"]*100<MIN_TURNOVER_PCT: continue
+   try: m["fee"]=self.verify_pool(m["pairAddress"],m["target"]); verified.append(m)
+   except Exception as exc: self.log("Rejected {} pool: {}".format(m["target"],exc),"warn")
+  if not verified: return []
+  max_vol=max(m["volume5m"] for m in verified)
+  ranked=[]
+  for m in verified:
+   vol=m["volume5m"]/max_vol if max_vol>0 else Decimal("0")
+   trend=max(Decimal("0"),min(Decimal("1"),
+    Decimal(str(max(0,m["r1"] or 0)))*Decimal("0.18")+
+    Decimal(str(max(0,m["r5"] or 0)))*Decimal("0.045")))
+   score=vol*Decimal("0.60")+trend*Decimal("0.25")+m["pressure"]*Decimal("0.15")
+   m["rankScore"]=score
+   m["volumeLeader"]=m["volume5m"]==max_vol
+   m["upward"]=(m["r1"] is not None and m["r1"]>0) or (m["r5"] is not None and m["r5"]>0)
+   if score*100>=MIN_SCORE and (m["volumeLeader"] or m["upward"]): ranked.append(m)
+  ranked.sort(key=lambda x:x["rankScore"],reverse=True)
+  return ranked
+ def quote(self,token_in,token_out,amount,fee):
+  if not self.router_ok: raise RuntimeError("Liberty V3 route not verified.")
+  t="(address,address,uint256,uint24,uint160)"
+  data=sel("0xc6a5026a",[t],[(TOKENS[token_in],TOKENS[token_out],int(amount),int(fee),0)])
+  out=uint_word(self.call(QUOTER,data))
+  if out<=0: raise RuntimeError("Quoter returned zero output.")
+  return out
+ def send(self,to,data,label):
+  self.chain_check()
+  nonce=self.w3.eth.get_transaction_count(self.address,"pending")
+  gas_price=int(self.w3.eth.gas_price)
+  req={"from":self.address,"to":Web3.to_checksum_address(to),"value":0,"data":data}
+  estimate=int(self.w3.eth.estimate_gas(req))
+  gas=max(100000,estimate*130//100)
+  reserve=int(GAS_RESERVE*(Decimal(10)**18))
+  if self.pls()<reserve+gas*gas_price*125//100:
+   raise RuntimeError("Transaction would cross the protected 250,000 PLS gas reserve.")
+  tx={"chainId":CHAIN_ID,"nonce":nonce,"to":Web3.to_checksum_address(to),"value":0,
+      "data":data,"gas":gas,"gasPrice":gas_price}
+  signed=self.account.sign_transaction(tx)
+  raw=getattr(signed,"raw_transaction",None) or getattr(signed,"rawTransaction",None)
+  txh=self.w3.eth.send_raw_transaction(raw)
+  self.log(label+" broadcast · "+txh.hex(),"info")
+  receipt=self.w3.eth.wait_for_transaction_receipt(txh,timeout=180,poll_latency=2)
+  if int(receipt.status)!=1: raise RuntimeError(label+" reverted: "+txh.hex())
+  self.log(label+" confirmed · "+txh.hex(),"good")
+  return txh.hex()
+ def approve_exact(self,symbol,amount):
+  c=self.token(symbol)
+  current=int(c.functions.allowance(self.address,ROUTER).call())
+  if current>=amount: return
+  if current>0:
+   self.send(TOKENS[symbol],sel("0x095ea7b3",["address","uint256"],[ROUTER,0]),"Reset "+symbol+" allowance")
+  self.send(TOKENS[symbol],sel("0x095ea7b3",["address","uint256"],[ROUTER,amount]),"Approve exact "+symbol+" amount")
+  if int(c.functions.allowance(self.address,ROUTER).call())<amount:
+   raise RuntimeError(symbol+" exact allowance was not confirmed.")
+ def swap(self,token_in,token_out,amount,min_out,fee,label):
+  t="(address,address,uint24,address,uint256,uint256,uint256,uint160)"
+  params=(TOKENS[token_in],TOKENS[token_out],int(fee),self.address,int(time.time())+180,int(amount),int(min_out),0)
+  data=sel("0x414bf389",[t],[params])
+  self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
+  return self.send(ROUTER,data,label)
+ def load_position(self):
+  if not POSITION_PATH.exists(): return
+  try:
+   p=json.loads(POSITION_PATH.read_text(encoding="utf-8"))
+   if p.get("wallet","").lower()==self.address.lower() and p.get("target") in ("PNS","DEX") and int(p.get("amount_raw","0"))>0 and int(p.get("cost_raw","0"))>0:
+    self.position=p; self.log("Restored open "+p["target"]+" position.","info")
+   else: self.log("Saved position belongs to another wallet; ignored.","warn")
+  except Exception: self.log("Position file invalid; inspect wallet balances before trading.","bad")
+ def save_position(self):
+  APP_DIR.mkdir(parents=True,exist_ok=True)
+  if self.position is None:
+   POSITION_PATH.unlink(missing_ok=True); return
+  tmp=POSITION_PATH.with_suffix(".tmp")
+  tmp.write_text(json.dumps(self.position,indent=2),encoding="utf-8")
+  tmp.replace(POSITION_PATH)
+ def preflight(self):
+  if not self.verify_deployments(): raise RuntimeError("Router / Quoter verification failed: "+self.router_error)
+  self.chain_check()
+  if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("Fund the PLS gas reserve before arming.")
+  if self.position:
+   if self.balance(self.position["target"])<int(self.position["amount_raw"]):
+    raise RuntimeError("Saved position quantity is not present in the wallet.")
+   self.quote(self.position["target"],"PCOCK",int(self.position["amount_raw"]),int(self.position["fee"]))
+  else:
+   markets=self.markets()
+   if not markets: raise RuntimeError("No exact factory-verified PNS/PCOCK or DEX/PCOCK candidate yet.")
+   amount=self.balance("PCOCK")*ENTRY_PCT//100
+   if amount<=0: raise RuntimeError("The wallet has no PCOCK trading balance.")
+   self.quote("PCOCK",markets[0]["target"],amount,markets[0]["fee"])
+ def arm(self):
+  with self.lock:
+   if self.armed: return
+  self.preflight()
+  with self.lock:
+   self.armed=True; self.stop_event.clear()
+  self.log("AUTOPILOT ARMED · 90% PCOCK entries · full exit at +5% PCOCK proceeds.","good")
+  self.thread=threading.Thread(target=self.loop,daemon=True); self.thread.start()
+ def stop(self):
+  with self.lock: self.armed=False; self.stop_event.set()
+  self.log("Autopilot stopped. Any already-broadcast transaction cannot be recalled.","warn")
+ def loop(self):
+  while not self.stop_event.is_set():
+   try:
+    self.cycle(); self.last_error=None
+   except Exception as exc:
+    self.last_error=str(exc)[:240]; self.log("Trading paused: "+self.last_error,"warn"); self.stop(); break
+   self.stop_event.wait(POLL_SECONDS)
+ def cycle(self):
+  with self.lock:
+   if self.busy or not self.armed: return
+   self.busy=True
+  try:
+   self.chain_check()
+   if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
+   if self.position: self.manage_exit()
+   elif time.time()-self.last_trade_at>=POLL_SECONDS: self.enter()
+  finally:
+   with self.lock: self.busy=False
+   self.last_update=time.time()
+ def enter(self):
+  markets=self.markets()
+  if not markets: return
+  m=markets[0]; amount=self.balance("PCOCK")*ENTRY_PCT//100
+  if amount<=0: raise RuntimeError("PCOCK balance too small.")
+  quote=self.quote("PCOCK",m["target"],amount,m["fee"])
+  min_out=quote*(10000-SLIPPAGE_BPS)//10000
+  self.approve_exact("PCOCK",amount)
+  if not self.armed: return
+  fresh=self.quote("PCOCK",m["target"],amount,m["fee"])
+  min_out=fresh*(10000-SLIPPAGE_BPS)//10000
+  before_pcock=self.balance("PCOCK"); before_target=self.balance(m["target"])
+  tx=self.swap("PCOCK",m["target"],amount,min_out,m["fee"],"BUY "+m["target"]+" using 90% PCOCK")
+  spent=before_pcock-self.balance("PCOCK"); bought=self.balance(m["target"])-before_target
+  if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
+  self.position={"wallet":self.address,"target":m["target"],"amount_raw":str(bought),"cost_raw":str(spent),
+   "pair":m["pairAddress"],"fee":m["fee"],"entry_tx":tx,"opened_at":int(time.time())}
+  self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx}
+  self.last_trade_at=time.time()
+  self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+" PCOCK. Waiting for +5%.","good")
+ def manage_exit(self):
+  p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"]); fee=int(p["fee"])
+  if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
+  quote=self.quote(target,"PCOCK",amount,fee)
+  threshold=cost*TP_BPS//10000
+  if quote*(10000-SLIPPAGE_BPS)//10000<threshold: return
+  self.approve_exact(target,amount)
+  if not self.armed: return
+  fresh=self.quote(target,"PCOCK",amount,fee)
+  if fresh*(10000-SLIPPAGE_BPS)//10000<threshold: return
+  before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
+  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +5% PCOCK")
+  received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
+  if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but +5% proceeds/full quantity not verified.")
+  profit=received-cost
+  self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK"))}
+  self.position=None; self.save_position(); self.last_trade_at=time.time()
+  self.log("Sold full "+target+" position · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
+ def snapshot(self):
+  try:
+   self.chain_check()
+   balances={s:units(self.balance(s),self.decimals_for(s)) for s in ("PCOCK","PNS","DEX")}
+   pls=units(self.pls(),18); chain=CHAIN_ID
+  except Exception as exc:
+   balances={}; pls=None; chain=None; self.last_error=str(exc)[:220]
+  with self.lock:
+   return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,
+    "gasReserve":str(GAS_RESERVE),"routerVerified":self.router_ok,"routerError":self.router_error,
+    "autoArmed":self.armed,"autoBusy":self.busy,"position":self.position,"lastTrade":self.last_trade,
+    "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
+    "allocationPct":ENTRY_PCT,"takeProfitBps":TP_BPS,"mode":"LOCAL_DEDICATED_EOA_SIGNER"}
+
+def main():
+ APP_DIR.mkdir(parents=True,exist_ok=True)
+ account=load_account()
+ engine=Engine(account)
+ if not HTML_PATH.exists(): raise SystemExit("Missing HUNTER_X_LOCAL.html beside the agent.")
+ token=secrets.token_urlsafe(32)
+ class Handler(BaseHTTPRequestHandler):
+  server_version="HunterXLocal/1.0"
+  def reply(self,code,body,ctype):
+   self.send_response(code); self.send_header("Content-Type",ctype); self.send_header("Cache-Control","no-store")
+   self.send_header("X-Content-Type-Options","nosniff"); self.send_header("Content-Length",str(len(body)))
+   self.end_headers(); self.wfile.write(body)
+  def json(self,code,obj): self.reply(code,json.dumps(obj,default=str).encode(), "application/json; charset=utf-8")
+  def do_GET(self):
+   if self.path=="/api/status": self.json(200,engine.snapshot()); return
+   if self.path in ("/","/index.html"):
+    page=HTML_PATH.read_text(encoding="utf-8").replace("__HUNTERX_LOCAL_TOKEN__",token)
+    self.reply(200,page.encode("utf-8"),"text/html; charset=utf-8"); return
+   self.json(404,{"ok":False,"error":"Not found"})
+  def do_POST(self):
+   if self.headers.get("X-HunterX-Token","")!=token:
+    self.json(403,{"ok":False,"error":"Local pairing token rejected."}); return
+   try:
+    size=min(int(self.headers.get("Content-Length","0")),4096)
+    if size: self.rfile.read(size)
+    if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/refresh": engine.verify_deployments(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    else: self.json(404,{"ok":False,"error":"Unknown action"})
+   except Exception as exc: self.json(400,{"ok":False,"error":str(exc)[:240]})
+  def log_message(self,*args): return
+ engine.verify_deployments()
+ print("\nHUNTER X LOCAL SIGNER")
+ print("Trading wallet:",engine.address)
+ print("PulseChain chain id:",CHAIN_ID)
+ print("Liberty V3 router / Quoter verified:",engine.router_ok)
+ if not engine.router_ok: print("Route check:",engine.router_error)
+ print("\nOpen the local dashboard: http://127.0.0.1:{}/".format(PORT))
+ print("Keep this terminal window open while trading is armed. Press Ctrl+C to stop.\n")
+ server=ThreadingHTTPServer((HOST,PORT),Handler)
+ try: server.serve_forever()
+ except KeyboardInterrupt:
+  engine.stop(); print("\nHUNTER X local agent stopped.")
+ finally: server.server_close()
+
+if __name__=="__main__": main()
