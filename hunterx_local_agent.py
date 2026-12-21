@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.4.0"
+AGENT_VERSION="1.5.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -30,6 +30,9 @@ FEES=(100,500,2500,10000)
 GAS_RESERVE=Decimal("250000")
 ENTRY_PCT=90
 SLIPPAGE_BPS=4
+SLIPPAGE_MIN_BPS=4
+SLIPPAGE_MAX_BPS=500
+SLIPPAGE_STEP_BPS=1
 TP_BPS=10300
 TP_MIN_BPS=10050
 TP_MAX_BPS=11500
@@ -124,17 +127,22 @@ class Engine:
   self.session=requests.Session()
   self.load_position()
   self.take_profit_bps=TP_BPS
+  self.slippage_bps=SLIPPAGE_BPS
   self.valuation_error=None
   self.load_settings()
  def load_settings(self):
   try:
    if SETTINGS_PATH.exists():
     data=json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-    value=data.get("take_profit_bps",TP_BPS) if isinstance(data,dict) else TP_BPS
+    if not isinstance(data,dict): return
+    value=data.get("take_profit_bps",TP_BPS)
     if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
      self.take_profit_bps=value
+    slip=data.get("slippage_bps",SLIPPAGE_BPS)
+    if isinstance(slip,int) and not isinstance(slip,bool) and SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS:
+     self.slippage_bps=slip
   except Exception as exc:
-   self.log("Saved settings could not be read; using the default +3.00% target: "+str(exc)[:100],"warn")
+   self.log("Saved settings could not be read; using default trade controls: "+str(exc)[:100],"warn")
  def set_take_profit_bps(self,value):
   if isinstance(value,bool) or not isinstance(value,int):
    raise RuntimeError("Take-profit target must be an integer basis-point value.")
@@ -147,13 +155,33 @@ class Engine:
     raise RuntimeError("The trading engine is busy; change the target after this cycle finishes.")
    APP_DIR.mkdir(parents=True,exist_ok=True)
    tmp=SETTINGS_PATH.with_suffix(".tmp")
-   tmp.write_text(json.dumps({"take_profit_bps":value},indent=2),encoding="utf-8")
+   tmp.write_text(json.dumps({"take_profit_bps":value,"slippage_bps":self.slippage_bps},indent=2),encoding="utf-8")
    tmp.replace(SETTINGS_PATH)
    previous=self.take_profit_bps
    self.take_profit_bps=value
   pct=format(Decimal(value-10000)/Decimal(100),".2f")
   self.log("Take-profit target adjusted from +{}% to +{}% · saved locally.".format(
    format(Decimal(previous-10000)/Decimal(100),".2f"),pct),"good")
+  return value
+ def set_slippage_bps(self,value):
+  if isinstance(value,bool) or not isinstance(value,int):
+   raise RuntimeError("Slippage must be an integer basis-point value.")
+  if value<SLIPPAGE_MIN_BPS or value>SLIPPAGE_MAX_BPS:
+   raise RuntimeError("Slippage must be between 0.04% and 5.00% in 0.01% steps.")
+  with self.lock:
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Slippage change blocked until the pending transaction is reconciled.")
+   if self.busy:
+    raise RuntimeError("The trading engine is busy; change slippage after this quote/transaction finishes.")
+   APP_DIR.mkdir(parents=True,exist_ok=True)
+   tmp=SETTINGS_PATH.with_suffix(".tmp")
+   tmp.write_text(json.dumps({"take_profit_bps":self.take_profit_bps,"slippage_bps":value},indent=2),encoding="utf-8")
+   tmp.replace(SETTINGS_PATH)
+   previous=self.slippage_bps
+   self.slippage_bps=value
+  pct=format(Decimal(value)/Decimal(100),".2f")
+  old_pct=format(Decimal(previous)/Decimal(100),".2f")
+  self.log("Maximum slippage adjusted from {}% to {}% · saved locally; applies to subsequent quotes and transactions.".format(old_pct,pct),"good")
   return value
  def log(self,msg,level="info"):
   item={"at":time.time(),"message":str(msg)[:220],"level":level}
@@ -274,14 +302,19 @@ class Engine:
     "priceUsd":str(target_usd),"liquidity":liq,"volume5m":vol,"buys":buys,"sells":sells,
     "txns":total,"pressure":pressure,"turnover":turnover,"r1":r1,"r5":r5})
   return rows
- def markets(self):
-  all_rows=self.pair_rows("PNS")+self.pair_rows("DEX")
+ def verified_market_rows(self,target=None):
+  targets=[target] if target in ("PNS","DEX") else ["PNS","DEX"]
+  all_rows=[]
+  for symbol in targets: all_rows.extend(self.pair_rows(symbol))
   verified=[]
   for m in sorted(all_rows,key=lambda x:x["liquidity"],reverse=True):
    if m["liquidity"]<MIN_LIQ or m["volume5m"]<=0 or m["txns"]<1: continue
    if m["turnover"]*100<MIN_TURNOVER_PCT: continue
    try: m["fee"]=self.verify_pool(m["pairAddress"],m["target"]); verified.append(m)
    except Exception as exc: self.log("Rejected {} pool: {}".format(m["target"],exc),"warn")
+  return verified
+ def markets(self):
+  verified=self.verified_market_rows()
   if not verified: return []
   max_vol=max(m["volume5m"] for m in verified)
   ranked=[]
@@ -382,6 +415,8 @@ class Engine:
  def arm(self):
   with self.lock:
    if self.armed: return
+   if self.busy:
+    raise RuntimeError("Cannot arm while a quote or transaction is in progress.")
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
   self.preflight()
@@ -428,7 +463,7 @@ class Engine:
   m=markets[0]; amount=self.balance("PCOCK")*ENTRY_PCT//100
   if amount<=0: raise RuntimeError("PCOCK balance too small.")
   quote=self.quote("PCOCK",m["target"],amount,m["fee"])
-  min_out=quote*(10000-SLIPPAGE_BPS)//10000
+  min_out=quote*(10000-self.slippage_bps)//10000
   self.approve_exact("PCOCK",amount)
   if not self.armed: return
   fresh=self.quote("PCOCK",m["target"],amount,m["fee"])
@@ -505,10 +540,10 @@ class Engine:
     if verified_fee!=fee:
      raise RuntimeError("Cash out blocked: saved pool fee no longer matches the verified pool.")
    initial_quote=self.quote(target,"PCOCK",amount,fee)
-   self.log("MANUAL CASH OUT requested · "+target+" full position · initial quote "+units(initial_quote,self.decimals_for("PCOCK"))+" PCOCK · 0.04% maximum quote slippage · autopilot paused.","warn")
+   self.log("MANUAL CASH OUT requested · "+target+" full position · initial quote "+units(initial_quote,self.decimals_for("PCOCK"))+" PCOCK · "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"% maximum quote slippage · autopilot paused.","warn")
    self.approve_exact(target,amount)
    fresh_quote=self.quote(target,"PCOCK",amount,fee)
-   min_out=fresh_quote*(10000-SLIPPAGE_BPS)//10000
+   min_out=fresh_quote*(10000-self.slippage_bps)//10000
    if min_out<=0:
     raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
    before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
@@ -573,7 +608,7 @@ class Engine:
     "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
-    "slippageBps":SLIPPAGE_BPS,"valuationError":self.valuation_error,
+    "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,"slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,"txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
@@ -606,6 +641,8 @@ def main():
     if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/cashout": engine.cashout(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/force-buy": engine.force_buy(payload.get("target")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/refresh": engine.verify_deployments(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
