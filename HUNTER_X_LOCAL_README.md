@@ -48,9 +48,13 @@ Only the new wallet's public address is safe to share.
 - minimum pool liquidity remains $1,500; minimum five-minute turnover remains 0.05% of liquidity
 - entry score floor reduced from 45 to 40 to admit somewhat more candidates, while exact pair, canonical factory, fee-tier and active-liquidity verification remain mandatory
 - 90% of the available PCOCK balance per entry
-- full-position exit only when the fresh sell quote, reduced by the 1.25% slippage allowance, is still at least 103% of actual PCOCK cost
+- full-position automatic exit only when the fresh sell quote, reduced by the strict 0.04% slippage allowance, is still at least 103% of actual PCOCK cost
 - no stop-loss
 - PLS gas is not included in the +3% PCOCK profit threshold
+- the manual **Cash out position** button sells the entire tracked open PNS or DEX position at a fresh Liberty V3 quote, without waiting for the +3% profit trigger; it uses the same strict 0.04% slippage floor and leaves the autopilot OFF
+- manual cash out can realize a loss; it does not sell unrelated or untracked PNS/DEX token balances
+
+The 0.04% slippage ceiling is unusually tight: if the route price moves by more than 0.04% between quote and execution, the transaction can revert. The agent never silently widens this setting.
 
 The bot pauses on a failed quote, pool verification, balance check, gas-reserve check or reverted transaction. It only operates while this computer and the local agent remain running.
 
