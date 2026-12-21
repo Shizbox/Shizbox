@@ -857,13 +857,40 @@ function renderLibertyResearch(){
  set("libertyRadarMeta","block="+(m.lastBlock||"waiting")+" · poll=25s · queuedLogs="+(m.pendingLogs||[]).length+" · meanCopyNet100="+(mean===null?"forming":fmtUsd(mean,4))+(m.lastError?" · "+m.lastError:""));
 }
 function libertyResearchReportRows(){
- const m=state.libertyResearch||{},c=m.copyClosed||[];
+ const m=state.libertyResearch||{},trades=m.trades||[],wallets=m.wallets||[],c=m.copyClosed||[];
  const mean=k=>c.length?c.reduce((z,x)=>z+Number(x[k]||0),0)/c.length:null;
+ const buys=trades.filter(x=>x.direction==="BUY"),sells=trades.filter(x=>x.direction==="SELL");
+ const repeat=wallets.filter(x=>x.swaps>=3),top=wallets.slice().sort((a,b)=>b.swaps-a.swaps);
+ const top5=trades.length?top.slice(0,5).reduce((z,x)=>z+Number(x.swaps||0),0)/trades.length*100:null;
+ const crossAsset=wallets.filter(w=>new Set(trades.filter(t=>t.actor===w.address).map(t=>t.tokenAddress)).size>1).length;
+ const intervals=[];
+ for(const w of wallets){
+  const ts=trades.filter(t=>t.actor===w.address).map(t=>Number(t.observedAt)).filter(Number.isFinite).sort((a,b)=>a-b);
+  for(let i=1;i<ts.length;i++)intervals.push((ts[i]-ts[i-1])/1000);
+ }
+ const cadence=intervals.length?median(intervals):null;
+ const leaderExits=c.filter(x=>x.reason==="LEADER_SELL").length,timeExits=c.filter(x=>x.reason==="TIME_10M").length;
+ const hit100=c.length?c.filter(x=>Number(x.net100)>0).length/c.length*100:null;
+ const assetCounts=LIBERTY_ASSETS.map(a=>a.symbol+"="+trades.filter(t=>String(t.tokenAddress).toLowerCase()===a.address.toLowerCase()).length).join(" ");
+ const experiments=[
+  "1 Pool coverage [MEASURED]: "+(m.pools||[]).filter(x=>x.validationOk).length+"/"+(m.pools||[]).length+" code+token-verified pools",
+  "2 Swap event sample [MEASURED]: "+trades.length+" reconstructed trader-side swap rows",
+  "3 Trader breadth [MEASURED]: "+wallets.length+" unique observed senders",
+  "4 Repeat-wallet rate [MEASURED]: "+repeat.length+" wallets with 3+ observed swap sides",
+  "5 Buy/sell mix [MEASURED]: "+buys.length+"/"+sells.length+" reconstructed BUY/SELL events",
+  "6 Top-five trader share [MEASURED]: "+(top5===null?"n/a":top5.toFixed(1)+"% of sampled swaps"),
+  "7 Cross-asset wallet breadth [MEASURED]: "+crossAsset+" wallets active in 2+ tracked tokens · "+assetCounts,
+  "8 Repeat-wallet cadence [MEASURED]: "+(cadence===null?"FORMING":cadence.toFixed(1)+"s median inter-swap interval"),
+  "9 Follower exit mix [MEASURED]: leader-sell="+leaderExits+" timeout="+timeExits+" open="+(m.copyPositions||[]).length,
+  "10 Follower robustness [MEASURED]: n="+c.length+" meanNet100/200="+(mean("net100")===null?"n/a":fmtUsd(mean("net100"),4))+"/"+(mean("net200")===null?"n/a":fmtUsd(mean("net200"),4))+" hit100="+(hit100===null?"n/a":hit100.toFixed(1)+"%")
+ ];
  return [
-  "status="+(m.status||"NOT_SCANNED")+" pools="+(m.pools||[]).length+" verified="+(m.pools||[]).filter(x=>x.validationOk).length+" swaps="+(m.trades||[]).length+" wallets="+(m.wallets||[]).length+" block="+(m.lastBlock||"n/a")+" pendingLogs="+(m.pendingLogs||[]).length,
+  "status="+(m.status||"NOT_SCANNED")+" pools="+(m.pools||[]).length+" verified="+(m.pools||[]).filter(x=>x.validationOk).length+" swaps="+trades.length+" wallets="+wallets.length+" block="+(m.lastBlock||"n/a")+" pendingLogs="+(m.pendingLogs||[]).length,
   "copy shadow n="+c.length+" open="+(m.copyPositions||[]).length+" meanNet100/200/300="+[mean("net100"),mean("net200"),mean("net300")].map(x=>x===null?"n/a":fmtUsd(x,4)).join("/")+" totalNet100="+fmtUsd(c.reduce((z,x)=>z+Number(x.net100||0),0),4)+" · next-poll entry mark; mark-only; leader-sell or 10m timeout exit",
   "not verified leader P&L: USD amounts use current indexed marks; external transfers/LP inventory excluded. Liberty states 60% treasury allocation for DEX, but controlling address has not been mapped. Concentration alone is not a scam score.",
-  ...(m.wallets||[]).slice(0,8).map((x,i)=>(i+1)+" "+x.address+" swaps="+x.swaps+" buy/sell="+x.buys+"/"+x.sells+" buy/sellUSD="+fmtUsd(x.buyUsd,2)+"/"+fmtUsd(x.sellUsd,2)+" copyN="+x.copyN+" copyNet100="+fmtUsd(x.copyNet100,4))
+  "TEN LIBERTY BOT EXPERIMENTS (activity counts are measured; follower outcomes remain mark-only):",
+  ...experiments,
+  ...wallets.slice(0,8).map((x,i)=>(i+1)+" "+x.address+" swaps="+x.swaps+" buy/sell="+x.buys+"/"+x.sells+" buy/sellUSD="+fmtUsd(x.buyUsd,2)+"/"+fmtUsd(x.sellUsd,2)+" copyN="+x.copyN+" copyNet100="+fmtUsd(x.copyNet100,4))
  ];
 }
 async function scanLibertyWalletActivity(force){
