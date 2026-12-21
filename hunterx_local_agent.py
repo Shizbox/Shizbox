@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.2.0"
+AGENT_VERSION="1.3.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -29,7 +29,7 @@ TOKENS={
 FEES=(100,500,2500,10000)
 GAS_RESERVE=Decimal("250000")
 ENTRY_PCT=90
-SLIPPAGE_BPS=125
+SLIPPAGE_BPS=4
 TP_BPS=10300
 MIN_LIQ=Decimal("1500")
 MIN_TURNOVER_PCT=Decimal("0.05")
@@ -437,6 +437,62 @@ class Engine:
   self.position=None; self.save_position(); self.last_trade_at=time.time()
   self.exit_status=None
   self.log("Sold full "+target+" position · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
+ def cashout(self):
+  # Manual full-position sale: bypass take-profit, retain the configured strict slippage floor.
+  with self.lock:
+   if self.busy:
+    raise RuntimeError("Trading cycle is currently busy. Wait for it to finish, then retry Cash out.")
+   if not self.position:
+    raise RuntimeError("There is no tracked open position to cash out.")
+   self.armed=False
+   self.stop_event.set()
+   self.busy=True
+   p=dict(self.position)
+  try:
+   if not self.verify_deployments():
+    raise RuntimeError("Cash out blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
+   self.chain_check()
+   target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"]); fee=int(p["fee"])
+   if self.balance(target)<amount:
+    raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
+   if p.get("pair"):
+    verified_fee=self.verify_pool(p["pair"],target)
+    if verified_fee!=fee:
+     raise RuntimeError("Cash out blocked: saved pool fee no longer matches the verified pool.")
+   initial_quote=self.quote(target,"PCOCK",amount,fee)
+   self.log("MANUAL CASH OUT requested · "+target+" full position · 0.04% maximum quote slippage · autopilot paused.","warn")
+   self.approve_exact(target,amount)
+   fresh_quote=self.quote(target,"PCOCK",amount,fee)
+   min_out=fresh_quote*(10000-SLIPPAGE_BPS)//10000
+   if min_out<=0:
+    raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
+   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
+   tx=self.swap(target,"PCOCK",amount,min_out,fee,"MANUAL CASH OUT full "+target+" position")
+   received=self.balance("PCOCK")-before_pcock
+   sold=before_target-self.balance(target)
+   if received<min_out or sold<amount:
+    raise RuntimeError("Cash-out transaction confirmed but output / full quantity could not be verified; position retained for reconciliation.")
+   profit=received-cost
+   self.last_trade={"side":"CASH_OUT","target":target,"tx":tx,
+    "realized_pcock_profit":units(profit,self.decimals_for("PCOCK")),
+    "received_pcock":units(received,self.decimals_for("PCOCK"))}
+   with self.lock:
+    self.position=None
+    self.save_position()
+    self.last_trade_at=time.time()
+    self.exit_status={"target":target,"quoted_pcock":units(fresh_quote,self.decimals_for("PCOCK")),
+     "slippage_adjusted_pcock":units(min_out,self.decimals_for("PCOCK")),
+     "required_pcock":"manual cash out","estimated_net_pct":format((Decimal(received)/Decimal(cost)-Decimal(1))*Decimal(100),".3f"),
+     "eligible":True,"manual":True,"updatedAt":time.time()}
+   self.log("MANUAL CASH OUT confirmed · sold full "+target+" · received "+units(received,self.decimals_for("PCOCK"))+
+    " PCOCK · realized "+units(profit,self.decimals_for("PCOCK"))+
+    " PCOCK before PLS gas · autopilot remains OFF.","good")
+   return tx
+  finally:
+   with self.lock:
+    self.busy=False
+    self.last_update=time.time()
+
  def snapshot(self):
   try:
    self.chain_check()
@@ -451,7 +507,8 @@ class Engine:
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
     "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
-    "allocationPct":ENTRY_PCT,"takeProfitBps":TP_BPS,"mode":"LOCAL_DEDICATED_EOA_SIGNER"}
+    "allocationPct":ENTRY_PCT,"takeProfitBps":TP_BPS,"slippageBps":SLIPPAGE_BPS,
+    "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
  APP_DIR.mkdir(parents=True,exist_ok=True)
@@ -479,6 +536,7 @@ def main():
     size=min(int(self.headers.get("Content-Length","0")),4096)
     if size: self.rfile.read(size)
     if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/cashout": engine.cashout(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/refresh": engine.verify_deployments(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
