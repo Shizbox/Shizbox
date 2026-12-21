@@ -1271,7 +1271,8 @@ function botRadarReportRows(){
  const rows=[
   "source=FusionScan REST v2 "+BOT_RADAR_API+" status="+(b.status||"NOT_SCANNED")+" HTTP="+(b.lastHttpStatus||"n/a")+" scans="+(b.scans||0),
   "coverage="+(b.coverage||"unknown")+" · not a complete 30d leaderboard · feedPages="+(b.feedPagesThisScan||0)+" · nextPage="+!!b.nextPage+" · last="+(b.lastAt?new Date(b.lastAt).toISOString():"n/a")+" · pageWarning="+(b.paginationWarning||"none")+" · lastError="+(b.lastError||"none"),
-  "retained txs="+((b.txs||[]).length)+" · cumulative rows fetched="+(b.totalFetched||0)+" · new txs this run="+(b.runNewTx||0)+" · actor history="+(b.addressHistoryAddress||"none")+" pages="+(b.addressHistoryPages||0)+" rows="+(b.watchWallet&&b.watchWallet.totalRows||0)+" complete="+!!(b.watchWallet&&b.watchWallet.complete)+" error="+(b.watchWallet&&b.watchWallet.error||"none"),
+  "retained txs="+((b.txs||[]).length)+" · cumulative rows fetched="+(b.totalFetched||0)+" · new txs this run="+(b.runNewTx||0)+" · actor history="+(b.addressHistoryAddress||"none")+" pages="+(b.addressHistoryPages||0)+" rows="+(b.addressHistoryTotal||0)+" complete="+!!b.addressHistoryComplete+" error="+(b.addressHistoryError||"none"),
+  "WATCH WALLET="+BOT_WATCH_ADDRESS+" pages="+(b.watchWallet&&b.watchWallet.pages||0)+" rows="+(b.watchWallet&&b.watchWallet.totalRows||0)+" newThisRun="+(b.watchWallet&&b.watchWallet.addedThisRun||0)+" complete="+!!(b.watchWallet&&b.watchWallet.complete)+" error="+(b.watchWallet&&b.watchWallet.error||"none")+" · read-only",
   "storage="+(b.storageBackend||"unknown")+" warning="+(b.storageWarning||"none")+" dbWarning="+(b.dbWarning||"none"),
   "fee model=gasUsed×gasPrice (API estimate; not receipt verified) · priced="+(b.txs||[]).filter(x=>botIntegerString(x.feeWei)!==null).length+"/"+((b.txs||[]).length)+" total="+botWeiToPLS(botSumFeeWei(b.txs))+" PLS · failed="+botWeiToPLS(botSumFeeWei(b.txs,x=>x.status===false))+" PLS",
   "receipt audit: verified="+verifiedAudit.length+" · attemptsThisRun="+(b.receiptAuditChecksThisRun||0)+" · actorsVerified="+actorsVerified+" · notFound="+auditRows.filter(x=>x.status==="NOT_FOUND").length+" · noGas="+auditRows.filter(x=>x.status==="NO_GAS_PRICE").length+" · feeMismatch>1%="+verifiedAudit.filter(x=>x.discrepancyBps!==null&&Math.abs(x.discrepancyBps)>100).length+" · statusMismatch="+statusAudit.filter(x=>x.statusMatch===false).length+" · errors="+(b.receiptAuditErrors||0),
@@ -4855,9 +4856,9 @@ function renderHarvester(){
  }).join("")||'<tr><td colspan="6" class="note">No pDAI pair data. Check token address and DEX API.</td></tr>';
  if(el("hvSlots"))el("hvSlots").innerHTML=(live.slots||[]).map(slot=>{
   if(slot.position){
-   const p=slot.position,mark=Number(currentPrice||live.lastPrice||p.entryMarkPrice),half=Number(h.config.roundTripFrictionBps)/20000;
+   const p=slot.position,mark=Number(p.lastMarkPrice||live.poolPrices&&live.poolPrices[String(p.poolAddress||"").toLowerCase()]||currentPrice||live.lastPrice||p.entryMarkPrice),half=Number(h.config.roundTripFrictionBps)/20000;
    const value=p.quantity*mark*(1-half)-(Number(h.config.gasRoundTripUsd)||0),pnl=value-p.investedUsd;
-   return '<div class="hv-slot open"><b>Slot '+slot.id+' · HOLD</b><span>Entry '+fmtUsd(p.entryMarkPrice,8)+'</span><span>Mark '+fmtUsd(mark,8)+'</span><span class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+fmtUsd(pnl,4)+' · unrealized</span><span>Cost '+fmtUsd(p.investedUsd,2)+'</span></div>';
+   return '<div class="hv-slot open"><b>Slot '+slot.id+' · '+escapeHtml(p.strategy||slot.strategy||"HOLD")+'</b><span>'+escapeHtml(p.dexId||"pool")+' · Entry '+fmtUsd(p.entryMarkPrice,8)+'</span><span>Mark '+fmtUsd(mark,8)+'</span><span class="'+(pnl>=0?"positive":"negative")+'">'+(pnl>=0?"+":"")+fmtUsd(pnl,4)+' · unrealized</span><span>Cost '+fmtUsd(p.investedUsd,2)+'</span></div>';
   }
   return '<div class="hv-slot '+(slot.completed?"profit":"")+'"><b>Slot '+slot.id+' · CASH</b><span>Available '+fmtUsd(slot.cash,4)+'</span><span>Closed cycles '+(slot.completed||0)+'</span><span>Waiting for next dip</span></div>';
  }).join("");
