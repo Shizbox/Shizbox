@@ -30,11 +30,11 @@ jobs:
           import re
           from pathlib import Path
           html = Path("HUNTER_X_LOCAL.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>([\\s\\S]*?)</script>", html)
+          scripts = re.findall(r"<script>([\s\S]*?)</script>", html)
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ("id=\\"livePnl\\"", "id=\\"tpMinus\\"", "id=\\"tpPlus\\"", "id=\\"cashOutBtn\\"", "/take-profit"):
+          for required in ('id="livePnl"', 'id="tpMinus"', 'id="tpPlus"', 'id="cashOutBtn"', '/take-profit'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
