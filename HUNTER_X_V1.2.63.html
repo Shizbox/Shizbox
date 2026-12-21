@@ -2477,6 +2477,8 @@ function createHandoff(){
  const addr=v=>{const x=String(v||"");return x.length>18?x.slice(0,8)+"…"+x.slice(-6):x||"n/a";};
  const pct=(v,d=2)=>v===null||v===undefined||!Number.isFinite(Number(v))?"n/a":n(v,d)+"%";
  const sec=(title,rows)=>sections.push({title,rows:(rows||[]).filter(x=>x!==null&&x!==undefined&&String(x)!=="").map(String)});
+ sec("AUTOPILOT STRATEGY BOARD",autoStrategyReportRows());
+ sec("TEN FRESH MARKET EXPERIMENTS",autoResearchReportRows());
  const runtime=state.runtimeAudit||{};
  const vStats=PLATFORMS.map(p=>{const x=state.venueStats[p.id]||{};return p.id+":"+(x.accepted||0)+"/"+(x.requests||0)+"(nr"+(x.noRoute||0)+",net"+(x.networkErrorCount||0)+",http"+(x.httpErrorCount||0)+",to"+(x.timeoutCount||0)+")";}).join(" | ");
  const leaders=(mr.leaders||[]).slice(0,8).map((x,i)=>
@@ -2603,8 +2605,6 @@ function createHandoff(){
   "FAST FEED ERRORS: "+(fr.errors||[]).slice(-4).join(" | ")
  ]);
  sec("TEN NEW PAPER/BOT EXPERIMENTS",harvesterExperimentRows());
- sec("TEN FRESH MARKET EXPERIMENTS",autoResearchReportRows());
- sec("AUTONOMOUS STRATEGY BOARD",autoStrategyReportRows());
  sec("MULTI-POOL PAPER SWARM + WATCHED WALLET",harvesterReportRows());
 
  sec("DISCOVERY + FEEDS",[
@@ -5180,7 +5180,7 @@ function autoResearchLoad(){try{const x=JSON.parse(localStorage.getItem(AUTO_RES
 function prepareAutoResearchBatch(){if(!state.autoResearch)autoResearchLoad();const a=state.autoResearch,c=Number(a.cursor)||0;a.currentIds=Array.from({length:10},(_,i)=>(c+i)%AUTO_RESEARCH_DECK.length);a.currentStartCursor=c;}
 function finalizeAutoResearchBatch(){if(!state.autoResearch||!Array.isArray(state.autoResearch.currentIds))return;const a=state.autoResearch;
  a.history=(a.history||[]).concat([{runId:state.runId,at:Date.now(),ideas:autoResearchReportRows()}]).slice(-12);a.runs=(a.runs||0)+1;
- a.cursor=(Number(a.currentStartCursor||0)+10)%AUTO_RESEARCH_DECK.length;a.currentIds=null;try{localStorage.setItem(AUTO_RESEARCH_STORE_KEY,JSON.stringify(a));}catch(e){}
+ a.cursor=(Number(a.currentStartCursor||0)+10)%AUTO_RESEARCH_DECK.length;try{localStorage.setItem(AUTO_RESEARCH_STORE_KEY,JSON.stringify(a));}catch(e){}
 }
 
 let harvesterTicker=setInterval(()=>{
