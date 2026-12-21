@@ -5083,7 +5083,7 @@ function autoStrategyShadowTick(now,universe,defs,gas){
    if(def.id==="RELATIVE")return n(row.relativeStrength5m)+.35*n(row.return5m)+.20*n(row.return1m);
    if(def.id==="FLUSH")return -n(row.return5m)+.60*n(row.return1m)+.15*n(row.return15m);
    if(def.id==="VOLUME")return Math.log1p(Math.max(0,n(row.volumeImpulse)))*2+n(row.return5m)+.25*n(row.return1m);
-   if(def.id==="PULLBACK")return n(row.return15m)+.50*n(row.return5m)-.60*Math.max(0,-n(row.return1m));
+   if(def.id==="PULLBACK")return n(row.return15m)+.50*n(row.return5m)+.60*Math.max(0,-n(row.return1m));
    return n(row.dispersionBps)/100+.25*n(row.relativeStrength5m)+.10*n(row.return5m);
   };
   // Broad counterfactual research: rank active/liquid candidates even when they miss
@@ -5234,7 +5234,7 @@ function autoStrategyReportRows(){
    " factor="+(l.topFactor||"forming")+" r="+(l.topFactorCorr===null?"n/a":Number(l.topFactorCorr).toFixed(2)));
  });
  const horizons=AUTO_SHADOW_HORIZONS.map(h=>{
-  const a=Object.values(m).flatMap(x=>(x.shadowClosed||[]).filter(t=>Number(t.horizonMin)===h));
+  const a=Object.values(m).flatMap(x=>(x.shadowClosed||[]).filter(t=>Number(t.horizonMin)===h&&t.signalQualified!==false&&t.status==="OK"&&Number(t.exitAt||0)>=Date.now()-7*86400000));
   const mean=a.length?a.reduce((z,t)=>z+Number(t.net200||0),0)/a.length:null,hit=a.length?a.filter(t=>Number(t.net200)>0).length/a.length*100:null;
   return h+"m n="+a.length+" avgNet200="+(mean===null?"n/a":fmtUsd(mean,4))+" hit="+(hit===null?"n/a":hit.toFixed(1)+"%");
  });
@@ -5348,13 +5348,17 @@ function autoResearchMetric(i){
   case 72:{const a=(fr.spotSamples||[]).map(x=>Number(x.moveBps)).filter(Number.isFinite);return a.length?"spot reactions n="+a.length+" median="+medianSigned(a).toFixed(1)+"bp":"WAIT";}
   case 73:return "multi-swap blocks="+(fr.multiSwapBlocks||0)+" · swap logs="+(fr.swapLogs||0);
   case 74:return "universe="+u.length+" · assets on ≥2 venues="+u.filter(x=>x.venueCount>=2).length;
-  case 75:case 76:case 77:case 78:case 79:{const h=[1,3,5,10,15][i-75],a=Object.values(state.autoStrategies||{}).flatMap(x=>(x.shadowClosed||[]).filter(t=>Number(t.horizonMin)===h)),mean=a.length?a.reduce((z,t)=>z+Number(t.net200||0),0)/a.length:null,hit=a.length?a.filter(t=>Number(t.net200)>0).length/a.length*100:null;return "h="+h+"m n="+a.length+" avgNet200="+(mean===null?"WAIT":fmtUsd(mean,4))+" hit="+(hit===null?"WAIT":hit.toFixed(1)+"%");}
+  case 75:case 76:case 77:case 78:case 79:{const h=[1,3,5,10,15][i-75],a=Object.values(state.autoStrategies||{}).flatMap(x=>(x.shadowClosed||[]).filter(t=>Number(t.horizonMin)===h&&t.signalQualified!==false&&t.status==="OK"&&Number(t.exitAt||0)>=Date.now()-7*86400000)),mean=a.length?a.reduce((z,t)=>z+Number(t.net200||0),0)/a.length:null,hit=a.length?a.filter(t=>Number(t.net200)>0).length/a.length*100:null;return "h="+h+"m n="+a.length+" avgNet200="+(mean===null?"WAIT":fmtUsd(mean,4))+" hit="+(hit===null?"WAIT":hit.toFixed(1)+"%");}
   case 80:{const a=Object.values(state.autoStrategies||{}).flatMap(x=>x.shadowClosed||[]).map(x=>Number(x.impactBps)).filter(Number.isFinite);return a.length?"200bp + median impact="+(2+medianSigned(a)/100).toFixed(3)+"% gross break-even":"WAIT";}
   case 81:{const models=Object.values(state.autoStrategies||{}),by=new Map(u.map(x=>[String(x.address||"").toLowerCase(),x])),g=autoStrategyGasUsd(),mtm=models.map(x=>autoStrategyMarkSummary(x,by,g,Date.now()));return "gross="+fmtUsd(mtm.reduce((z,x)=>z+x.grossUsd,0),4)+" net200="+fmtUsd(mtm.reduce((z,x)=>z+x.net200,0),4)+" exposure="+fmtUsd(mtm.reduce((z,x)=>z+x.exposure,0),2);}
   case 82:{const a=((state.autoStrategies||{}).DISPERSION&&state.autoStrategies.DISPERSION.shadowClosed||[]).filter(x=>Number(x.horizonMin)===5&&Number.isFinite(Number(x.dispersionCompressionBps))),mean=a.length?a.reduce((z,x)=>z+Number(x.dispersionCompressionBps),0)/a.length:null;return a.length?"n="+a.length+" avg compression="+mean.toFixed(1)+"bp positive="+(a.filter(x=>Number(x.dispersionCompressionBps)>0).length/a.length*100).toFixed(1)+"%":"WAIT";}
   case 83:{const models=Object.values(state.autoStrategies||{}),by=new Map(u.map(x=>[String(x.address||"").toLowerCase(),x])),all=models.map(x=>autoStrategyMarkSummary(x,by,autoStrategyGasUsd(),Date.now())),exp=all.reduce((z,x)=>z+x.exposure,0),stale=all.reduce((z,x)=>z+x.stale,0);return "stale positions="+stale+" / exposure="+fmtUsd(exp,2);}
   case 84:return "shadow-gated entries="+Object.values(state.autoStrategies||{}).reduce((z,x)=>z+Number(x.shadowGateBlocks||0),0)+" · DISPERSION never funded";
-  case 85:case 86:case 87:case 88:case 89:case 90:case 91:case 92:case 93:case 94:{const k=i-85,ids=["MOMENTUM","RELATIVE","FLUSH","VOLUME","PULLBACK","DISPERSION"],id=ids[k%6],m=(state.autoStrategies||{})[id],q=(m&&m.shadowSignals||[]).filter(x=>x.signalQualified).length,n=(m&&m.shadowSignals||[]).filter(x=>!x.signalQualified).length;return id+" qualified="+q+" nearMiss="+n+" captured="+(q+n);}
+  case 85:case 86:case 87:case 88:case 89:case 90:{const id=["MOMENTUM","RELATIVE","FLUSH","VOLUME","PULLBACK","DISPERSION"][i-85],m=(state.autoStrategies||{})[id],q=(m&&m.shadowClosed||[]).filter(x=>x.signalQualified!==false&&Number(x.horizonMin)===5&&x.status==="OK"&&Number(x.exitAt||0)>=Date.now()-7*86400000),n=(m&&m.shadowClosed||[]).filter(x=>x.signalQualified===false&&Number(x.horizonMin)===5&&x.status==="OK"&&Number(x.exitAt||0)>=Date.now()-7*86400000),avg=a=>a.length?a.reduce((z,x)=>z+Number(x.net200||0),0)/a.length:null;return id+" qualified5m n="+q.length+" avgNet200="+(avg(q)===null?"WAIT":fmtUsd(avg(q),4))+" nearMiss5m n="+n.length+" avgNet200="+(avg(n)===null?"WAIT":fmtUsd(avg(n),4));}
+  case 91:{const a=Object.values(state.autoStrategies||{}).flatMap(m=>(m.shadowClosed||[]).filter(x=>x.signalQualified===false&&Number(x.horizonMin)===5&&x.status==="OK"));const q=Object.values(state.autoStrategies||{}).flatMap(m=>(m.shadowClosed||[]).filter(x=>x.signalQualified!==false&&Number(x.horizonMin)===5&&x.status==="OK"));const avg=x=>x.length?x.reduce((z,t)=>z+Number(t.net200||0),0)/x.length:null;return "qualified="+q.length+" avg="+(avg(q)===null?"WAIT":fmtUsd(avg(q),4))+" nearMiss="+a.length+" avg="+(avg(a)===null?"WAIT":fmtUsd(avg(a),4));}
+  case 92:{const a=Object.values(state.autoStrategies||{}).flatMap(m=>(m.shadowClosed||[]).filter(x=>x.signalQualified===false&&Number(x.horizonMin)===5&&Number.isFinite(Number(x.dispersionCompressionBps))));const avg=a.length?a.reduce((z,x)=>z+Number(x.dispersionCompressionBps),0)/a.length:null;return a.length?"near-miss spread compression n="+a.length+" mean="+avg.toFixed(1)+"bp":"WAIT";}
+  case 93:{const a=Object.values(state.autoStrategies||{}).flatMap(m=>(m.shadowClosed||[]).filter(x=>x.signalQualified===false&&Number(x.horizonMin)===5&&x.status==="OK"));if(a.length<10)return "NEED ≥10 near-miss outcomes";const bins=[[],[],[],[]];a.forEach(x=>bins[Math.min(3,Math.max(0,Math.floor(Number(x.featureScore||0)+1)))].push(x));return "rank buckets n="+bins.map(x=>x.length).join("/")+" net200="+bins.map(x=>x.length?fmtUsd(x.reduce((z,t)=>z+Number(t.net200||0),0)/x.length,3):"n/a").join("/");}
+  case 94:{const models=Object.values(state.autoStrategies||{}),q=models.reduce((z,m)=>z+(m.shadowSignals||[]).filter(x=>x.signalQualified).length,0),n=models.reduce((z,m)=>z+(m.shadowSignals||[]).filter(x=>!x.signalQualified).length,0);return "current candidates qualified="+q+" nearMiss="+n+" total="+(q+n)+" across "+models.length+" models";}
   default:return "WAIT";
  }
 }
