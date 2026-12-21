@@ -124,6 +124,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
     <section class="section">
      <div class="secthead"><h3>Dedicated local trading wallet</h3><span id="walletState">NOT CONNECTED</span></div>
+     <div class="tiny" id="traderAddress">Wallet address will appear after local signer starts.</div>
+     <button class="btn secondary" id="copyTraderAddressBtn" style="margin:8px 0 12px">Copy funding address</button>
      <div class="balances">
       <div class="balance"><label>PCOCK · QUOTE ASSET</label><b id="balPcock">—</b><small id="balPcockUsd">Local signer balance</small></div>
       <div class="balance"><label>PNS</label><b id="balPns">—</b><small>Target inventory</small></div>
@@ -386,7 +388,7 @@ function renderAutoPanel(){
  const status=$("autoState");
  if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · LOCAL SIGNER":state.localMode?"LOCAL SIGNER READY":"AGENT OFFLINE";status.className=state.autoArmed?"armed":"";}
  const start=$("startAutoBtn"),stop=$("stopAutoBtn");
- if(start)start.disabled=state.autoArmed||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ if(start)start.disabled=state.autoArmed||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
  if(stop)stop.disabled=!state.autoArmed;
  const panel=$("autoPosition");
  if(!panel)return;
@@ -630,6 +632,7 @@ function renderAll(){
 function renderWallet(){
  const connected=!!state.address,chainOk=Number(state.chainId)===CHAIN;
  setText("walletState",connected?(chainOk?"LOCAL SIGNER · PULSECHAIN":"LOCAL SIGNER · WRONG NETWORK"):"LOCAL AGENT OFFLINE");
+ setText("traderAddress",connected?state.address:"Wallet address will appear after local signer starts.");
  setText("connectBtn",connected?"Local signer · "+short(state.address):"Retry local signer");
  const sw=$("switchNetworkBtn");if(sw)sw.style.display=connected&&!chainOk?"inline-block":"none";
  setText("balPcock",state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK,3):"—");
@@ -932,6 +935,7 @@ async function boot(){
  setClass("liveDot","dot live");
 }
 $("connectBtn").addEventListener("click",refreshLocalAgent);
+$("copyTraderAddressBtn").addEventListener("click",async()=>{if(!state.address){setText("walletError","Local signer has not loaded an address yet.");return;}try{await navigator.clipboard.writeText(state.address);setText("footerStatus","Dedicated trading wallet address copied.");}catch(e){setText("walletError","Clipboard unavailable · select the full address shown above and copy it.");}});
 $("refreshWalletBtn").addEventListener("click",refreshWallet);
 $("gasReserve").addEventListener("change",saveGasReserve);
 $("snapshotBtn").addEventListener("click",copySnapshot);
