@@ -5096,7 +5096,7 @@ function autoStrategyDefs(){return [
  {id:"PULLBACK",name:"Trend Pullback",take:2.5,stop:-1,hold:900000,test:r=>r.liquidity>=25000&&r.volume5m>=250&&r.txns5m>=8&&r.return15m!==null&&r.return15m>=.50&&r.return5m!==null&&r.return5m>=.25&&r.return1m!==null&&r.return1m<=-.10&&r.return1m>=-.60&&r.relativeStrength5m!==null&&r.relativeStrength5m>=.20},
  {id:"DISPERSION",name:"Cross-Pool Dislocation · SHADOW ONLY",take:2,stop:-1,hold:600000,test:r=>r.liquidity>=50000&&r.poolCount>=2&&r.dispersionBps!==null&&r.dispersionBps>=180&&((r.relativeStrength5m!==null&&r.relativeStrength5m>=.35)||(r.return5m!==null&&r.return5m>=.20))},
  {id:"LIQUIDITY_COMPOUNDER",name:"High-Liquidity Serial Compounder",take:2.5,stop:-1.5,hold:1800000,maxOpenPositions:1,stakePct:.90,maxExposurePct:.95,maxStakeUsd:1000000,
-  test:r=>autoCompounderEligible(r),rank:r=>autoCompounderScore(r)}
+  test:r=>autoCompounderEligible(r),rank:r=>autoCompounderScore(r),targetIsNet:true,stopIsNet:true}
 ];}
 const AUTO_SHADOW_HORIZONS=[1,3,5,10,15];
 function autoCompounderEligible(r){
@@ -5123,14 +5123,15 @@ function autoCompounderShadowTick(now,universe,model,gasUsd){
  const active=(model.compounderShadow||[]).find(sig=>COMPOUNDER_TARGET_GRID.some(t=>!sig.outcomes||!sig.outcomes[String(t)]));
  const history=state.marketResearch&&state.marketResearch.tokenHistory||{};
  if(active){
-  const series=(history[active.addressLower]||[]).filter(x=>Number(x.ts)>Number(active.entryAt)&&Number(x.price)>0).sort((a,b)=>a.ts-b.ts);
+  const series=(history[active.addressLower]||[]).filter(x=>Number(x.ts)>Number(active.entryAt)&&Number(x.ts)<=Number(active.entryAt)+COMPOUNDER_MAX_HOLD_MS&&Number(x.price)>0).sort((a,b)=>a.ts-b.ts);
   COMPOUNDER_TARGET_GRID.forEach(target=>{
    const key=String(target);if(active.outcomes&&active.outcomes[key])return;
    let exit=null,reason=null;
    for(const sample of series){
     const ret=(Number(sample.price)/Number(active.entryPrice)-1)*100;
-    if(ret>=target){exit=sample;reason="TARGET";break;}
-    if(ret<=COMPOUNDER_STOP_PCT){exit=sample;reason="STOP";break;}
+    const costPct=(Math.max(Number(active.impactBps)||0,Number(active.quoteCostBps)||0)/100)+(Math.max(0,Number(active.gasUsd)||Number(gasUsd)||0)/(Number(active.notionalUsd)||100)*100);
+    if(ret>=target+costPct){exit=sample;reason="TARGET_NET";break;}
+    if(ret<=COMPOUNDER_STOP_PCT+costPct){exit=sample;reason="STOP_NET";break;}
     if(Number(sample.ts)>=Number(active.entryAt)+COMPOUNDER_MAX_HOLD_MS){exit=sample;reason="TIME";break;}
    }
    if(!exit&&now>=Number(active.entryAt)+COMPOUNDER_MAX_HOLD_MS){
@@ -5142,7 +5143,7 @@ function autoCompounderShadowTick(now,universe,model,gasUsd){
     const grossPct=(Number(exit.price)/Number(active.entryPrice)-1)*100,notional=Number(active.notionalUsd)||100,
      baseCostBps=Math.max(Number(active.impactBps)||0,Number(active.quoteCostBps)||0),gas=Math.max(0,Number(active.gasUsd)||Number(gasUsd)||0);
     const net=bps=>notional*(grossPct-(baseCostBps+bps)/100)/100-gas;
-    const out={status:"OK",targetPct:target,reason,entryAt:active.entryAt,exitAt:Number(exit.ts),
+    const out={status:"OK",targetPct:target,targetGrossPct:target+baseCostBps/100+gas/notional*100,stopNetPct:COMPOUNDER_STOP_PCT,reason,entryAt:active.entryAt,exitAt:Number(exit.ts),
      holdMin:(Number(exit.ts)-Number(active.entryAt))/60000,symbol:active.symbol,address:active.address,
      grossReturnPct:grossPct,baseCostBps,gasUsd:gas,net0:net(0),net50:net(50),net100:net(100),net200:net(200),net300:net(300),net500:net(500)};
     active.outcomes=active.outcomes||{};active.outcomes[key]=out;
@@ -5304,7 +5305,7 @@ function autoStrategyTick(now){
    const gasCost=Math.max(0,Number(pos.quoteGasUsd)||Number(gas)||0),quoteCostBps=Math.max(0,Number(pos.quoteCostBps)||0),baseCostBps=Math.max(impactBps,quoteCostBps);
    const breakEvenGross=baseCostBps/100+(gasCost/notional*100);
    const net=bps=>notional*(gross-(baseCostBps+bps)/100)/100-gasCost;
-   const take=Math.max(Number(pos.takePct)||Number(def.take)||0,breakEvenGross+.20),stop=Number.isFinite(Number(pos.stopPct))?Number(pos.stopPct):Number(def.stop),holdMs=Number(pos.holdMs)||Number(def.hold)||600000;
+   const desiredTarget=Number(pos.takePct)||Number(def.take)||0,take=def.targetIsNet?desiredTarget+breakEvenGross:Math.max(desiredTarget,breakEvenGross+.20),stopRaw=Number.isFinite(Number(pos.stopPct))?Number(pos.stopPct):Number(def.stop),stop=def.stopIsNet?stopRaw+breakEvenGross:stopRaw,holdMs=Number(pos.holdMs)||Number(def.hold)||600000;
    const reason=gross>=take?"TARGET_BASE_NET":gross<=stop?"STOP":held>=holdMs?"TIME":null;
    if(!reason){keep.push(pos);return;}
    const t={id:"auto_"+def.id+"_"+now+"_"+m.closedTrades.length,model:def.id,name:def.name,address:pos.address,symbol:pos.symbol,
@@ -5411,7 +5412,7 @@ function autoStrategyReportRows(){
  });
  out.push("SIGNAL_SHADOW_TOURNAMENT qualified "+horizons.join(" | "));
  const cm=m.LIQUIDITY_COMPOUNDER||{},cs=autoCompounderStats(cm);
- out.push("LIQUIDITY_COMPOUNDER bankroll=$"+fmtUsd(cm.initialCapitalUsd||100,2)+" cash="+fmtUsd(cm.cashUsd||0,2)+" target="+Number(cm.compounderTargetPct||2.5).toFixed(1)+"% maxOpen=1 allocation=90% stop=-1.5% maxHold=30m");
+ out.push("LIQUIDITY_COMPOUNDER bankroll=$"+fmtUsd(cm.initialCapitalUsd||100,2)+" cash="+fmtUsd(cm.cashUsd||0,2)+" target="+Number(cm.compounderTargetPct||2.5).toFixed(1)+"% NET after modeled costs maxOpen=1 allocation=90% stop=-1.5% NET maxHold=30m");
  out.push("COMPOUNDER_TARGET_TOURNAMENT "+COMPOUNDER_TARGET_GRID.map(t=>{const x=cs[String(t)]||{};return t.toFixed(1)+"% n="+(x.n||0)+" meanNet0="+(x.meanNet0===null?"n/a":fmtUsd(x.meanNet0,4))+" meanNet200="+(x.meanNet200===null?"n/a":fmtUsd(x.meanNet200,4))+" target/stop/time="+[x.targetRate,x.stopRate,x.timeRate].map(v=>v===null||v===undefined?"n/a":Number(v).toFixed(1)+"%").join("/")+" hold="+(x.avgHoldMin===null?"n/a":Number(x.avgHoldMin).toFixed(1)+"m");}).join(" | "));
  const surface=(qualified)=>{const a=Object.values(m).flatMap(x=>(x.shadowClosed||[]).filter(t=>Number(t.horizonMin)===5&&t.status==="OK"&&(qualified?t.signalQualified!==false:t.signalQualified===false)));const avg=k=>a.length?a.reduce((z,t)=>z+Number((k==="net0"&&!Number.isFinite(Number(t.net0)))?t.net200:(t[k]||0)),0)/a.length:null;return "n="+a.length+" meanNet0/50/100/200/300/500="+["net0","net50","net100","net200","net300","net500"].map(k=>avg(k)===null?"n/a":fmtUsd(avg(k),4)).join("/");};
  out.push("SHADOW_COST_SURFACE qualified5m "+surface(true));out.push("SHADOW_COST_SURFACE nearMiss5m "+surface(false));
@@ -5570,7 +5571,8 @@ function autoResearchMetric(i){
   case 116:{const a=(state.marketResearch&&state.marketResearch.universe||[]).filter(autoCompounderEligible);return "eligible="+a.length+" of "+((state.marketResearch&&state.marketResearch.universe||[]).length);}
   case 117:case 118:case 119:{const t=i===117?2:i===118?3.5:5,x=autoCompounderStats((state.autoStrategies||{}).LIQUIDITY_COMPOUNDER||{})[String(t)];return "n="+x.n+" targetRate="+(x.targetRate===null?"WAIT":Number(x.targetRate).toFixed(1)+"%")+" stopRate="+(x.stopRate===null?"WAIT":Number(x.stopRate).toFixed(1)+"%")+" timeout="+(x.timeRate===null?"WAIT":Number(x.timeRate).toFixed(1)+"%");}
   case 120:case 121:case 122:{const t=i===120?2:i===121?3.5:5,x=autoCompounderStats((state.autoStrategies||{}).LIQUIDITY_COMPOUNDER||{})[String(t)];return "n="+x.n+" meanNet0="+(x.meanNet0===null?"WAIT":fmtUsd(x.meanNet0,4));}
-  case 123:case 124:{const x=autoCompounderStats((state.autoStrategies||{}).LIQUIDITY_COMPOUNDER||{})[String(2)];return "stop="+(x.stopRate===null?"WAIT":Number(x.stopRate).toFixed(1)+"%")+" timeout="+(x.timeRate===null?"WAIT":Number(x.timeRate).toFixed(1)+"%");}
+  case 123:{const x=autoCompounderStats((state.autoStrategies||{}).LIQUIDITY_COMPOUNDER||{})["2"];return "n="+x.n+" stopRate="+(x.stopRate===null?"WAIT":Number(x.stopRate).toFixed(1)+"%");}
+  case 124:{const x=autoCompounderStats((state.autoStrategies||{}).LIQUIDITY_COMPOUNDER||{})["2"];return "n="+x.n+" timeoutRate="+(x.timeRate===null?"WAIT":Number(x.timeRate).toFixed(1)+"%");}
   default:return "WAIT";
  }
 }
