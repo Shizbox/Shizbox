@@ -438,12 +438,16 @@ function chooseLeader(){
 function targetPctText(bps){
  return "+"+((Number(bps||DEFAULT_TAKE_PROFIT_BPS)-10000)/100).toFixed(2)+"%";
 }
+function targetReference(m){
+ const raw=num(m&&m.targetPct),value=Math.max(.5,Math.min(15,Math.round((raw===null?3:raw)*2)/2));
+ return "+"+value.toFixed(2)+"% model reference (heuristic)";
+}
 function renderTargetMarketCue(){
  const cue=$("targetMarketCue");if(!cue)return;
  if(!state.position){
   const w=chooseLeader();cue.className="market-cue";
-  cue.textContent=w?"MARKET SCAN · "+w.m.target+" leads current pair ranking · 5m volume "+fmtMoney(w.m.volume5m,0)+" · "+fmtPct(w.m.r1)+" 1m / "+fmtPct(w.m.r5)+" 5m. Target changes are saved for the next position.":
-   "MARKET SCAN · waiting for a qualified volume and momentum leader. Target changes are saved for the next position.";
+  cue.textContent=w?"MARKET SCAN · "+w.m.target+" leads current pair ranking · 5m volume "+fmtMoney(w.m.volume5m,0)+" · "+fmtPct(w.m.r1)+" 1m / "+fmtPct(w.m.r5)+" 5m · adaptive "+targetReference(w.m)+". Your saved target applies to the next entry.":
+   "MARKET SCAN · waiting for a qualified volume and momentum leader. Your saved target applies to the next entry.";
   return;
  }
  const m=bestMetric(state.position.target);
@@ -451,15 +455,16 @@ function renderTargetMarketCue(){
  const other=bestMetric(state.position.target==="PNS"?"DEX":"PNS");
  const volumeLeader=!other||m.volume5m>=other.volume5m;
  const r1=num(m.r1)??0,r5=num(m.r5)??0,pressure=num(m.pressure)??0.5;
+ const reference=targetReference(m);
  if(volumeLeader&&r1>0&&r5>0&&pressure>=0.55){
   cue.className="market-cue strong";
-  cue.textContent="FLOW STRONG · "+m.target+" leads 5m volume with positive 1m/5m momentum and buy pressure. You may raise the target to pursue more upside, but that can extend hold time.";
+  cue.textContent="FLOW STRONG · "+m.target+" leads 5m volume with positive 1m/5m momentum and buy pressure. Adaptive "+reference+". Consider raising your target with +; the actual target will not change unless you press it.";
  }else if(r1<0&&r5<0&&pressure<0.5){
   cue.className="market-cue weak";
-  cue.textContent="FLOW WEAKENING · negative 1m/5m movement and sell-side pressure. A lower target may exit sooner; it does not guarantee a profitable sale.";
+  cue.textContent="FLOW WEAKENING · negative 1m/5m movement and sell-side pressure. Adaptive "+reference+". Consider reducing your target with − to seek an earlier exit; a lower target can still realize a loss.";
  }else{
   cue.className="market-cue";
-  cue.textContent="FLOW MIXED · 5m volume "+fmtMoney(m.volume5m,0)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+". Keep or adjust the target manually; no automatic target drift.";
+  cue.textContent="FLOW MIXED · 5m volume "+fmtMoney(m.volume5m,0)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · adaptive "+reference+". Adjust manually; this reference is not a prediction.";
  }
 }
 function renderAutoPanel(){
