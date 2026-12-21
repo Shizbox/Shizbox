@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="tpMinus"', 'id="tpPlus"', 'id="cashOutBtn"', '/take-profit'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="cashOutBtn"', '/take-profit', '/slippage', '/force-buy', '/cashout'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -52,9 +52,14 @@ jobs:
           assert h.TP_MAX_BPS == 11500
           assert h.TP_STEP_BPS == 50
           assert h.SLIPPAGE_BPS == 4
-          assert h.AGENT_VERSION == "1.4.0"
+          assert h.SLIPPAGE_MIN_BPS == 4
+          assert h.SLIPPAGE_MAX_BPS == 500
+          assert h.SLIPPAGE_STEP_BPS == 1
+          assert h.AGENT_VERSION == "1.5.0"
           assert callable(getattr(h.Engine, "cashout", None))
+          assert callable(getattr(h.Engine, "force_buy", None))
           assert callable(getattr(h.Engine, "set_take_profit_bps", None))
+          assert callable(getattr(h.Engine, "set_slippage_bps", None))
           assert len(h.RPC_URLS) >= 2
-          print("HUNTER X 1.4.0 local agent import and strategy guards OK")
+          print("HUNTER X 1.5.0 local agent import and strategy guards OK")
           PY
