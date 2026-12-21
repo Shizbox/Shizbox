@@ -32,12 +32,13 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn">Copy live snapshot</button>
+   <button class="btn secondary" id="switchNetworkBtn" style="display:none">Switch to PulseChain</button>
    <button class="btn primary" id="connectBtn">Connect wallet</button>
   </div>
  </header>
  <main class="shell">
   <section class="mission">
-   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>Only PNS/PCOCK and DEX/PCOCK pools are monitored. No pDAI, MEV, lending, unrelated-token strategies or session countdowns.</p></div>
+   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>Only PNS/PCOCK and DEX/PCOCK pools are monitored. The screen stays live while the page is open.</p></div>
    <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
   </section>
   <section class="stats">
@@ -329,7 +330,7 @@ async function pollMarkets(){
 function bestMetric(target){
  const rows=state.pairs[target]||[];
  const m=rows.map(p=>pairMetrics(p,target)).filter(x=>x.price>0);
- return m.sort((a,b)=>(b.score*0.35+Math.log1p(b.liquidity)*4+Math.log1p(b.volume5m)*2)-(a.score*.35+Math.log1p(a.liquidity)*4+Math.log1p(a.volume5m)*2))[0]||null;
+ return m.sort((a,b)=>(Number(b.eligible)-Number(a.eligible))||((b.score*0.35+Math.log1p(b.liquidity)*4+Math.log1p(b.volume5m)*2)-(a.score*0.35+Math.log1p(a.liquidity)*4+Math.log1p(a.volume5m)*2)))[0]||null;
 }
 function renderPair(target){
  const m=bestMetric(target),prefix=target==="PNS"?"pns":"dex";
@@ -408,6 +409,7 @@ function renderWallet(){
  const connected=!!state.address,chainOk=Number(state.chainId)===CHAIN;
  setText("walletState",connected?(chainOk?"CONNECTED · PULSECHAIN":"CONNECTED · WRONG NETWORK"):"NOT CONNECTED");
  setText("connectBtn",connected?"Wallet connected · "+short(state.address):"Connect wallet");
+ const sw=$("switchNetworkBtn");if(sw)sw.style.display=connected&&!chainOk?"inline-block":"none";
  setText("balPcock",state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK,3):"—");
  setText("balPns",state.balances.PNS!==undefined?fmtQty(state.balances.PNS,3):"—");
  setText("balDex",state.balances.DEX!==undefined?fmtQty(state.balances.DEX,3):"—");
@@ -452,7 +454,7 @@ async function connectWallet(){
  finally{b.disabled=false;renderWallet();renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);}
 }
 function addWalletListeners(){
- if(!state.provider||state.provider.__hunterXListener)return;
+ if(!state.provider||state.provider.__hunterXListener||typeof state.provider.on!=="function")return;
  state.provider.on("accountsChanged",async accounts=>{
   state.address=Array.isArray(accounts)&&validAddress(accounts[0])?accounts[0]:null;
   state.balances={};state.plsBalance=null;
@@ -470,7 +472,12 @@ function addWalletListeners(){
 async function switchNetwork(){
  try{
   if(!state.provider)throw new Error("Connect your wallet first.");
-  await callWallet("wallet_switchEthereumChain",[{chainId:"0x171"}]);
+  try{await callWallet("wallet_switchEthereumChain",[{chainId:"0x171"}]);}
+  catch(e){
+   if(Number(e&&e.code)!==4902)throw e;
+   await callWallet("wallet_addEthereumChain",[{chainId:"0x171",chainName:"PulseChain",nativeCurrency:{name:"Pulse",symbol:"PLS",decimals:18},rpcUrls:[RPC_URL],blockExplorerUrls:["https://scan.pulsechain.com"]}]);
+   await callWallet("wallet_switchEthereumChain",[{chainId:"0x171"}]);
+  }
   state.chainId=parseInt(String(await callWallet("eth_chainId",[])),16);
   await refreshWallet();renderAll();
  }catch(e){setText("walletError",String(e.message||e).slice(0,150));}
@@ -482,12 +489,13 @@ async function readTokenBalance(token,address){
  ]);
  let decimals=state.tokenMeta[token.symbol];
  if(decimals===undefined&&rawDec!==null){decimals=Number(fromHex(rawDec));if(!Number.isInteger(decimals)||decimals<0||decimals>36)throw new Error("Invalid decimals for "+token.symbol);state.tokenMeta[token.symbol]=decimals;}
- return Number(formatUnits(fromHex(rawBal),decimals||18).replace(/,/g,""));
+ return Number(formatUnits(fromHex(rawBal),decimals===undefined?18:decimals).replace(/,/g,""));
 }
 async function refreshWallet(){
  if(!state.address||!state.provider||state.walletBusy)return;state.walletBusy=true;
  try{
   const chain=await callWallet("eth_chainId",[]);state.chainId=parseInt(String(chain),16);
+  if(state.chainId!==CHAIN){state.balances={};state.plsBalance=null;setText("walletError","Connected to chain "+state.chainId+". Switch to PulseChain (369) to read the configured balances.");renderWallet();return;}
   const native=await callWallet("eth_getBalance",[state.address,"latest"]);
   state.plsBalance=Number(formatUnits(fromHex(native),18).replace(/,/g,""));
   const results=await Promise.all(TOKEN_LIST.map(async token=>[token.symbol,await readTokenBalance(token,state.address)]));
@@ -506,7 +514,7 @@ function saveGasReserve(){
  renderWallet();renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);
  log("Gas reserve floor set to "+fmtQty(n,0)+" PLS.","info");
 }
-function copySnapshot(){
+async function copySnapshot(){
  const metrics=["PNS","DEX"].map(t=>{
   const m=bestMetric(t);if(!m)return t+" no exact pair";
   return t+"/PCOCK priceUSD="+m.price+" mcap="+(m.marketCap||"unverified")+" liq="+m.liquidity+" vol5="+m.volume5m+" buys/sells="+m.buys+"/"+m.sells+
@@ -517,8 +525,8 @@ function copySnapshot(){
   ...metrics,"EXECUTION=LOCKED: router/calldata adapter and restricted unattended signer not verified.",
   "NOTE=Market marks and momentum are observational; no transaction has been signed or broadcast."];
  const txt=lines.join("\n");
- navigator.clipboard.writeText(txt).then(()=>{setText("footerStatus","Live snapshot copied · "+txt.length+" chars");log("Current intelligence snapshot copied.","good");})
- .catch(()=>{setText("footerStatus","Clipboard unavailable; use browser permissions.");});
+ try{await navigator.clipboard.writeText(txt);setText("footerStatus","Live snapshot copied · "+txt.length+" chars");log("Current intelligence snapshot copied.","good");}
+ catch(e){setText("footerStatus","Clipboard unavailable; grant permission or copy manually.");}
 }
 async function boot(){
  try{
@@ -541,6 +549,7 @@ async function boot(){
  setClass("liveDot","dot live");
 }
 $("connectBtn").addEventListener("click",connectWallet);
+$("switchNetworkBtn").addEventListener("click",switchNetwork);
 $("refreshWalletBtn").addEventListener("click",refreshWallet);
 $("gasReserve").addEventListener("change",saveGasReserve);
 $("snapshotBtn").addEventListener("click",copySnapshot);
