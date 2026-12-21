@@ -15,6 +15,13 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 6. Create a strong keystore password of at least 12 characters. The tool encrypts the key under your Windows local app-data folder.
 7. The local dashboard opens at http://127.0.0.1:8765/.
 
+## Runtime resilience and position monitoring
+
+- The agent tries the PublicNode PulseChain RPC first and the PulseChain RPC endpoint as a verified fallback (both must report chain ID 369 and the configured Liberty factory/router/Quoter deployments).
+- A recoverable RPC transport failure during reads triggers endpoint failover and a safe retry of the next cycle. If both RPC endpoints fail, the agent pauses.
+- The agent does **not** blindly retry when a transaction submission or receipt status is uncertain. It stops and displays the transaction hash for manual reconciliation before re-arming.
+- While a position is open, the dashboard activity log reports a slippage-adjusted sell quote and the PCOCK amount required for the +5% exit about once per minute. This is a quote check, not a guarantee of execution price or profit.
+
 On later starts, double-click the same BAT and enter the keystore password. The terminal must remain open while the agent is running. Press Ctrl+C in that terminal to stop it.
 
 ## Funding
