@@ -1,4 +1,4 @@
-# HUNTER X local signer — version 1.4.0
+# HUNTER X local signer — version 1.5.0
 
 This local Windows agent signs transactions for a dedicated trading wallet. The web dashboard runs from 127.0.0.1 and does not have access to the wallet key.
 
@@ -20,9 +20,9 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 - The agent tries the PublicNode PulseChain RPC first and the PulseChain RPC endpoint as a verified fallback (both must report chain ID 369 and the configured Liberty factory/router/Quoter deployments).
 - A recoverable RPC transport failure during reads triggers endpoint failover and a safe retry of the next cycle. If both RPC endpoints fail, the agent pauses.
 - The agent does **not** blindly retry when a transaction submission or receipt status is uncertain. It stops and displays the transaction hash for manual reconciliation before re-arming.
-- While a position is open, the local signer generates a fresh Liberty V3 Quoter valuation whenever the dashboard polls status (normally about every 7 seconds). It applies the configured 0.04% quote-slippage buffer and reports estimated PCOCK proceeds, estimated PCOCK profit/loss, percentage versus actual entry cost and quote timestamp. These are estimates, not guaranteed fills or profit.
+- While a position is open, the local signer generates a fresh Liberty V3 Quoter valuation whenever the dashboard polls status (normally about every 7 seconds). It applies the configured live slippage buffer and reports estimated PCOCK proceeds, estimated PCOCK profit/loss, percentage versus actual entry cost and quote timestamp. These are estimates, not guaranteed fills or profit.
 - The dashboard also displays the agent build version, active RPC endpoint and most recent completed trading-cycle time.
-- The animated live position console displays the active pair, estimated net PCOCK P/L, percentage return, slippage-adjusted exit value, actual cost, tracked quantity, quote timestamp and target-progress bar. The values refresh from the local signer, not from a browser-only price approximation. PLS gas is not included.
+- The top-centre driver cockpit uses animated electronic-gauge styling, a live P/L instrument, market-strength dial, execution-tolerance readout, selectable PNS/DEX tiles, live position metrics, take-profit controls, slippage controls, Force Buy and Cash Out. Its quoted P/L, percentage return, slippage-adjusted exit value, actual cost, tracked quantity and quote timestamp come from the local signer, not a browser-only price approximation. PLS gas is not included.
 - An older running process does not update itself. Stop the old agent and restart it with the latest launcher to load the new agent and dashboard.
 
 On later starts, double-click the same BAT and enter the keystore password. The terminal must remain open while the agent is running. Press Ctrl+C in that terminal to stop it.
@@ -48,16 +48,20 @@ Only the new wallet's public address is safe to share.
 - minimum pool liquidity remains $1,500; minimum five-minute turnover remains 0.05% of liquidity
 - entry score floor reduced from 45 to 40 to admit somewhat more candidates, while exact pair, canonical factory, fee-tier and active-liquidity verification remain mandatory
 - 90% of the available PCOCK balance per entry
-- default full-position automatic exit at +3.00% over actual PCOCK cost, using the fresh Liberty V3 sell quote after the strict 0.04% slippage allowance
+- default full-position automatic exit at +3.00% over actual PCOCK cost, using the fresh Liberty V3 sell quote after the configured slippage allowance
 - no stop-loss
 - the take-profit target is adjustable from the live console using embedded minus/plus controls in +0.50% increments, with a supported range of +0.50% to +15.00%; the default remains +3.00%
 - each target change is validated by the Python signer and persisted locally in `%LOCALAPPDATA%\\HunterX\\settings.json`; the live exit threshold uses the same stored value after restart
-- the market-flow cue summarizes current 5m relative volume, 1m/5m movement and buy pressure. It advises when flow looks strong, mixed or weak, but it never changes the target automatically
+- the market-flow cue summarizes current 5m relative volume, 1m/5m movement and buy pressure. It advises when flow looks strong, mixed or weak, but it never changes the take-profit target automatically
+- live maximum slippage is adjustable from 0.04% to 5.00% in 0.01% increments using the cockpit slider or plus/minus controls. It is persisted by the signer in `%LOCALAPPDATA%\\HunterX\\settings.json` and applies to the next entry, automatic exit and manual cash out; an in-flight quote or transaction is never modified
+- increasing slippage permits a greater price deviation and can materially worsen execution. The agent never silently widens the setting; a cap that is too tight can cause a swap to revert
 - PLS gas is not included in the estimated PCOCK return or take-profit threshold
-- the embedded **Cash out position** control sells the entire tracked open PNS or DEX position at a fresh Liberty V3 quote, without waiting for the current take-profit trigger; it uses the same strict 0.04% slippage floor and leaves the autopilot OFF
+- the embedded **Cash out position** control sells the entire tracked open PNS or DEX position at a fresh Liberty V3 quote, without waiting for the current take-profit trigger; it uses the currently configured slippage cap and leaves the autopilot OFF
+- **Force Buy** lets you select PNS or DEX and immediately submit one entry using 90% of available PCOCK. It bypasses relative leader/score ranking only; the selected pool must still pass canonical Liberty V3 factory, token composition, fee-tier, active-liquidity, $1,500 pool-liquidity, 0.05% five-minute turnover and transaction-activity checks. It also requires a fresh quote, sufficient gas and a resolved transaction state. After a confirmed fill, the normal automatic exit and rinse/repeat rotation cycle is armed
+- Force Buy is disabled while a tracked position is open or a transaction outcome is uncertain. The automatic flow remains single-position only
 - manual cash out can realize a loss; it does not sell unrelated or untracked PNS/DEX token balances
 
-The 0.04% slippage ceiling is unusually tight: if the route price moves by more than 0.04% between quote and execution, the transaction can revert. The agent never silently widens this setting.
+The default 0.04% slippage ceiling is unusually tight: if the route price moves by more than the configured amount between quote and execution, the transaction can revert. The UI permits a user-selected ceiling up to 5.00%; larger tolerances increase execution risk. The agent never silently widens this setting.
 
 The bot pauses on a failed quote, pool verification, balance check, gas-reserve check or reverted transaction. It only operates while this computer and the local agent remain running.
 
