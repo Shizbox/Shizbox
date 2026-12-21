@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 1.3.2 · Compounding Intelligence</title>
+<title>HUNTER X 1.3.3 · Compounding Intelligence</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -50,7 +50,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 <body>
 <div class="app">
  <header class="top">
-  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · TWO-PAIR COMPOUNDING SYSTEM</div><h1>HUNTER X <span style="color:var(--lime)">1.3.2</span></h1><p>One live screen · adaptive momentum · PCOCK is trading quote asset · PLS reserved for gas</p></div></div>
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · TWO-PAIR COMPOUNDING SYSTEM</div><h1>HUNTER X <span style="color:var(--lime)">1.3.3</span></h1><p>One live screen · adaptive momentum · PCOCK is trading quote asset · PLS reserved for gas</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn">Copy live snapshot</button>
@@ -186,7 +186,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
    </aside>
   </div>
-  <footer class="foot"><span><strong>HUNTER X 1.3.2</strong> · PNS/PCOCK + DEX/PCOCK only · market polling continues while this page is open</span><span id="footerStatus">No secrets stored · read-only wallet observer</span></footer>
+  <footer class="foot"><span><strong>HUNTER X 1.3.3</strong> · PNS/PCOCK + DEX/PCOCK only · market polling continues while this page is open</span><span id="footerStatus">No secrets stored · read-only wallet observer</span></footer>
  </main>
 </div>
 <script>
@@ -303,7 +303,7 @@ async function quoteExactInput(metric,tokenInSymbol,tokenOutSymbol,amountIn){
  const v=state.verified[metric.key];
  if(!v||!v.ok||!Number.isInteger(v.fee))throw new Error("The exact pair is not factory-verified.");
  const input=tokenBySymbol(tokenInSymbol).address,output=tokenBySymbol(tokenOutSymbol).address;
- const data="0xc6a5026a"+addressWord(input)+addressWord(output)+wordHex(v.fee)+wordHex(amountIn)+wordHex(0);
+ const data="0xc6a5026a"+addressWord(input)+addressWord(output)+wordHex(amountIn)+wordHex(v.fee)+wordHex(0);
  const result=await publicRpc("eth_call",[{to:LIBERTY_QUOTER,data},"latest"],9000);
  const h=String(result||"0x").replace(/^0x/,"");
  if(h.length<64)throw new Error("Quoter returned incomplete data.");
@@ -371,19 +371,19 @@ async function swapExactInput(metric,tokenInSymbol,tokenOutSymbol,amountIn,amoun
 }
 function persistPosition(){
  try{
-  if(state.position)localStorage.setItem("hunterx_position_v132",JSON.stringify(state.position));
-  else localStorage.removeItem("hunterx_position_v132");
+  if(state.position)localStorage.setItem("hunterx_position_v133",JSON.stringify(state.position));
+  else localStorage.removeItem("hunterx_position_v133");
  }catch(e){state.positionError="Position storage unavailable. Keep this page open and copy the trade snapshot.";log(state.positionError,"warn");}
 }
 function loadPosition(){
  try{
-  const p=JSON.parse(localStorage.getItem("hunterx_position_v132")||"null");
+  const p=JSON.parse(localStorage.getItem("hunterx_position_v133")||"null");
   if(p&&["PNS","DEX"].includes(p.target)&&validAddress(p.owner)&&/^\d+$/.test(String(p.amountRaw))&&/^\d+$/.test(String(p.costPcockRaw))&&BigInt(p.amountRaw)>0n&&BigInt(p.costPcockRaw)>0n)state.position=p;
  }catch(e){state.positionError="Saved position could not be parsed; check wallet holdings manually."; }
 }
 function chooseLeader(){
  const markets=["PNS","DEX"].map(t=>bestMetric(t)).filter(Boolean)
-  .filter(m=>m.eligible&&m.liquidity>=strategy.minLiquidity&&m.volume5m>0&&m.txns>=1&&state.verified[m.key]&&state.verified[m.key].ok);
+  .filter(m=>m.eligible&&state.verified[m.key]&&state.verified[m.key].ok&&automationMarketCheck(m).pass);
  if(!markets.length)return null;
  const maxVol=Math.max(...markets.map(m=>m.volume5m),0.000001);
  return markets.map(m=>{
@@ -790,7 +790,7 @@ function setStrategyInputs(){
 }
 function loadStrategy(){
  try{
-  const saved=JSON.parse(localStorage.getItem("hunterx_strategy_v132")||"null");
+  const saved=JSON.parse(localStorage.getItem("hunterx_strategy_v133")||"null");
   if(saved&&typeof saved==="object"){
    const merged={...STRATEGY_DEFAULTS,...saved};
    if(validStrategy(merged)){Object.assign(strategy,merged);strategySaved=true;}
@@ -811,14 +811,14 @@ function saveStrategy(){
   return;
  }
  Object.assign(strategy,next);
- try{localStorage.setItem("hunterx_strategy_v132",JSON.stringify(strategy));strategySaved=true;setText("footerStatus","Strategy profile saved locally · no keys or permissions stored.");}
+ try{localStorage.setItem("hunterx_strategy_v133",JSON.stringify(strategy));strategySaved=true;setText("footerStatus","Strategy profile saved locally · no keys or permissions stored.");}
  catch(e){strategySaved=false;setText("footerStatus","Browser storage unavailable · profile active for this tab only.");}
  renderAutomationPlan();
  log("Compounding profile saved · local settings only · no trades enabled.","good");
 }
 function resetStrategy(){
  Object.assign(strategy,STRATEGY_DEFAULTS);strategySaved=false;
- try{localStorage.removeItem("hunterx_strategy_v132");}catch(e){}
+ try{localStorage.removeItem("hunterx_strategy_v133");}catch(e){}
  setStrategyInputs();renderAutomationPlan();log("Strategy draft reset to defaults.","info");
 }
 function automationMarketCheck(m){
@@ -840,6 +840,7 @@ async function startAutomation(){
   if(!state.routerVerified.ok)throw new Error("Liberty V3 router and Quoter did not pass live factory checks.");
   if(!chooseLeader()&&!state.position)throw new Error("No verified pair currently has meaningful volume or upward movement.");
   if(state.position&&state.position.owner.toLowerCase()!==state.address.toLowerCase())throw new Error("The saved position belongs to another wallet.");
+  if(state.position){const held=await rawTokenBalance(state.position.target,state.address);if(held<BigInt(state.position.amountRaw))throw new Error("The saved position quantity is not present in the connected wallet. Reconcile before starting.");}
   state.autoArmed=true;state.positionError=null;renderAutoPanel();log("5% wallet-confirmed autopilot armed. Wallet popups will be requested for each approval and swap.","good");
   await runAutoCycle();
  }catch(e){state.autoArmed=false;renderAutoPanel();setText("walletError",String(e.message||e).slice(0,180));log("Autopilot not started · "+String(e.message||e).slice(0,140),"warn");}
@@ -860,7 +861,7 @@ async function runAutoCycle(){
  state.autoBusy=true;renderAutoPanel();
  try{
   if(!state.address||!state.provider||Number(state.chainId)!==CHAIN)throw new Error("Wallet disconnected or wrong network.");
-  if(!state.routerVerified.ok)throw new Error("Router / Quoter verification is no longer valid.");
+  if(!state.routerVerified.ok||Date.now()-state.routerVerified.checkedAt>5*60*1000){await verifyLibertyRouter();if(!state.routerVerified.ok)throw new Error("Router / Quoter verification is no longer valid.");}
   if(state.position&&state.position.owner.toLowerCase()!==state.address.toLowerCase())throw new Error("Position wallet mismatch; automation paused.");
   if(state.plsBalance===null||state.plsBalance<state.gasReserve)await refreshWallet();
   if(state.plsBalance===null||state.plsBalance<state.gasReserve)throw new Error("PLS gas reserve floor reached.");
@@ -879,14 +880,14 @@ async function runAutoCycle(){
    if(!fresh.ready)return;
    const beforePcock=await rawTokenBalance("PCOCK",state.address);
    const beforeTarget=await rawTokenBalance(state.position.target,state.address);
-   await swapExactInput(metric,state.position.target,"PCOCK",qty,fresh.target,"Sell "+state.position.target+" at +5% net PCOCK");
+   const sellTx=await swapExactInput(metric,state.position.target,"PCOCK",qty,fresh.target,"Sell "+state.position.target+" at +5% net PCOCK");
    const afterPcock=await rawTokenBalance("PCOCK",state.address);
    const afterTarget=await rawTokenBalance(state.position.target,state.address);
    const received=afterPcock-beforePcock,spentTarget=beforeTarget-afterTarget;
-   if(received<=0n||spentTarget<=0n)throw new Error("Sell confirmed but wallet balance deltas were not positive; saved position retained for reconciliation.");
+   if(received<=0n||spentTarget<BigInt(state.position.amountRaw))throw new Error("Sell confirmed but the full tracked position was not debited; saved position retained for reconciliation.");
    const pnl=received-cost;
    state.realizedPcockRaw=(BigInt(state.realizedPcockRaw||"0")+pnl).toString();
-   state.lastTrade={side:"SELL",target:state.position.target,tx:state.lastTrade?.tx||null,receivedRaw:String(received),pnlRaw:String(pnl),at:Date.now()};
+   state.lastTrade={side:"SELL",target:state.position.target,tx:sellTx.hash,receivedRaw:String(received),pnlRaw:String(pnl),at:Date.now()};
    log("5% cycle exit confirmed · "+state.position.target+" · realized "+fmtQty(Number(formatUnits(pnl,state.tokenMeta.PCOCK??18)),5)+" PCOCK before PLS gas.","good");
    state.position=null;state.positionError=null;persistPosition();state.lastTradeAt=Date.now();await refreshWallet();
    return;
@@ -907,14 +908,14 @@ async function runAutoCycle(){
   const preTarget=await rawTokenBalance(symbol,state.address);
   const latestQuote=await quoteExactInput(leader.m,"PCOCK",symbol,amountIn);
   const latestMin=latestQuote.amountOut*BigInt(10000-Math.round(strategy.maxSlippagePct*100))/10000n;
-  await swapExactInput(leader.m,"PCOCK",symbol,amountIn,latestMin,"Buy "+symbol+" with PCOCK");
+  const buyTx=await swapExactInput(leader.m,"PCOCK",symbol,amountIn,latestMin,"Buy "+symbol+" with PCOCK");
   const postPcock=await rawTokenBalance("PCOCK",state.address);
   const postTarget=await rawTokenBalance(symbol,state.address);
   const spent=prePcock-postPcock,bought=postTarget-preTarget;
   if(spent<=0n||bought<=0n)throw new Error("Buy confirmed but balance deltas were invalid; inspect wallet before restarting.");
-  state.position={owner:state.address,target:symbol,amountRaw:String(bought),costPcockRaw:String(spent),entryTx:null,
+  state.position={owner:state.address,target:symbol,amountRaw:String(bought),costPcockRaw:String(spent),entryTx:buyTx.hash,
    pairAddress:leader.m.pair.pairAddress,fee:latestQuote.fee,openedAt:Date.now(),entryPriceUsd:leader.m.price};
-  state.lastTrade={side:"BUY",target:symbol,tx:null,spentRaw:String(spent),boughtRaw:String(bought),at:Date.now()};
+  state.lastTrade={side:"BUY",target:symbol,tx:buyTx.hash,spentRaw:String(spent),boughtRaw:String(bought),at:Date.now()};
   persistPosition();state.lastTradeAt=Date.now();
   log("Entry confirmed · "+symbol+" · spent "+fmtQty(Number(formatUnits(spent,decimals)),5)+" PCOCK. Waiting for +5% net PCOCK quote.","good");
   await refreshWallet();
@@ -955,12 +956,13 @@ async function copySnapshot(){
   return t+"/PCOCK priceUSD="+m.price+" mcap="+(m.marketCap||"unverified")+" liq="+m.liquidity+" vol5="+m.volume5m+" buys/sells="+m.buys+"/"+m.sells+
    " r1/r5/r15="+[m.r1,m.r5,m.r15].map(x=>x===null?"n/a":x.toFixed(3)+"%").join("/")+" score="+m.score.toFixed(1)+" signal="+m.signal+" pool="+m.pair.pairAddress;
  });
- const lines=["HUNTER X 1.3.2 LIVE SNAPSHOT","AT="+new Date().toISOString(),"WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
+ const lines=["HUNTER X 1.3.3 LIVE SNAPSHOT","AT="+new Date().toISOString(),"WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
   "BALANCES PCOCK="+(state.balances.PCOCK??"n/a")+" PNS="+(state.balances.PNS??"n/a")+" DEX="+(state.balances.DEX??"n/a")+" PLS="+(state.plsBalance??"n/a")+" gasReserve="+state.gasReserve,
   "PROFILE entryPct="+strategy.entryPct+" maxDeploymentPct="+strategy.maxExposurePct+" minLiquidityUSD="+strategy.minLiquidity+" min5mTurnoverPct="+strategy.minTurnoverPct+" minScore="+strategy.minScore+" maxSlippagePct="+strategy.maxSlippagePct+" saved="+strategySaved,
   "EXIT=Full tracked position sold only when slippage-adjusted V3 sell quote is at least 105% of actual PCOCK spent; excludes PLS gas",
   ...metrics,"EXECUTION="+(state.routerVerified.ok?"Liberty V3 route runtime-verified; wallet-confirmed autopilot only":"LOCKED: Liberty V3 runtime checks not passed")+".",
-  "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw:"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),"NOTE=No private keys stored; wallet confirmation is required for each on-chain transaction."];
+  "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
+  "LAST_TRADE="+(state.lastTrade?state.lastTrade.side+" "+state.lastTrade.target+" tx="+(state.lastTrade.tx||"n/a"):"none"),"NOTE=No private keys stored; wallet confirmation is required for each on-chain transaction."];
  const txt=lines.join("\n");
  try{await navigator.clipboard.writeText(txt);setText("footerStatus","Live snapshot copied · "+txt.length+" chars");log("Current intelligence snapshot copied.","good");}
  catch(e){setText("footerStatus","Clipboard unavailable; grant permission or copy manually.");}
