@@ -5049,7 +5049,7 @@ function autoStrategyImpactBps(notional,row){
  return Math.min(300,Math.max(5,(Number(notional)||5)/liquidity*50000+(Number(row&&row.poolCount||1)<2?15:0)));
 }
 function autoStrategyShadowStats(model,horizonMin){
- const a=(model&&model.shadowClosed||[]).filter(x=>Number(x.horizonMin)===Number(horizonMin)&&x.status==="OK");
+ const a=(model&&model.shadowClosed||[]).filter(x=>Number(x.horizonMin)===Number(horizonMin)&&x.status==="OK"&&Number(x.exitAt||0)>=Date.now()-7*86400000);
  const avg=k=>a.length?a.reduce((v,x)=>v+Number(x[k]||0),0)/a.length:null;
  return {n:a.length,meanGrossPct:avg("grossReturnPct"),meanNet100:avg("net100"),meanNet200:avg("net200"),meanNet300:avg("net300"),
   hit100:a.length?a.filter(x=>Number(x.net100)>0).length/a.length*100:null,
@@ -5149,7 +5149,7 @@ function autoStrategyTick(now){
    m.cashUsd+=notional+t.net200;m.closes++;
   });
   m.openPositions=keep;autoStrategyLearn(m,now);
-  const shadow5=autoStrategyShadowStats(m,5),trainingGate=shadow5.n>=20&&(Number(shadow5.meanNet200)<=0||Number(shadow5.hit200)<45);
+  const shadow5=autoStrategyShadowStats(m,5),trainingGate=shadow5.n>=30&&Number(shadow5.meanNet200)<=0;
   let picks=universe.filter(r=>Number(r.priceUsd)>0&&def.test(r))
    .filter(r=>!m.openPositions.some(x=>String(x.address).toLowerCase()===String(r.address).toLowerCase()))
    .filter(r=>now-Number(m.lastEntryByAsset[String(r.address).toLowerCase()]||0)>=300000)
@@ -5205,7 +5205,7 @@ function renderAutoStrategyBoard(){
  body.innerHTML=ranked.map(x=>{const rate=x.estimate.rate===null?"FORMING":(x.estimate.rate>=0?"+":"")+fmtUsd(x.estimate.rate,4),cls=x.estimate.rate===null?"auto-wait":x.estimate.rate>=0?"auto-up":"auto-down";return "<tr><td><b>"+escapeHtml(x.label)+"</b></td><td>"+escapeHtml(x.state)+"</td><td class='"+cls+"'><b>"+rate+"</b></td><td>"+x.samples+"</td><td>"+(x.net===null?"—":(x.net>=0?"+":"")+fmtUsd(x.net,4))+"</td><td>"+escapeHtml(x.confidence)+"</td></tr>";}).join("");
  ["MOMENTUM","RELATIVE","FLUSH","VOLUME","PULLBACK","DISPERSION"].forEach(id=>autoStrategyRenderRate("auto"+id.charAt(0)+id.slice(1).toLowerCase(),autoStrategyEstimate(m[id].closedTrades,"net200")));
  autoStrategyRenderRate("autoPDai",p);const s=document.getElementById("autoStrategyStatus");if(s)s.textContent=(state.running?"AUTO-EXECUTING":"AUTO-READY")+" · ADAPTIVE PAPER";
- const f=document.getElementById("autoStrategyFoot");if(f)f.textContent="Open positions show live mark-to-market separately from realized P&L. Each qualified signal is independently shadow-scored at 1/3/5/10/15 minutes after 100/200/300bp costs. Gross take-profit is raised above the 200bp + impact + gas break-even hurdle. After 20 five-minute shadow outcomes, a model with non-positive net expectancy or <45% net hit rate is gated from new paper entries. DISPERSION is shadow-only until both route legs are quote-verified. All fills remain synthetic indexed marks.";
+ const f=document.getElementById("autoStrategyFoot");if(f)f.textContent="Open positions show live mark-to-market separately from realized P&L. Each qualified signal is independently shadow-scored at 1/3/5/10/15 minutes after 100/200/300bp costs. Gross take-profit is raised above the 200bp + impact + gas break-even hurdle. After 30 recent five-minute shadow outcomes, a model is gated only when its mean net200 expectancy is non-positive; hit rate alone cannot suppress a profitable low-win-rate model. DISPERSION is shadow-only until both route legs are quote-verified. All fills remain synthetic indexed marks.";
 }
 function autoStrategyReportRows(){
  const m=autoStrategyEnsure(),out=[],now=Date.now(),universe=state.marketResearch&&state.marketResearch.universe||[];
