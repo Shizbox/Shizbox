@@ -1,0 +1,47 @@
+# HUNTER X local signer
+
+This local Windows agent signs transactions for a dedicated trading wallet. The web dashboard runs from 127.0.0.1 and does not have access to the wallet key.
+
+## One-time setup
+
+1. Create a NEW dedicated wallet. Do not use your main wallet.
+2. Install Python 3.11 or newer for Windows: https://www.python.org/downloads/windows/
+   - During setup, enable "Add Python to PATH".
+3. Download the file named START_HUNTER_X_LOCAL.bat from this repository.
+4. Double-click it.
+5. On first run, type the new wallet's private key into the hidden terminal prompt. This is entered locally on your PC; it is never sent to this chat or uploaded to GitHub.
+6. Create a strong keystore password of at least 12 characters. The tool encrypts the key under your Windows local app-data folder.
+7. The local dashboard opens at http://127.0.0.1:8765/.
+
+On later starts, double-click the same BAT and enter the keystore password. The terminal must remain open while the agent is running. Press Ctrl+C in that terminal to stop it.
+
+## Funding
+
+PLS is gas only. The agent keeps a protected 250,000 PLS reserve and pauses if a transaction could cross it.
+
+PCOCK is the trading asset. You must also transfer PCOCK from your existing wallet into the new dedicated trading wallet. PLS alone cannot fund PCOCK-denominated buys without using PLS as trade capital.
+
+Do not share:
+- the private key or recovery phrase
+- the local encrypted keystore file
+- the keystore password
+
+Only the new wallet's public address is safe to share.
+
+## Strategy
+
+- one tracked position at a time
+- PNS/PCOCK and DEX/PCOCK only
+- relative five-minute quote volume has the largest ranking weight; upward one- and five-minute price movement and buy pressure add to the rank
+- 90% of the available PCOCK balance per entry
+- full-position exit only when the fresh sell quote, reduced by the 1.25% slippage allowance, is still at least 105% of actual PCOCK cost
+- no stop-loss
+- PLS gas is not included in the +5% PCOCK profit threshold
+
+The bot pauses on a failed quote, pool verification, balance check, gas-reserve check or reverted transaction. It only operates while this computer and the local agent remain running.
+
+## Security boundary
+
+The new wallet is a dedicated EOA. Its encrypted key is decrypted into process memory while the agent runs. The local code constructs only exact approvals and PNS/DEX-to-PCOCK / PCOCK-to-PNS/DEX swaps through the configured Liberty V3 router. This is a local software restriction, not a formally audited on-chain session-key module. Anyone who compromises this PC or changes the local signer code could still endanger the dedicated wallet. Keep only funds intended for this trading experiment in it, and verify the downloaded source before funding it.
+
+Never type a private key into HUNTER X itself, a GitHub page, this chat, or any online form. The key prompt is only in the local terminal window.
