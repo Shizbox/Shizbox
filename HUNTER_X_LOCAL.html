@@ -220,7 +220,8 @@ const state={
  pairs:{PNS:[],DEX:[]},history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
- position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null
+ position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,
+ agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0
 };
 const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:45,maxSlippagePct:1.25};
 const strategy={...STRATEGY_DEFAULTS};
@@ -392,17 +393,34 @@ function renderAutoPanel(){
  if(stop)stop.disabled=!state.autoArmed;
  const panel=$("autoPosition");
  if(!panel)return;
+ const lines=[];
  if(state.position){
   const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
-  panel.textContent="OPEN POSITION · "+p.target+"/PCOCK\nTracked: "+fmtQty(Number(formatUnits(BigInt(p.amountRaw),state.tokenMeta[p.target]??18)),4)+" "+p.target+
-   "\nActual PCOCK cost: "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+
-   "\nMinimum exit proceeds: "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK (5% above cost)"+
-   (p.owner.toLowerCase()===String(state.address||"").toLowerCase()?"":"\nWALLET MISMATCH · automation paused");
+  lines.push("OPEN POSITION · "+p.target+"/PCOCK");
+  lines.push("Tracked: "+fmtQty(Number(formatUnits(BigInt(p.amountRaw),state.tokenMeta[p.target]??18)),4)+" "+p.target);
+  lines.push("Actual PCOCK cost: "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4));
+  lines.push("Minimum exit proceeds: "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK (5% above cost)");
+  if(p.owner.toLowerCase()!==String(state.address||"").toLowerCase())lines.push("WALLET MISMATCH · automation paused");
  }else{
   const winner=chooseLeader();
-  panel.textContent=winner?"LEADER · "+winner.m.target+"/PCOCK · rank "+winner.score.toFixed(3)+"\n5m volume "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5)+"\nIndicative entry size "+(state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK*strategy.entryPct/100*winner.sizeBoost,4)+" PCOCK":"connect wallet to size"):
-   "No verified volume / upward-momentum leader yet. Waiting for pair activity and canonical V3 pool checks.";
+  lines.push(winner?"LEADER · "+winner.m.target+"/PCOCK · rank "+winner.score.toFixed(3)+" · 5m "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5):
+   "No verified volume / upward-momentum leader yet. Waiting for pair activity and canonical V3 pool checks.");
  }
+ lines.push("LOCAL AGENT: "+(state.agentVersion||"legacy / version not reported")+
+  (state.rpcUrl?" · RPC "+state.rpcUrl:" · RPC not reported"));
+ lines.push("LAST ENGINE CYCLE: "+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toLocaleTimeString():"not reported"));
+ if(state.exitStatus){
+  const x=state.exitStatus;
+  lines.push("LAST EXIT QUOTE · "+x.target+" → "+fmtQty(Number(x.slippage_adjusted_pcock),4)+
+   " PCOCK net / "+fmtQty(Number(x.required_pcock),4)+" required · "+(Number(x.estimated_net_pct)>=0?"+":"")+Number(x.estimated_net_pct).toFixed(3)+
+   "% · "+(x.eligible?"EXIT THRESHOLD MET":"WAITING · +5% not met"));
+  lines.push("EXIT QUOTE TIME: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString());
+ }else if(state.position){
+  lines.push("EXIT QUOTE: NOT YET REPORTED BY THIS AGENT SESSION");
+ }
+ if(state.pendingTxHash)lines.push("TRANSACTION STATUS UNCERTAIN · "+state.pendingTxHash+" · reconcile before re-arming");
+ if(state.positionError)lines.push("ENGINE ERROR: "+state.positionError);
+ panel.textContent=lines.join("\n");
 }
 
 function fromHex(h){try{return BigInt(h||"0x0");}catch(e){return 0n;}}
@@ -682,6 +700,9 @@ function applyAgentStatus(data){
   costPcockRaw:String(data.position.cost_raw),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),entryTx:data.position.entry_tx||null}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
+ state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
+ state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
+ state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
  setText("walletError",data.lastError||"");
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
  renderAll();
@@ -890,6 +911,9 @@ async function copySnapshot(){
   "EXIT=Full tracked position sold only when slippage-adjusted V3 sell quote is at least 105% of actual PCOCK spent; excludes PLS gas",
   ...metrics,"EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
   "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
+  "AGENT_VERSION="+(state.agentVersion||"not reported")+" RPC="+(state.rpcUrl||"not reported")+" LAST_CYCLE="+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():"not reported"),
+  "EXIT_STATUS="+(state.exitStatus?state.exitStatus.target+" netPCOCK="+state.exitStatus.slippage_adjusted_pcock+" requiredPCOCK="+state.exitStatus.required_pcock+" estimatedNetPct="+state.exitStatus.estimated_net_pct+" eligible="+state.exitStatus.eligible+" checkedAt="+new Date(Number(state.exitStatus.updatedAt)*1000).toISOString():"not yet reported"),
+  "PENDING_TX="+(state.pendingTxHash||"none"),"ENGINE_ERROR="+(state.positionError||"none"),
   "LAST_TRADE="+(state.lastTrade?state.lastTrade.side+" "+state.lastTrade.target+" tx="+(state.lastTrade.tx||"n/a"):"none"),"NOTE=Signing occurs only in the local process. Encrypted keystore stays on this PC; never upload it or share its private key."];
  const txt=lines.join("\n");
  try{await navigator.clipboard.writeText(txt);setText("footerStatus","Live snapshot copied · "+txt.length+" chars");log("Current intelligence snapshot copied.","good");}
