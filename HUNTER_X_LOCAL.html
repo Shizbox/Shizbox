@@ -54,7 +54,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn">Copy live snapshot</button>
-   <button class="btn secondary" id="switchNetworkBtn" style="display:none">Switch to PulseChain</button>
+   
    <button class="btn primary" id="connectBtn">Local signer status</button>
   </div>
  </header>
@@ -131,7 +131,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="balance"><label>PLS · GAS ONLY</label><b id="balPls">—</b><small id="balPlsReserve">Reserve not checked</small></div>
      </div>
      <div class="gasbox">
-      <div class="field"><label>PROTECTED GAS RESERVE · PLS</label><input id="gasReserve" type="number" min="0" step="1000" value="250000"></div>
+      <div class="field"><label>PROTECTED GAS RESERVE · PLS</label><input id="gasReserve" type="number" min="0" step="1000" value="250000" readonly></div>
       <button class="btn secondary" id="refreshWalletBtn">Refresh</button>
      </div>
      <div class="tiny">The reserve is a protected PLS gas floor. PLS is never traded. PCOCK is the only entry / exit asset for the two target pairs.</div>
@@ -153,14 +153,14 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
     <section class="section">
      <div class="secthead"><h3>Compounding profile</h3><span id="strategyStatus">DRAFT · PAPER ONLY</span></div>
-     <div class="tiny">Aggressive research preset · PCOCK funds entries and receives exits · PLS remains gas-only. Settings save in this browser; they do not authorize trades.</div>
+     <div class="tiny">Fixed local-agent execution profile · 90% PCOCK entry · 5% full-position exit · 1.25% slippage ceiling · 250,000 PLS gas reserve. The local agent enforces these values; browser controls are disabled.</div>
      <div class="auto-grid">
-      <div class="field"><label>PCOCK per entry · % of available</label><input id="strategyEntryPct" type="number" min="1" max="90" step="1" value="90"></div>
-      <div class="field"><label>Max deployment · % of current PCOCK</label><input id="strategyMaxExposurePct" type="number" min="1" max="90" step="1" value="90"></div>
-      <div class="field"><label>Minimum pool liquidity · USD</label><input id="strategyMinLiquidity" type="number" min="1000" max="10000000" step="500" value="1500"></div>
-      <div class="field"><label>Minimum 5m turnover · % of liquidity</label><input id="strategyMinTurnover" type="number" min="0" max="25" step="0.05" value="0.05"></div>
-      <div class="field"><label>Minimum trend score</label><input id="strategyMinScore" type="number" min="40" max="95" step="1" value="45"></div>
-      <div class="field"><label>Maximum slippage · %</label><input id="strategyMaxSlippage" type="number" min="0.1" max="5" step="0.05" value="1.25"></div>
+      <div class="field"><label>PCOCK per entry · % of available</label><input id="strategyEntryPct" disabled type="number" min="1" max="90" step="1" value="90"></div>
+      <div class="field"><label>Max deployment · % of current PCOCK</label><input id="strategyMaxExposurePct" disabled type="number" min="1" max="90" step="1" value="90"></div>
+      <div class="field"><label>Minimum pool liquidity · USD</label><input id="strategyMinLiquidity" disabled type="number" min="1000" max="10000000" step="500" value="1500"></div>
+      <div class="field"><label>Minimum 5m turnover · % of liquidity</label><input id="strategyMinTurnover" disabled type="number" min="0" max="25" step="0.05" value="0.05"></div>
+      <div class="field"><label>Minimum trend score</label><input id="strategyMinScore" disabled type="number" min="40" max="95" step="1" value="45"></div>
+      <div class="field"><label>Maximum slippage · %</label><input id="strategyMaxSlippage" disabled type="number" min="0.1" max="5" step="0.05" value="1.25"></div>
      </div>
      <div class="automation-preview" id="strategyPreview">Waiting for live pair data and wallet balance.</div>
      <div class="profit-ladder">
@@ -169,11 +169,11 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="tiny">Buy the stronger of PNS/PCOCK or DEX/PCOCK using 5m quote volume plus upward movement. Hold the tracked lot until a fresh on-chain sell quote, after slippage allowance, guarantees at least 105% of the actual PCOCK spent. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
      </div>
      <div class="auto-actions">
-      <button class="btn primary" id="saveStrategyBtn">Save profile</button>
-      <button class="btn secondary" id="resetStrategyBtn">Reset draft</button>
+      <button class="btn primary" id="saveStrategyBtn" disabled>Agent profile fixed</button>
+      <button class="btn secondary" id="resetStrategyBtn" disabled>Fixed</button>
       <a class="btn secondary" href="https://dex.libertyswap.finance/" target="_blank" rel="noopener noreferrer">Open Liberty DEX Pro ↗</a>
      </div>
-     <div class="tiny">HUNTER X submits wallet-confirmed Liberty V3 spot swaps only after live router, factory, pool and quote checks pass. Never paste a seed phrase or private key into this page.</div>
+     <div class="tiny">The local agent submits signed approvals and swaps from the dedicated wallet. Never paste a seed phrase or private key into this page.</div>
     </section>
     <section class="section">
      <div class="secthead"><h3>5% wallet-confirmed autopilot</h3><span id="autoState">OFF</span></div>
@@ -871,7 +871,7 @@ function renderAutomationPlan(){
  }else lines.push("No entry yet: waiting for measurable 5m quote volume or upward movement and a factory-verified V3 pool.");
  lines.push(pcock===null?"Wallet balance: connect on PulseChain to calculate the PCOCK entry size.":"Indicative entry: "+fmtQty(order,4)+" PCOCK base (strength-scaled); max allocation: "+fmtQty(exposure,4)+" PCOCK.");
  lines.push("Exit: sell the full tracked lot only when the sell quote after the slippage floor is at least 105% of actual PCOCK spent. PLS gas is separate.");
- lines.push("Execution: "+(state.routerVerified.ok?"Liberty V3 runtime checks passed; wallet confirmation required for each approval / swap.":"LOCKED · router, quoter or factory checks have not passed."));
+ lines.push("Execution: "+(state.localMode&&state.routerVerified.ok?"Local dedicated signer active; all approvals and swaps are signed by the local process.":"LOCKED · local agent or verified route unavailable."));
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
 }
