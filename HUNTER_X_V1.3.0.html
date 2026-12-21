@@ -147,7 +147,7 @@ const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.PNS,TOKENS.DEX];
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
 const state={
- running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,
+ running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,
  lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
  pairs:{PNS:[],DEX:[]},history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null
@@ -309,15 +309,17 @@ async function pollMarkets(){
     if(Number(p.targetPriceUsd)>0){
      const last=hist[hist.length-1];
      if(!last||now-last.at>=9000)hist.push({at:now,price:Number(p.targetPriceUsd)});
-     if(hist.length>130)hist.splice(0,hist.length-130);
+     if(hist.length>900)hist.splice(0,hist.length-900);
     }
    });
   }
   state.pairs=next;state.lastMarketAt=now;state.updatedAt=now;state.lastMarketError=null;
+  renderAll();
+  state.historyPersistCounter++;
+  if(state.historyPersistCounter%5===0)persistMarketHistory();
   const verifyList=[];
   ["PNS","DEX"].forEach(t=>next[t].slice(0,3).forEach(p=>verifyList.push({p,target:t})));
-  await Promise.all(verifyList.map(x=>verifyPool(x.p,x.target)));
-  renderAll();
+  Promise.all(verifyList.map(x=>verifyPool(x.p,x.target))).then(()=>renderAll()).catch(()=>{});
   const count=next.PNS.length+next.DEX.length;
   if(count)log("Market refresh · "+next.PNS.length+" PNS/PCOCK pools · "+next.DEX.length+" DEX/PCOCK pools","info");
   else log("No exact target/PCOCK pools returned by the indexer.","warn");
@@ -528,19 +530,34 @@ async function copySnapshot(){
  try{await navigator.clipboard.writeText(txt);setText("footerStatus","Live snapshot copied · "+txt.length+" chars");log("Current intelligence snapshot copied.","good");}
  catch(e){setText("footerStatus","Clipboard unavailable; grant permission or copy manually.");}
 }
+function loadMarketHistory(){
+ try{
+  const saved=JSON.parse(localStorage.getItem("hunterx_pair_history_v130")||"{}"),cut=Date.now()-3*60*60*1000;
+  if(saved&&typeof saved==="object")Object.keys(saved).forEach(k=>{
+   const rows=Array.isArray(saved[k])?saved[k]:[];
+   state.history[k]=rows.filter(x=>Number(x.at)>=cut&&Number(x.price)>0).slice(-900);
+  });
+ }catch(e){}
+}
+function persistMarketHistory(){
+ try{localStorage.setItem("hunterx_pair_history_v130",JSON.stringify(state.history));}
+ catch(e){setText("footerStatus","Market history storage full; current-session monitoring continues.");}
+}
 async function boot(){
+ loadMarketHistory();
  try{
   const reserve=Number(localStorage.getItem("hunterx_gas_reserve_pls"));
   if(Number.isFinite(reserve)&&reserve>=0){state.gasReserve=reserve;$("gasReserve").value=String(reserve);}
  }catch(e){}
+ pollMarkets();
+ setInterval(pollMarkets,PAIR_POLL_MS);
  try{
   const chain=await publicRpc("eth_chainId",[]);
   state.lastRpcOk=Number(fromHex(chain))===CHAIN;
   if(!state.lastRpcOk)throw new Error("Public RPC is not PulseChain chain 369.");
   log("PulseChain public RPC verified · chain 369.","good");
  }catch(e){state.lastRpcError=String(e.message||e);log("Public RPC unavailable · "+state.lastRpcError,"bad");}
- pollMarkets();
- setInterval(pollMarkets,PAIR_POLL_MS);
+
  setInterval(()=>{if(state.address)refreshWallet();},WALLET_POLL_MS);
  setInterval(()=>{
   if(state.updatedAt){const age=Math.max(0,Math.round((Date.now()-state.updatedAt)/1000));setText("statFeedAge","Updated "+age+"s ago");}
