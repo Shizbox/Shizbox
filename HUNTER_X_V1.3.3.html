@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b0d">
+<title>HUNTER X 1.3.3 · Compounding Intelligence</title>
+<style>
+:root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
+button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;margin:auto;padding:20px 22px 34px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:17px}.brand{display:flex;align-items:center;gap:12px}.logo{width:40px;height:40px;border-radius:13px;background:var(--lime);color:#10150b;display:grid;place-items:center;font-weight:1000;font-size:19px;box-shadow:0 8px 28px #c8f47722}.eyebrow{font-size:9px;letter-spacing:.22em;color:var(--lime);font-weight:900}.brand h1{font-size:19px;letter-spacing:-.045em;margin:2px 0 0}.brand p{font-size:10px;color:var(--muted);margin:3px 0 0}.topright{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.status{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:#0e1518;color:#b7c3c5;font-size:10px}.dot{width:7px;height:7px;background:var(--amber);border-radius:50%;box-shadow:0 0 9px currentColor}.dot.live{background:var(--green)}.dot.bad{background:var(--red)}.btn{border-radius:10px;padding:10px 14px;font-size:11px;font-weight:850;letter-spacing:.01em}.btn.primary{background:var(--lime);color:#10150b}.btn.secondary{background:#172125;color:#e8f0ee;border:1px solid #29363b}.btn:disabled{opacity:.45;cursor:not-allowed}
+.shell{border:1px solid var(--line);background:linear-gradient(150deg,#11191d,#0b1114);border-radius:22px;overflow:hidden;box-shadow:0 24px 75px #0008}
+.mission{padding:17px 20px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}.mission h2{font-size:14px;letter-spacing:-.02em;margin:3px 0 0}.mission p{font-size:10px;line-height:1.5;color:var(--muted);margin:5px 0 0}.mission-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tag{font-size:9px;font-weight:850;letter-spacing:.08em;padding:7px 9px;border-radius:8px;background:#16211b;color:var(--lime);border:1px solid #34452b}.tag.warn{background:#211d13;color:var(--amber);border-color:#4f4124}.tag.bad{background:#211417;color:var(--red);border-color:#4c2a2d}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}.stat{padding:14px 17px;border-right:1px solid var(--line);min-width:0}.stat:last-child{border-right:0}.stat label{display:block;font-size:8px;letter-spacing:.15em;color:var(--muted);font-weight:900}.stat strong{display:block;font-size:18px;letter-spacing:-.04em;margin-top:7px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stat small{display:block;font-size:9px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.content{padding:16px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(290px,.85fr);gap:13px}
+.left,.right{display:grid;gap:13px;align-content:start;min-width:0}.section{border:1px solid var(--line);border-radius:15px;background:#0d1417;padding:14px;min-width:0}.secthead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.secthead h3{margin:0;font-size:11px;letter-spacing:.01em}.secthead span{color:var(--muted);font-size:9px}
+.pairgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pair{border:1px solid #263238;background:linear-gradient(145deg,#131d20,#0e1518);border-radius:13px;padding:13px;min-width:0}.pairtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.pairname{font-size:12px;font-weight:900;letter-spacing:.01em}.pairsub{font-size:9px;color:var(--muted);margin-top:4px}.signal{font-size:8px;font-weight:950;letter-spacing:.09em;padding:6px 8px;border-radius:7px;background:#17211b;color:var(--lime);white-space:nowrap}.signal.warn{background:#231f14;color:var(--amber)}.signal.bad{background:#251719;color:var(--red)}.price{font-size:24px;letter-spacing:-.06em;font-weight:780;margin:14px 0 2px;font-variant-numeric:tabular-nums}.pricefoot{display:flex;gap:10px;align-items:center;font-size:9px;color:var(--muted);flex-wrap:wrap}.up{color:var(--green)!important}.down{color:var(--red)!important}.pairmetrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:13px}.pm{padding:8px 9px;border-radius:9px;background:#10191c}.pm label{display:block;color:var(--muted);font-size:8px;letter-spacing:.1em;font-weight:850}.pm b{display:block;font-size:11px;margin-top:5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.trend{display:flex;align-items:center;gap:9px;margin-top:12px}.track{height:5px;border-radius:10px;background:#263237;flex:1;overflow:hidden}.track i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--teal),var(--lime));border-radius:10px}.score{font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:58px;text-align:right}
+.pools{display:grid;gap:7px}.poolrow{display:grid;grid-template-columns:minmax(0,1.3fr) .7fr .75fr .7fr;gap:8px;align-items:center;padding:9px 10px;border:1px solid #202c31;border-radius:9px;background:#0c1215;font-size:9px}.poolrow.head{background:transparent;border:0;padding:0 10px 2px;color:var(--muted);font-size:8px;letter-spacing:.1em;text-transform:uppercase}.poolpair{font-weight:850;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.poolpair small{display:block;font-weight:500;color:var(--muted);margin-top:3px}.poolval{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.verify{font-size:8px;color:var(--green);text-align:right}.verify.pending{color:var(--amber)}
+.cockpit{display:grid;gap:11px}.decision{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:11px;background:#152019;border:1px solid #2b3d2c}.decision strong{font-size:12px}.decision span{font-size:9px;color:var(--muted)}.explain{font-size:10px;color:#abb8b9;line-height:1.55}.readiness{display:grid;gap:8px}.ready{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #1d282c;font-size:9px}.ready:last-child{border-bottom:0}.ready span{color:var(--muted)}.ready b{font-size:9px;text-align:right}.ok{color:var(--green)}.warntext{color:var(--amber)}.badtext{color:var(--red)}
+.balances{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.balance{padding:10px;border:1px solid #202c31;background:#0a1114;border-radius:10px;min-width:0}.balance label{font-size:8px;color:var(--muted);letter-spacing:.12em;font-weight:900}.balance b{display:block;font-size:13px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}.balance small{font-size:8px;color:var(--muted);display:block;margin-top:3px}
+.gasbox{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-top:10px}.field label{display:block;font-size:8px;color:var(--muted);letter-spacing:.1em;font-weight:900;margin-bottom:6px}.field input{width:100%;min-width:0;background:#080e11;color:var(--text);border:1px solid #2a383d;border-radius:8px;padding:9px 10px;font-size:10px;outline:none}.field input:focus{border-color:#789e56}.tiny{font-size:8px;color:var(--muted);line-height:1.5;margin-top:8px}
+.activity{display:grid;gap:0}.activityrow{display:grid;grid-template-columns:64px 7px 1fr;gap:9px;padding:8px 0;border-bottom:1px solid #1c282c;font-size:9px;align-items:start}.activityrow:last-child{border-bottom:0}.activityrow time{font-variant-numeric:tabular-nums;color:var(--muted)}.activityrow i{width:6px;height:6px;border-radius:50%;background:var(--teal);margin-top:3px}.activityrow p{margin:0;color:#bac5c5;line-height:1.45}.foot{border-top:1px solid var(--line);padding:11px 16px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:8px}.foot strong{color:#b4c0bf;font-weight:700}.errorline{font-size:9px;line-height:1.45;color:var(--amber);margin-top:8px;min-height:12px}
+@media(max-width:960px){.content{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.stat:nth-child(3){border-right:0}.stat:nth-child(n+4){border-top:1px solid var(--line)}}
+@media(max-width:620px){.app{padding:10px}.top{align-items:flex-start;flex-direction:column}.topright{width:100%}.topright .btn{flex:1}.mission{padding:14px}.content{padding:10px}.pairgrid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:11px 12px}.stat:nth-child(2n){border-right:0}.stat:nth-child(3){border-right:1px solid var(--line)}.stat:nth-child(n+3){border-top:1px solid var(--line)}.stat strong{font-size:16px}.poolrow{grid-template-columns:minmax(0,1.1fr) .7fr .7fr}.poolrow>*:last-child{display:none}.poolrow.head>*:last-child{display:none}}
+
+.auto-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.auto-grid .field{min-width:0}
+.auto-grid input{width:100%;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 11px;outline:none}
+.auto-grid input:focus{border-color:var(--teal)}
+.automation-preview{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 13px;color:var(--text);font-size:12px;line-height:1.55;margin:10px 0}
+.profit-ladder{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px;background:#0d1315}
+.profit-ladder>b{display:block;font-size:11px;margin-bottom:9px;color:var(--lime)}
+.ladder-row{display:grid;grid-template-columns:1fr auto 1fr auto;gap:8px;align-items:center;font-size:11px;padding:5px 0;border-top:1px solid #1a2529}
+.ladder-row span{color:var(--muted)}.ladder-row strong{color:var(--green);white-space:nowrap}
+.auto-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.auto-actions .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+@media(max-width:640px){.auto-grid{grid-template-columns:1fr 1fr}.auto-actions .btn{flex:1 1 42%}.ladder-row{gap:5px;font-size:10px}}
+
+
+.auto-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.auto-actions .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+#startAutoBtn:disabled,#stopAutoBtn:disabled{opacity:.45;cursor:not-allowed}
+#autoState{font-size:10px;letter-spacing:.1em;color:var(--amber)}
+#autoState.armed{color:var(--green)}
+#autoPosition{white-space:pre-line;min-height:55px}
+
+</style>
+</head>
+<body>
+<div class="app">
+ <header class="top">
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · TWO-PAIR COMPOUNDING SYSTEM</div><h1>HUNTER X <span style="color:var(--lime)">1.3.3</span></h1><p>One live screen · adaptive momentum · PCOCK is trading quote asset · PLS reserved for gas</p></div></div>
+  <div class="topright">
+   <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
+   <button class="btn secondary" id="snapshotBtn">Copy live snapshot</button>
+   <button class="btn secondary" id="switchNetworkBtn" style="display:none">Switch to PulseChain</button>
+   <button class="btn primary" id="connectBtn">Connect wallet</button>
+  </div>
+ </header>
+ <main class="shell">
+  <section class="mission">
+   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>Only PNS/PCOCK and DEX/PCOCK pools are monitored. The screen stays live while the page is open.</p></div>
+   <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
+  </section>
+  <section class="stats">
+   <div class="stat"><label>PCOCK · TRADING INVENTORY</label><strong id="statPcock">—</strong><small id="statPcockSub">Wallet not connected</small></div>
+   <div class="stat"><label>PLS · GAS ONLY</label><strong id="statPls">—</strong><small id="statGasSub">Reserve protection inactive</small></div>
+   <div class="stat"><label>STRONGEST PAIR</label><strong id="statLeader">—</strong><small id="statLeaderSub">Collecting market samples</small></div>
+   <div class="stat"><label>ADAPTIVE TARGET</label><strong id="statTarget">—</strong><small>Indicative target extension · not a fill</small></div>
+   <div class="stat"><label>LAST MARKET UPDATE</label><strong id="statUpdated">—</strong><small id="statFeedAge">Waiting for first response</small></div>
+  </section>
+  <div class="content">
+   <div class="left">
+    <section class="section">
+     <div class="secthead"><h3>Two markets · live intelligence</h3><span id="pairFeedState">DexScreener · PulseChain</span></div>
+     <div class="pairgrid">
+      <article class="pair" id="pairPns">
+       <div class="pairtop"><div><div class="pairname">PNS <span style="color:var(--muted)">/</span> PCOCK</div><div class="pairsub" id="pnsPoolSub">Searching exact pair pools…</div></div><span class="signal warn" id="pnsSignal">FORMING</span></div>
+       <div class="price" id="pnsPrice">—</div><div class="pricefoot"><span id="pnsUsdChange">—</span><span id="pnsMarketCap">MCap —</span></div>
+       <div class="pairmetrics">
+        <div class="pm"><label>LIQUIDITY</label><b id="pnsLiquidity">—</b></div><div class="pm"><label>5M VOLUME</label><b id="pnsVolume">—</b></div><div class="pm"><label>5M TXNS</label><b id="pnsTxns">—</b></div>
+        <div class="pm"><label>1M MOVE</label><b id="pns1m">—</b></div><div class="pm"><label>5M MOVE</label><b id="pns5m">—</b></div><div class="pm"><label>15M MOVE</label><b id="pns15m">—</b></div>
+       </div>
+       <div class="trend"><div class="track"><i id="pnsScoreBar"></i></div><div class="score" id="pnsScore">Trend —</div></div>
+      </article>
+      <article class="pair" id="pairDex">
+       <div class="pairtop"><div><div class="pairname">DEX <span style="color:var(--muted)">/</span> PCOCK</div><div class="pairsub" id="dexPoolSub">Searching exact pair pools…</div></div><span class="signal warn" id="dexSignal">FORMING</span></div>
+       <div class="price" id="dexPrice">—</div><div class="pricefoot"><span id="dexUsdChange">—</span><span id="dexMarketCap">MCap —</span></div>
+       <div class="pairmetrics">
+        <div class="pm"><label>LIQUIDITY</label><b id="dexLiquidity">—</b></div><div class="pm"><label>5M VOLUME</label><b id="dexVolume">—</b></div><div class="pm"><label>5M TXNS</label><b id="dexTxns">—</b></div>
+        <div class="pm"><label>1M MOVE</label><b id="dex1m">—</b></div><div class="pm"><label>5M MOVE</label><b id="dex5m">—</b></div><div class="pm"><label>15M MOVE</label><b id="dex15m">—</b></div>
+       </div>
+       <div class="trend"><div class="track"><i id="dexScoreBar"></i></div><div class="score" id="dexScore">Trend —</div></div>
+      </article>
+     </div>
+     <div class="errorline" id="marketError"></div>
+    </section>
+    <section class="section">
+     <div class="secthead"><h3>Exact pool map</h3><span id="poolCount">0 matching pools</span></div>
+     <div class="pools">
+      <div class="poolrow head"><span>Pair / venue</span><span class="poolval">Liquidity</span><span class="poolval">5m volume</span><span class="poolval">Contract</span></div>
+      <div id="poolRows"><div class="tiny">Waiting for exact PNS/PCOCK and DEX/PCOCK pools.</div></div>
+     </div>
+    </section>
+    <section class="section">
+     <div class="secthead"><h3>Engine activity</h3><span id="activityMeta">Live feed · latest events</span></div>
+     <div class="activity" id="activityRows"><div class="tiny">Starting market and wallet observers.</div></div>
+    </section>
+   </div>
+   <aside class="right">
+    <section class="section">
+     <div class="secthead"><h3>What the engine is doing</h3><span id="enginePhase">BOOT</span></div>
+     <div class="cockpit">
+      <div class="decision"><div><strong id="decisionTitle">Mapping both pools</strong><div style="margin-top:4px"><span id="decisionSub">Waiting for live price and flow samples</span></div></div><span class="tag warn" id="decisionMode">OBSERVE</span></div>
+      <div class="explain" id="decisionExplain">The engine is collecting exact pair liquidity, token prices, short-horizon momentum and transaction pressure. It does not infer profitable fills from token price changes alone.</div>
+      <div class="readiness">
+       <div class="ready"><span>Best PCOCK rotation candidate</span><b id="readyCandidate">FORMING</b></div>
+       <div class="ready"><span>Momentum / acceleration</span><b id="readyMomentum">FORMING</b></div>
+       <div class="ready"><span>Liquidity / activity gate</span><b id="readyLiquidity">CHECKING</b></div>
+       <div class="ready"><span>Pool token order verification</span><b id="readyPool">CHECKING</b></div>
+      </div>
+     </div>
+    </section>
+    <section class="section">
+     <div class="secthead"><h3>Connected wallet</h3><span id="walletState">NOT CONNECTED</span></div>
+     <div class="balances">
+      <div class="balance"><label>PCOCK · QUOTE ASSET</label><b id="balPcock">—</b><small id="balPcockUsd">Connect wallet to read balance</small></div>
+      <div class="balance"><label>PNS</label><b id="balPns">—</b><small>Target inventory</small></div>
+      <div class="balance"><label>DEX</label><b id="balDex">—</b><small>Target inventory</small></div>
+      <div class="balance"><label>PLS · GAS ONLY</label><b id="balPls">—</b><small id="balPlsReserve">Reserve not checked</small></div>
+     </div>
+     <div class="gasbox">
+      <div class="field"><label>PROTECTED GAS RESERVE · PLS</label><input id="gasReserve" type="number" min="0" step="1000" value="250000"></div>
+      <button class="btn secondary" id="refreshWalletBtn">Refresh</button>
+     </div>
+     <div class="tiny">The reserve is a protected PLS gas floor. PLS is never traded. PCOCK is the only entry / exit asset for the two target pairs.</div>
+     <div class="errorline" id="walletError"></div>
+    </section>
+    <section class="section">
+     <div class="secthead"><h3>Execution readiness</h3><span>Safety / route checks</span></div>
+     <div class="readiness">
+      <div class="ready"><span>Wallet account access</span><b id="gateWallet" class="warntext">NOT CONNECTED</b></div>
+      <div class="ready"><span>PulseChain · chain 369</span><b id="gateChain" class="warntext">NOT VERIFIED</b></div>
+      <div class="ready"><span>PLS above protected reserve</span><b id="gateGas" class="warntext">NOT CHECKED</b></div>
+      <div class="ready"><span>Exact pair pools</span><b id="gatePair" class="warntext">NOT VERIFIED</b></div>
+      <div class="ready"><span>Liberty V3 router / factory</span><b id="gateRouter" class="warntext">CHECKING</b></div>
+      <div class="ready"><span>Quoter / live pool fee route</span><b id="gateQuoter" class="warntext">CHECKING</b></div>
+      <div class="ready"><span>Signing mode</span><b class="warntext">WALLET CONFIRMATION</b></div>
+     </div>
+     <div class="errorline">Wallet-confirmed automation only. Each approval and swap is sent to your connected wallet for its own confirmation. The browser does not store keys or sign silently; fully unattended execution requires a separate restricted signer.</div>
+    </section>
+    <section class="section">
+     <div class="secthead"><h3>Compounding profile</h3><span id="strategyStatus">DRAFT · PAPER ONLY</span></div>
+     <div class="tiny">Aggressive research preset · PCOCK funds entries and receives exits · PLS remains gas-only. Settings save in this browser; they do not authorize trades.</div>
+     <div class="auto-grid">
+      <div class="field"><label>PCOCK per entry · % of available</label><input id="strategyEntryPct" type="number" min="0.5" max="10" step="0.5" value="3"></div>
+      <div class="field"><label>Max deployment · % of current PCOCK</label><input id="strategyMaxExposurePct" type="number" min="3" max="70" step="1" value="20"></div>
+      <div class="field"><label>Minimum pool liquidity · USD</label><input id="strategyMinLiquidity" type="number" min="1000" max="10000000" step="500" value="1500"></div>
+      <div class="field"><label>Minimum 5m turnover · % of liquidity</label><input id="strategyMinTurnover" type="number" min="0" max="25" step="0.05" value="0.05"></div>
+      <div class="field"><label>Minimum trend score</label><input id="strategyMinScore" type="number" min="50" max="95" step="1" value="50"></div>
+      <div class="field"><label>Maximum slippage · %</label><input id="strategyMaxSlippage" type="number" min="0.1" max="5" step="0.05" value="1.25"></div>
+     </div>
+     <div class="automation-preview" id="strategyPreview">Waiting for live pair data and wallet balance.</div>
+     <div class="profit-ladder">
+      <b>One-position rinse / repeat rule</b>
+      <div class="ladder-row"><span>Entry</span><strong>3% PCOCK base</strong><span>Exit</span><strong>+5% net quote</strong></div>
+      <div class="tiny">Buy the stronger of PNS/PCOCK or DEX/PCOCK using 5m quote volume plus upward movement. Hold the tracked lot until a fresh on-chain sell quote, after slippage allowance, guarantees at least 105% of the actual PCOCK spent. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
+     </div>
+     <div class="auto-actions">
+      <button class="btn primary" id="saveStrategyBtn">Save profile</button>
+      <button class="btn secondary" id="resetStrategyBtn">Reset draft</button>
+      <a class="btn secondary" href="https://dex.libertyswap.finance/" target="_blank" rel="noopener noreferrer">Open Liberty DEX Pro ↗</a>
+     </div>
+     <div class="tiny">HUNTER X submits wallet-confirmed Liberty V3 spot swaps only after live router, factory, pool and quote checks pass. Never paste a seed phrase or private key into this page.</div>
+    </section>
+    <section class="section">
+     <div class="secthead"><h3>5% wallet-confirmed autopilot</h3><span id="autoState">OFF</span></div>
+     <div class="tiny">One open position at a time. Selects the strongest volume / positive-momentum candidate, buys from PCOCK, and monitors a live sell quote for a 5% PCOCK gain. The page must remain open, and each wallet transaction must be confirmed.</div>
+     <div class="automation-preview" id="autoPosition">No open HUNTER X position.</div>
+     <div class="auto-actions">
+      <button class="btn primary" id="startAutoBtn">Start 5% autopilot</button>
+      <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
+     </div>
+     <div class="tiny">Each exact-token approval and swap triggers a separate wallet confirmation. Starting automation authorizes HUNTER X to request those wallet popups as signals occur; it does not grant silent signing. Stop prevents new requests, but cannot cancel a transaction already submitted.</div>
+    </section>
+   </aside>
+  </div>
+  <footer class="foot"><span><strong>HUNTER X 1.3.3</strong> · PNS/PCOCK + DEX/PCOCK only · market polling continues while this page is open</span><span id="footerStatus">No secrets stored · read-only wallet observer</span></footer>
+ </main>
+</div>
+<script>
+(function(){
+"use strict";
+const CHAIN=369;
+const RPC_URL="https://pulsechain-rpc.publicnode.com";
+const DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/";
+const TOKENS={
+ PNS:{address:"0x1e0bbbd12207279fa8e6919ef27139849022032e",symbol:"PNS"},
+ DEX:{address:"0x4570ec29744701ec3d09fd54fa7538c7a27df30c",symbol:"DEX"},
+ PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"}
+};
+const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.PNS,TOKENS.DEX];
+// Runtime-verified Liberty Swap V3 deployment on PulseChain.
+const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
+const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
+const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
+const LIBERTY_FEE_TIERS=[100,500,2500,10000];
+const TAKE_PROFIT_BPS=10500;
+const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
+const $=id=>document.getElementById(id);
+const state={
+ running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,
+ lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
+ pairs:{PNS:[],DEX:[]},history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
+ gasReserve:250000,activity:[],updatedAt:null,
+ routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
+ position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null
+};
+const STRATEGY_DEFAULTS={entryPct:3,maxExposurePct:20,minLiquidity:1500,minTurnoverPct:0.05,minScore:50,maxSlippagePct:1.25};
+const strategy={...STRATEGY_DEFAULTS};
+let strategySaved=false;
+function validAddress(v){return /^0x[a-fA-F0-9]{40}$/.test(String(v||""));}
+function short(v){return v?String(v).slice(0,6)+"…"+String(v).slice(-4):"—";}
+function num(v){const n=Number(v);return Number.isFinite(n)?n:null;}
+function fmtMoney(v,d=0){const n=num(v);return n===null?"—":n<0?"-$"+Math.abs(n).toLocaleString("en-US",{maximumFractionDigits:d}):"$"+n.toLocaleString("en-US",{maximumFractionDigits:d});}
+function fmtPct(v){const n=num(v);return n===null?"—":(n>0?"+":"")+n.toFixed(2)+"%";}
+function fmtQty(v,d=4){const n=num(v);return n===null?"—":n.toLocaleString("en-US",{maximumFractionDigits:d});}
+function setText(id,v){const e=$(id);if(e)e.textContent=v;}
+function setClass(id,c){const e=$(id);if(e)e.className=c;}
+function log(msg,kind){
+ state.activity.unshift({at:Date.now(),msg:String(msg),kind:kind||"info"});
+ state.activity=state.activity.slice(0,8);renderActivity();
+}
+function renderActivity(){
+ const e=$("activityRows");if(!e)return;
+ e.innerHTML=state.activity.map(x=>{
+  const t=new Date(x.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  return "<div class='activityrow'><time>"+t+"</time><i style='background:"+(x.kind==="bad"?"var(--red)":x.kind==="warn"?"var(--amber)":"var(--teal)")+"'></i><p>"+escapeHtml(x.msg)+"</p></div>";
+ }).join("")||"<div class='tiny'>No events yet.</div>";
+}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function fetchTimed(url,timeout=8500){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),timeout);
+ try{const r=await fetch(url,{cache:"no-store",signal:ctl.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json();}
+ finally{clearTimeout(t);}
+}
+function rpcPayload(method,params){return {jsonrpc:"2.0",id:1,method,params};}
+async function publicRpc(method,params,timeout=7000){
+ const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),timeout);
+ try{
+  const r=await fetch(RPC_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rpcPayload(method,params)),signal:ctl.signal});
+  if(!r.ok)throw new Error("RPC HTTP "+r.status);
+  const j=await r.json();if(j.error)throw new Error(j.error.message||"RPC error");
+  return j.result;
+ }finally{clearTimeout(t);}
+}
+
+function wordHex(v){return BigInt(v).toString(16).padStart(64,"0");}
+function addressWord(a){if(!validAddress(a))throw new Error("Invalid contract address.");return String(a).toLowerCase().slice(2).padStart(64,"0");}
+function decodedAddress(v){const h=String(v||"0x").replace(/^0x/,"");if(h.length<40)throw new Error("Invalid address return data.");return "0x"+h.slice(-40).toLowerCase();}
+function decimalUnits(value,decimals){
+ const s=String(value);if(!/^\d+(\.\d+)?$/.test(s))throw new Error("Invalid decimal amount.");
+ const parts=s.split("."),whole=BigInt(parts[0]),frac=(parts[1]||"").slice(0,decimals).padEnd(decimals,"0");
+ return whole*(10n**BigInt(decimals))+BigInt(frac||"0");
+}
+function tokenBySymbol(symbol){const t=TOKENS[symbol];if(!t)throw new Error("Unknown token "+symbol);return t;}
+async function tokenDecimals(symbol){
+ if(Number.isInteger(state.tokenMeta[symbol]))return state.tokenMeta[symbol];
+ const t=tokenBySymbol(symbol);
+ const raw=await publicRpc("eth_call",[{to:t.address,data:"0x313ce567"},"latest"],7000);
+ const d=Number(fromHex(raw));if(!Number.isInteger(d)||d<0||d>36)throw new Error("Invalid "+symbol+" decimals.");
+ state.tokenMeta[symbol]=d;return d;
+}
+async function rawTokenBalance(symbol,owner){
+ const t=tokenBySymbol(symbol);
+ const raw=await publicRpc("eth_call",[{to:t.address,data:"0x70a08231"+addressWord(owner)},"latest"],7000);
+ return fromHex(raw);
+}
+async function verifyLibertyRouter(){
+ state.routerVerified={ok:false,checkedAt:Date.now(),error:"Checking code and factory bindings"};
+ try{
+  const [factoryCode,routerCode,quoterCode,routerFactory,quoterFactory]=await Promise.all([
+   publicRpc("eth_getCode",[LIBERTY_FACTORY,"latest"],7000),
+   publicRpc("eth_getCode",[LIBERTY_ROUTER,"latest"],7000),
+   publicRpc("eth_getCode",[LIBERTY_QUOTER,"latest"],7000),
+   publicRpc("eth_call",[{to:LIBERTY_ROUTER,data:"0xc45a0155"},"latest"],7000),
+   publicRpc("eth_call",[{to:LIBERTY_QUOTER,data:"0xc45a0155"},"latest"],7000)
+  ]);
+  const rf=decodedAddress(routerFactory),qf=decodedAddress(quoterFactory);
+  const ok=[factoryCode,routerCode,quoterCode].every(x=>typeof x==="string"&&x.length>10&&x!=="0x")&&
+   rf===LIBERTY_FACTORY.toLowerCase()&&qf===LIBERTY_FACTORY.toLowerCase();
+  state.routerVerified={ok,checkedAt:Date.now(),factory:LIBERTY_FACTORY,router:LIBERTY_ROUTER,quoter:LIBERTY_QUOTER,
+   routerFactory:rf,quoterFactory:qf,error:ok?null:"Code missing or router/quoter factory() did not match the configured Liberty factory."};
+ }catch(e){state.routerVerified={ok:false,checkedAt:Date.now(),error:String(e.message||e).slice(0,160)};}
+ renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);
+ if(state.routerVerified.ok)log("Liberty V3 router + Quoter verified against factory on PulseChain.","good");
+ else log("Liberty V3 execution route not verified · "+state.routerVerified.error,"warn");
+ return state.routerVerified;
+}
+async function quoteExactInput(metric,tokenInSymbol,tokenOutSymbol,amountIn){
+ if(!state.routerVerified.ok)throw new Error("Liberty router / quoter not verified.");
+ const v=state.verified[metric.key];
+ if(!v||!v.ok||!Number.isInteger(v.fee))throw new Error("The exact pair is not factory-verified.");
+ const input=tokenBySymbol(tokenInSymbol).address,output=tokenBySymbol(tokenOutSymbol).address;
+ const data="0xc6a5026a"+addressWord(input)+addressWord(output)+wordHex(amountIn)+wordHex(v.fee)+wordHex(0);
+ const result=await publicRpc("eth_call",[{to:LIBERTY_QUOTER,data},"latest"],9000);
+ const h=String(result||"0x").replace(/^0x/,"");
+ if(h.length<64)throw new Error("Quoter returned incomplete data.");
+ const amountOut=BigInt("0x"+h.slice(0,64));
+ if(amountOut<=0n)throw new Error("Quoter returned zero output.");
+ return {amountOut,fee:v.fee,pairAddress:metric.pair.pairAddress};
+}
+async function waitForReceipt(hash){
+ for(let i=0;i<90;i++){
+  const receipt=await publicRpc("eth_getTransactionReceipt",[hash],8000);
+  if(receipt){
+   if(String(receipt.status).toLowerCase()!=="0x1")throw new Error("Transaction reverted: "+hash);
+   return receipt;
+  }
+  await new Promise(resolve=>setTimeout(resolve,2000));
+ }
+ throw new Error("Transaction was submitted but no receipt arrived within 3 minutes: "+hash);
+}
+async function submitWalletTransaction(to,data,label){
+ if(!state.autoArmed)throw new Error("Autopilot stopped before transaction submission.");
+ if(!state.address||!state.provider||Number(state.chainId)!==CHAIN)throw new Error("Wallet is not connected to PulseChain 369.");
+ const tx={from:state.address,to,data,value:"0x0"};
+ const gasEstimate=fromHex(await publicRpc("eth_estimateGas",[tx],10000));
+ if(gasEstimate<=0n)throw new Error("Gas estimation failed.");
+ const gasLimit=(gasEstimate*125n)/100n;
+ const gasPrice=fromHex(await publicRpc("eth_gasPrice",[],7000));
+ const native=fromHex(await callWallet("eth_getBalance",[state.address,"latest"]));
+ const reserve=decimalUnits(String(state.gasReserve),18);
+ const expectedGasCost=(gasLimit*gasPrice*125n)/100n;
+ if(native<reserve+expectedGasCost)throw new Error("PLS available above the protected reserve is insufficient for this transaction.");
+ tx.gas="0x"+gasLimit.toString(16);
+ const hash=await callWallet("eth_sendTransaction",[tx]);
+ log(label+" submitted · "+String(hash).slice(0,14)+"…","info");
+ const receipt=await waitForReceipt(hash);
+ log(label+" confirmed · "+String(hash).slice(0,14)+"…","good");
+ return {hash,receipt};
+}
+async function ensureExactAllowance(symbol,amount){
+ const token=tokenBySymbol(symbol),owner=state.address;
+ const raw=await publicRpc("eth_call",[{to:token.address,data:"0xdd62ed3e"+addressWord(owner)+addressWord(LIBERTY_ROUTER)},"latest"],7000);
+ if(fromHex(raw)>=amount)return;
+ if(!state.autoArmed)throw new Error("Autopilot stopped before token approval.");
+ const data="0x095ea7b3"+addressWord(LIBERTY_ROUTER)+wordHex(amount);
+ await submitWalletTransaction(token.address,data,"Approve "+symbol+" exact amount");
+ const check=await publicRpc("eth_call",[{to:token.address,data:"0xdd62ed3e"+addressWord(owner)+addressWord(LIBERTY_ROUTER)},"latest"],7000);
+ if(fromHex(check)<amount)throw new Error(symbol+" allowance did not update after approval.");
+}
+async function swapExactInput(metric,tokenInSymbol,tokenOutSymbol,amountIn,amountOutMinimum,label){
+ if(!state.autoArmed)throw new Error("Autopilot stopped before swap.");
+ const v=state.verified[metric.key];if(!v||!v.ok)throw new Error("Exact pool is not verified.");
+ const data="0x414bf389"+
+  addressWord(tokenBySymbol(tokenInSymbol).address)+
+  addressWord(tokenBySymbol(tokenOutSymbol).address)+
+  wordHex(v.fee)+
+  addressWord(state.address)+
+  wordHex(Math.floor(Date.now()/1000)+180)+
+  wordHex(amountIn)+
+  wordHex(amountOutMinimum)+
+  wordHex(0);
+ await ensureExactAllowance(tokenInSymbol,amountIn);
+ if(!state.autoArmed)throw new Error("Autopilot stopped after approval; swap not submitted.");
+ // Re-quote immediately before the swap; the caller provides the strict minimum.
+ const tx=await submitWalletTransaction(LIBERTY_ROUTER,data,label);
+ return tx;
+}
+function persistPosition(){
+ try{
+  if(state.position)localStorage.setItem("hunterx_position_v133",JSON.stringify(state.position));
+  else localStorage.removeItem("hunterx_position_v133");
+ }catch(e){state.positionError="Position storage unavailable. Keep this page open and copy the trade snapshot.";log(state.positionError,"warn");}
+}
+function loadPosition(){
+ try{
+  const p=JSON.parse(localStorage.getItem("hunterx_position_v133")||"null");
+  if(p&&["PNS","DEX"].includes(p.target)&&validAddress(p.owner)&&/^\d+$/.test(String(p.amountRaw))&&/^\d+$/.test(String(p.costPcockRaw))&&BigInt(p.amountRaw)>0n&&BigInt(p.costPcockRaw)>0n)state.position=p;
+ }catch(e){state.positionError="Saved position could not be parsed; check wallet holdings manually."; }
+}
+function chooseLeader(){
+ const markets=["PNS","DEX"].map(t=>bestMetric(t)).filter(Boolean)
+  .filter(m=>m.eligible&&state.verified[m.key]&&state.verified[m.key].ok&&automationMarketCheck(m).pass);
+ if(!markets.length)return null;
+ const maxVol=Math.max(...markets.map(m=>m.volume5m),0.000001);
+ return markets.map(m=>{
+  const volumeStrength=m.volume5m/maxVol;
+  const trendStrength=Math.max(0,Math.min(1,(Math.max(0,m.r1||0)*0.18)+(Math.max(0,m.r5||0)*0.045)));
+  const buyPressure=m.pressure===null?0.5:m.pressure;
+  const score=volumeStrength*0.60+trendStrength*0.25+buyPressure*0.15;
+  const maxScoreBoost=1+Math.max(0,Math.min(0.5,trendStrength*0.5));
+  return {m,score,sizeBoost:maxScoreBoost,volumeLeader:m.volume5m===maxVol,upward:(m.r1||0)>0||(m.r5||0)>0};
+ }).filter(x=>x.volumeLeader||x.upward).sort((a,b)=>b.score-a.score)[0]||null;
+}
+function renderAutoPanel(){
+ const status=$("autoState");
+ if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · WALLET CONFIRMS":"OFF";status.className=state.autoArmed?"armed":"";}
+ const start=$("startAutoBtn"),stop=$("stopAutoBtn");
+ if(start)start.disabled=state.autoArmed||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ if(stop)stop.disabled=!state.autoArmed;
+ const panel=$("autoPosition");
+ if(!panel)return;
+ if(state.position){
+  const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
+  panel.textContent="OPEN POSITION · "+p.target+"/PCOCK\nTracked: "+fmtQty(Number(formatUnits(BigInt(p.amountRaw),state.tokenMeta[p.target]??18)),4)+" "+p.target+
+   "\nActual PCOCK cost: "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+
+   "\nMinimum exit proceeds: "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK (5% above cost)"+
+   (p.owner.toLowerCase()===String(state.address||"").toLowerCase()?"":"\nWALLET MISMATCH · automation paused");
+ }else{
+  const winner=chooseLeader();
+  panel.textContent=winner?"LEADER · "+winner.m.target+"/PCOCK · rank "+winner.score.toFixed(3)+"\n5m volume "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5)+"\nIndicative entry size "+(state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK*strategy.entryPct/100*winner.sizeBoost,4)+" PCOCK":"connect wallet to size"):
+   "No verified volume / upward-momentum leader yet. Waiting for pair activity and canonical V3 pool checks.";
+ }
+}
+
+function fromHex(h){try{return BigInt(h||"0x0");}catch(e){return 0n;}}
+function padAddress(a){return String(a).toLowerCase().replace(/^0x/,"").padStart(64,"0");}
+function formatUnits(raw,decimals,maxDecimals){
+ const v=typeof raw==="bigint"?raw:BigInt(raw||0),d=Math.max(0,Math.min(36,Number(decimals)||0));
+ const neg=v<0n?"-":"",abs=v<0n?-v:v,base=10n**BigInt(d);
+ const whole=(abs/base).toString();
+ let fraction=d?(abs%base).toString().padStart(d,"0"):"";
+ const keep=Math.max(0,Math.min(d,Number.isInteger(maxDecimals)?maxDecimals:5));
+ fraction=fraction.slice(0,keep).replace(/0+$/,"");
+ return neg+Number(whole).toLocaleString("en-US")+(fraction?"."+fraction:"");
+}
+function parseTokenMeta(j){
+ const attrs=j&&j.baseToken||{};
+ return attrs;
+}
+function targetPair(row,target){
+ const b=String(row.baseToken&&row.baseToken.address||"").toLowerCase();
+ const q=String(row.quoteToken&&row.quoteToken.address||"").toLowerCase();
+ const targetAddress=TOKENS[target].address.toLowerCase(),pcock=TOKENS.PCOCK.address.toLowerCase();
+ return (b===targetAddress&&q===pcock)||(q===targetAddress&&b===pcock);
+}
+function targetPriceInfo(p,target){
+ const b=String(p.baseToken&&p.baseToken.address||"").toLowerCase();
+ const targetAddress=TOKENS[target].address.toLowerCase(),pcock=TOKENS.PCOCK.address.toLowerCase();
+ const px=num(p.priceUsd),native=num(p.priceNative);
+ if(px===null||px<=0)return {targetUsd:null,pcockUsd:null};
+ if(b===targetAddress)return {targetUsd:px,pcockUsd:native&&native>0?px/native:null};
+ if(b===pcock&&native&&native>0)return {targetUsd:px/native,pcockUsd:px};
+ return {targetUsd:null,pcockUsd:null};
+}
+function getMarketCap(p,target){
+ const base=String(p.baseToken&&p.baseToken.address||"").toLowerCase();
+ if(base!==TOKENS[target].address.toLowerCase())return null;
+ const x=num(p.marketCap);return x!==null&&x>0?x:null;
+}
+function calcReturn(hist,seconds,now){
+ const target=now-seconds*1000;
+ let prior=null;
+ for(let i=hist.length-1;i>=0;i--){if(hist[i].at<=target){prior=hist[i];break;}}
+ if(!prior||!(prior.price>0)||target-prior.at>Math.max(45000,seconds*0.55))return null;
+ const latest=hist[hist.length-1];if(!latest||!(latest.price>0))return null;
+ return (latest.price/prior.price-1)*100;
+}
+function pairMetrics(p,target){
+ const key=String(p.pairAddress||"").toLowerCase(),hist=state.history[key]||[],now=Date.now();
+ const local1=calcReturn(hist,60,now),local5=calcReturn(hist,300,now),local15=calcReturn(hist,900,now);
+ const ch=p.priceChange||{},r1=local1,r5=num(ch.m5)!==null?num(ch.m5):local5,r15=local15;
+ const liq=num(p.liquidity&&p.liquidity.usd)||0,vol=num(p.volume&&p.volume.m5)||0;
+ const tx=p.txns&&p.txns.m5||{},buys=num(tx.buys)||0,sells=num(tx.sells)||0,total=buys+sells;
+ const pressure=total?buys/total:null,turnover=liq>0?vol/liq:0;
+ const score=Math.max(0,Math.min(100,50+
+  (r1===null?0:Math.max(-7,Math.min(7,r1))*2.4)+
+  (r5===null?0:Math.max(-15,Math.min(15,r5))*.75)+
+  (r15===null?0:Math.max(-20,Math.min(20,r15))*.18)+
+  (pressure===null?0:(pressure-.5)*26)+Math.min(10,turnover*150)));
+ const acceleration=r1!==null&&r5!==null?r1-r5/5:null;
+ const targetPct=Math.max(2,Math.min(15,2+
+  Math.max(0,r1||0)*.75+Math.max(0,r5||0)*.42+
+  Math.max(0,r15||0)*.05+Math.max(0,(pressure||.5)-.52)*7+
+  Math.max(0,turnover-.02)*3));
+ const targetPrice=targetPriceInfo(p,target);
+ const mcap=getMarketCap(p,target);
+ const capKnown=mcap!==null;
+ const eligible=liq>=1500&&vol>0&&total>=1&&targetPrice.targetUsd>0;
+ let signal="OBSERVE",reason="Waiting for measurable volume or price movement.";
+ if(liq<1500)reason="Pool liquidity below the $1,500 floor.";
+ else if(vol<=0||total<1)reason="No meaningful five-minute activity yet.";
+ else if(score>=78&&r1!==null&&r1>0&&r5!==null&&r5>0&&(pressure||0)>=.55){signal="SURGE";reason="High short-horizon momentum with buy-side activity.";}
+ else if((r1!==null&&r1>0)||(r5!==null&&r5>0)){signal="BUILD";reason="Positive short-horizon movement; compare five-minute volume against the other pair.";}
+ else if(eligible){signal="WATCH";reason="Volume is present; awaiting a positive move or stronger relative volume.";}
+ return {key,target,price:targetPrice.targetUsd,pcockPrice:targetPrice.pcockUsd,marketCap:mcap,liquidity:liq,volume5m:vol,buys,sells,txns:total,pressure,turnover,r1,r5,r15,score,acceleration,targetPct,eligible,signal,reason,pair:p};
+}
+function normalizePairRows(raw,target){
+ const unique=new Map();
+ (Array.isArray(raw)?raw:[]).forEach(p=>{
+  if(!p||!validAddress(p.pairAddress)||String(p.chainId||"pulsechain").toLowerCase()!=="pulsechain"||!targetPair(p,target))return;
+  const key=String(p.pairAddress).toLowerCase(),price=targetPriceInfo(p,target);
+  const old=unique.get(key);
+  const row=Object.assign({},p,{targetSymbol:target,targetPriceUsd:price.targetUsd,pcockPriceUsd:price.pcockUsd,
+   targetMarketCapUsd:getMarketCap(p,target),poolVerified:state.verified[key]||"PENDING"});
+  if(!old||Number(row.liquidity&&row.liquidity.usd||0)>Number(old.liquidity&&old.liquidity.usd||0))unique.set(key,row);
+ });
+ return Array.from(unique.values()).sort((a,b)=>Number(b.liquidity&&b.liquidity.usd||0)-Number(a.liquidity&&a.liquidity.usd||0));
+}
+async function verifyPool(p,target){
+ const key=String(p.pairAddress).toLowerCase();
+ if(state.verified[key]&&state.verified[key].checkedAt>Date.now()-1800000)return state.verified[key];
+ try{
+  const [code,t0,t1,poolFactory,feeRaw,liquidityRaw]=await Promise.all([
+   publicRpc("eth_getCode",[p.pairAddress,"latest"],7000),
+   publicRpc("eth_call",[{to:p.pairAddress,data:"0x0dfe1681"},"latest"],7000),
+   publicRpc("eth_call",[{to:p.pairAddress,data:"0xd21220a7"},"latest"],7000),
+   publicRpc("eth_call",[{to:p.pairAddress,data:"0xc45a0155"},"latest"],7000),
+   publicRpc("eth_call",[{to:p.pairAddress,data:"0xddca3f43"},"latest"],7000),
+   publicRpc("eth_call",[{to:p.pairAddress,data:"0x1a686502"},"latest"],7000)
+  ]);
+  const a0=decodedAddress(t0),a1=decodedAddress(t1),f=decodedAddress(poolFactory);
+  const fee=Number(fromHex(feeRaw)),liquidity=fromHex(liquidityRaw);
+  const expected=[TOKENS[target].address.toLowerCase(),TOKENS.PCOCK.address.toLowerCase()].sort();
+  const actual=[a0,a1].sort();
+  const factoryPoolData="0x1698ee82"+addressWord(a0)+addressWord(a1)+wordHex(fee);
+  const canonical=decodedAddress(await publicRpc("eth_call",[{to:LIBERTY_FACTORY,data:factoryPoolData},"latest"],7000));
+  const ok=!!code&&code!=="0x"&&code.length>10&&actual[0]===expected[0]&&actual[1]===expected[1]&&
+   f===LIBERTY_FACTORY.toLowerCase()&&LIBERTY_FEE_TIERS.includes(fee)&&canonical===key&&liquidity>0n;
+  state.verified[key]={ok,routeOk:ok,checkedAt:Date.now(),token0:a0,token1:a1,factory:f,fee,liquidityRaw:String(liquidity),
+   error:ok?null:"Pool token pair, factory, fee tier, canonical getPool result or liquidity check failed."};
+ }catch(e){state.verified[key]={ok:false,routeOk:false,checkedAt:Date.now(),error:String(e.message||e).slice(0,150)};}
+ return state.verified[key];
+}
+async function pollMarkets(){
+ if(state.marketBusy)return;state.marketBusy=true;
+ try{
+  const results=await Promise.all([
+   fetchTimed(DEX_API+TOKENS.PNS.address),
+   fetchTimed(DEX_API+TOKENS.DEX.address)
+  ]);
+  const now=Date.now(),next={PNS:[],DEX:[]};
+  next.PNS=normalizePairRows(results[0],"PNS");
+  next.DEX=normalizePairRows(results[1],"DEX");
+  for(const target of ["PNS","DEX"]){
+   next[target].forEach(p=>{
+    const key=String(p.pairAddress).toLowerCase();
+    const hist=state.history[key]||(state.history[key]=[]);
+    if(Number(p.targetPriceUsd)>0){
+     const last=hist[hist.length-1];
+     if(!last||now-last.at>=9000)hist.push({at:now,price:Number(p.targetPriceUsd)});
+     if(hist.length>900)hist.splice(0,hist.length-900);
+    }
+   });
+  }
+  state.pairs=next;state.lastMarketAt=now;state.updatedAt=now;state.lastMarketError=null;
+  renderAll();
+  state.historyPersistCounter++;
+  if(state.historyPersistCounter%5===0)persistMarketHistory();
+  const verifyList=[];
+  ["PNS","DEX"].forEach(t=>next[t].slice(0,3).forEach(p=>verifyList.push({p,target:t})));
+  Promise.all(verifyList.map(x=>verifyPool(x.p,x.target))).then(()=>{renderAll();if(state.autoArmed)runAutoCycle();}).catch(()=>{});
+  const count=next.PNS.length+next.DEX.length;
+  if(count)log("Market refresh · "+next.PNS.length+" PNS/PCOCK pools · "+next.DEX.length+" DEX/PCOCK pools","info");
+  else log("No exact target/PCOCK pools returned by the indexer.","warn");
+ }catch(e){
+  state.lastMarketError=String(e.message||e).slice(0,140);$("marketError").textContent="Market feed: "+state.lastMarketError;
+  setText("pairFeedState","FEED ERROR");setClass("liveDot","dot bad");setText("engineStatus","MARKET FEED ERROR");
+  log("Market feed error · "+state.lastMarketError,"bad");
+ }finally{state.marketBusy=false;}
+}
+function bestMetric(target){
+ const rows=state.pairs[target]||[];
+ const m=rows.map(p=>pairMetrics(p,target)).filter(x=>x.price>0);
+ return m.sort((a,b)=>(Number(b.eligible)-Number(a.eligible))||((b.score*0.35+Math.log1p(b.liquidity)*4+Math.log1p(b.volume5m)*2)-(a.score*0.35+Math.log1p(a.liquidity)*4+Math.log1p(a.volume5m)*2)))[0]||null;
+}
+function renderPair(target){
+ const m=bestMetric(target),prefix=target==="PNS"?"pns":"dex";
+ if(!m){
+  setText(prefix+"PoolSub","No exact pair pool found");
+  setText(prefix+"Price","—");setText(prefix+"UsdChange","—");setText(prefix+"MarketCap","MCap —");
+  ["Liquidity","Volume","Txns","1m","5m","15m"].forEach(k=>setText(prefix+k,"—"));
+  setText(prefix+"Score","Trend —");$(prefix+"ScoreBar").style.width="0%";
+  setText(prefix+"Signal","NO POOL");setClass(prefix+"Signal","signal warn");return null;
+ }
+ setText(prefix+"PoolSub",(state.pairs[target]||[]).length+" matching pool(s) · best by depth / activity · "+String(m.pair.dexId||"venue"));
+ setText(prefix+"Price",m.price===null?"—":fmtMoney(m.price,7));
+ setText(prefix+"UsdChange",fmtPct(m.r5!==null?m.r5:num(m.pair.priceChange&&m.pair.priceChange.m5)));
+ setClass(prefix+"UsdChange",(m.r5||0)>=0?"up":"down");
+ setText(prefix+"MarketCap",m.marketCap===null?"MCap unverified":"MCap "+fmtMoney(m.marketCap,0));
+ setText(prefix+"Liquidity",fmtMoney(m.liquidity,0));setText(prefix+"Volume",fmtMoney(m.volume5m,0));setText(prefix+"Txns",String(m.buys)+"/"+String(m.sells));
+ setText(prefix+"1m",fmtPct(m.r1));setClass(prefix+"1m",(m.r1||0)>=0?"up":"down");
+ setText(prefix+"5m",fmtPct(m.r5));setClass(prefix+"5m",(m.r5||0)>=0?"up":"down");
+ setText(prefix+"15m",fmtPct(m.r15));setClass(prefix+"15m",(m.r15||0)>=0?"up":"down");
+ setText(prefix+"Score","Trend "+m.score.toFixed(0)+"/100");$(prefix+"ScoreBar").style.width=m.score.toFixed(0)+"%";
+ setText(prefix+"Signal",m.signal);setClass(prefix+"Signal","signal"+(m.signal==="COOLING"?" bad":m.signal==="OBSERVE"?" warn":""));
+ return m;
+}
+function renderPools(){
+ const all=[];
+ ["PNS","DEX"].forEach(t=>(state.pairs[t]||[]).slice(0,5).forEach(p=>all.push({target:t,p})));
+ all.sort((a,b)=>Number(b.p.liquidity&&b.p.liquidity.usd||0)-Number(a.p.liquidity&&a.p.liquidity.usd||0));
+ setText("poolCount",all.length+" exact pools");
+ const el=$("poolRows");
+ if(!all.length){el.innerHTML="<div class='tiny'>No matching pools indexed yet.</div>";return;}
+ el.innerHTML=all.slice(0,8).map(x=>{
+  const p=x.p,v=state.verified[String(p.pairAddress).toLowerCase()]||{},verified=v.ok?"VERIFIED":v.error?"CHECK ERROR":"PENDING";
+  return "<div class='poolrow'><div class='poolpair'>"+x.target+"/PCOCK · "+escapeHtml(p.dexId||"unknown")+"<small>"+short(p.pairAddress)+" · "+(p.targetMarketCapUsd?("MCap "+fmtMoney(p.targetMarketCapUsd,0)):"MCap unverified")+"</small></div>"+
+   "<div class='poolval'>"+fmtMoney(p.liquidity&&p.liquidity.usd,0)+"</div><div class='poolval'>"+fmtMoney(p.volume&&p.volume.m5,0)+"</div><div class='verify "+(v.ok?"":"pending")+"'>"+verified+"</div></div>";
+ }).join("");
+}
+function renderAll(){
+ const pns=renderPair("PNS"),dex=renderPair("DEX"),all=[pns,dex].filter(Boolean);
+ setText("statUpdated",state.updatedAt?new Date(state.updatedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"—");
+ setText("statFeedAge",state.updatedAt?"Updated "+Math.max(0,Math.round((Date.now()-state.updatedAt)/1000))+"s ago":"Waiting for first response");
+ const verifiedCount=Object.values(state.verified).filter(x=>x&&x.ok&&x.checkedAt>Date.now()-1800000).length;
+ setText("readyPool",verifiedCount+" verified");setClass("readyPool",verifiedCount?"ok":"warntext");
+ const eligible=all.filter(x=>x.eligible);
+ const leader=eligible.slice().sort((a,b)=>b.score-a.score)[0]||null;
+ if(leader){
+  setText("statLeader",leader.target+"/PCOCK");setText("statLeaderSub",leader.signal+" · score "+leader.score.toFixed(0));
+  setText("statTarget",leader.targetPct.toFixed(1)+"%");
+  setText("readyCandidate",leader.target+" · "+leader.signal);setClass("readyCandidate","ok");
+  setText("readyMomentum",leader.r1===null?"1m forming":fmtPct(leader.r1)+" · accel "+fmtPct(leader.acceleration));
+  setText("decisionTitle",leader.signal==="SURGE"?"Acceleration detected":leader.signal==="BUILD"?"Trend building":"Eligible market · observe");
+  setText("decisionSub",leader.target+"/PCOCK · score "+leader.score.toFixed(0)+"/100");
+  setText("decisionMode",leader.signal);
+  setClass("decisionMode","tag"+(leader.signal==="COOLING"?" bad":""));
+  setText("decisionExplain",leader.reason+" Adaptive target research range: "+leader.targetPct.toFixed(1)+"% before execution-specific fees and price impact. This is a model output, not a guaranteed order target.");
+ }else{
+  setText("statLeader","—");setText("statLeaderSub","No pair passed all research gates");
+  setText("statTarget","—");setText("readyCandidate","NO QUALIFIED PAIR");setClass("readyCandidate","warntext");
+  setText("readyMomentum","Collecting history");setText("decisionTitle","Preserve PCOCK");
+  setText("decisionSub","No qualified rotation signal");setText("decisionMode","WAIT");
+  setClass("decisionMode","tag warn");
+  setText("decisionExplain",all.length?"At least one market is visible, but no exact pair currently passes the under-$10M cap, minimum liquidity, recent-volume and transaction-count gates.":"The pair feed has not returned both markets yet. No trade decision is being made.");
+ }
+ const active=all.filter(x=>x.eligible);
+ setText("readyLiquidity",active.length?active.length+" eligible pair(s)":"No pair clears liquidity / activity");
+ setClass("readyLiquidity",active.length?"ok":"warntext");
+ setText("marketTag",all.length?"2-PAIR MARKET FEED LIVE":"WAITING FOR PAIR DATA");
+ setClass("marketTag","tag"+(all.length?"":" warn"));
+ setText("engineStatus",all.length?"COMPOUNDING INTELLIGENCE LIVE":"WAITING FOR MARKETS");
+ setClass("liveDot",all.length?"dot live":"dot");
+ setText("enginePhase",all.length?"CONTINUOUS OBSERVATION":"INITIALIZING");
+ setText("pairFeedState",all.length?"DexScreener · exact pair filter":"Waiting for DexScreener");
+ setText("marketError",state.lastMarketError||"");
+ renderPools();renderWallet();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
+}
+function renderWallet(){
+ const connected=!!state.address,chainOk=Number(state.chainId)===CHAIN;
+ setText("walletState",connected?(chainOk?"CONNECTED · PULSECHAIN":"CONNECTED · WRONG NETWORK"):"NOT CONNECTED");
+ setText("connectBtn",connected?"Wallet connected · "+short(state.address):"Connect wallet");
+ const sw=$("switchNetworkBtn");if(sw)sw.style.display=connected&&!chainOk?"inline-block":"none";
+ setText("balPcock",state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK,3):"—");
+ setText("balPns",state.balances.PNS!==undefined?fmtQty(state.balances.PNS,3):"—");
+ setText("balDex",state.balances.DEX!==undefined?fmtQty(state.balances.DEX,3):"—");
+ setText("balPls",state.plsBalance!==null?fmtQty(state.plsBalance,0):"—");
+ setText("statPcock",state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK,2):"—");
+ setText("statPcockSub",connected?"Available PCOCK balance · not reserved":"Wallet not connected");
+ setText("statPls",state.plsBalance!==null?fmtQty(state.plsBalance,0):"—");
+ const gasOk=state.plsBalance!==null&&state.plsBalance>=state.gasReserve;
+ setText("statGasSub",state.plsBalance===null?"Reserve protection inactive":(gasOk?"Protected floor "+fmtQty(state.gasReserve,0)+" PLS":"Below protected reserve"));
+ setText("balPlsReserve",state.plsBalance===null?"Reserve not checked":(gasOk?"Reserve safe · "+fmtQty(state.gasReserve,0)+" PLS":"LOW GAS · reserve shortfall"));
+ setClass("balPlsReserve", ""); 
+ if($("balPlsReserve"))$("balPlsReserve").style.color=state.plsBalance===null?"var(--muted)":gasOk?"var(--green)":"var(--red)";
+}
+function renderExecutionGates(verifiedCount,pairCount){
+ const connected=!!state.address,chain=Number(state.chainId)===CHAIN,gas=state.plsBalance!==null&&state.plsBalance>=state.gasReserve;
+ setText("gateWallet",connected?"CONNECTED":"NOT CONNECTED");setClass("gateWallet",connected?"ok":"warntext");
+ setText("gateChain",chain?"369 VERIFIED":"NOT VERIFIED");setClass("gateChain",chain?"ok":"warntext");
+ setText("gateGas",gas?"RESERVE SAFE":"LOW / UNKNOWN");setClass("gateGas",gas?"ok":"warntext");
+ setText("gatePair",verifiedCount+" V3 pools · "+pairCount+" pair rows");setClass("gatePair",verifiedCount?"ok":"warntext");
+ setText("gateRouter",state.routerVerified.ok?"ROUTER + FACTORY OK":"NOT VERIFIED");setClass("gateRouter",state.routerVerified.ok?"ok":"warntext");
+ setText("gateQuoter",state.routerVerified.ok?"QUOTER + FACTORY OK":"NOT VERIFIED");setClass("gateQuoter",state.routerVerified.ok?"ok":"warntext");
+ const unlocked=connected&&chain&&gas&&state.routerVerified.ok&&verifiedCount>=1;
+ setText("executionTag",unlocked?"WALLET-CONFIRMED ROUTE READY":"EXECUTION LOCKED");
+ setClass("executionTag","tag"+(unlocked?"":" warn"));
+ renderAutoPanel();
+}
+async function callWallet(method,params){
+ if(!state.provider)throw new Error("Wallet is not connected");
+ return await state.provider.request({method,params});
+}
+async function connectWallet(){
+ const b=$("connectBtn");b.disabled=true;
+ try{
+  if(!window.ethereum||typeof window.ethereum.request!=="function")throw new Error("No compatible browser wallet detected.");
+  state.provider=window.ethereum;
+  const accounts=await callWallet("eth_requestAccounts",[]);
+  if(!Array.isArray(accounts)||!validAddress(accounts[0]))throw new Error("Wallet did not provide an account.");
+  state.address=accounts[0];
+  const c=await callWallet("eth_chainId",[]);
+  state.chainId=parseInt(String(c),16);
+  addWalletListeners();await refreshWallet();
+  if(state.position&&state.position.owner.toLowerCase()!==state.address.toLowerCase()){
+   state.autoArmed=false;state.positionError="Saved position belongs to a different wallet. Switch back to its owner or reconcile it manually.";
+   log(state.positionError,"warn");
+  }else if(state.position){
+   const actual=await rawTokenBalance(state.position.target,state.address);
+   if(actual<BigInt(state.position.amountRaw)){state.autoArmed=false;state.positionError="Wallet token balance is below the saved position amount. Automation paused for manual reconciliation.";log(state.positionError,"warn");}
+   else state.positionError=null;
+  }
+  log("Wallet linked · "+short(state.address)+" · chain "+state.chainId,"good");
+  if(state.chainId!==CHAIN)log("Switch wallet network to PulseChain (chain 369).","warn");
+ }catch(e){setText("walletError",String(e.message||e).slice(0,160));log("Wallet connection · "+String(e.message||e).slice(0,120),"warn");}
+ finally{b.disabled=false;renderWallet();renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);}
+}
+function addWalletListeners(){
+ if(!state.provider||state.provider.__hunterXListener||typeof state.provider.on!=="function")return;
+ state.provider.on("accountsChanged",async accounts=>{
+  state.autoArmed=false;
+  state.address=Array.isArray(accounts)&&validAddress(accounts[0])?accounts[0]:null;
+  state.balances={};state.plsBalance=null;
+  if(state.address)await refreshWallet();
+  else log("Wallet account disconnected.","warn");
+  renderWallet();renderAll();
+ });
+ state.provider.on("chainChanged",async c=>{
+  state.autoArmed=false;
+  state.chainId=parseInt(String(c),16);
+  if(state.address)await refreshWallet();
+  renderWallet();renderAll();
+ });
+ try{Object.defineProperty(state.provider,"__hunterXListener",{value:true,configurable:true});}catch(e){}
+}
+async function switchNetwork(){
+ try{
+  if(!state.provider)throw new Error("Connect your wallet first.");
+  try{await callWallet("wallet_switchEthereumChain",[{chainId:"0x171"}]);}
+  catch(e){
+   if(Number(e&&e.code)!==4902)throw e;
+   await callWallet("wallet_addEthereumChain",[{chainId:"0x171",chainName:"PulseChain",nativeCurrency:{name:"Pulse",symbol:"PLS",decimals:18},rpcUrls:[RPC_URL],blockExplorerUrls:["https://scan.pulsechain.com"]}]);
+   await callWallet("wallet_switchEthereumChain",[{chainId:"0x171"}]);
+  }
+  state.chainId=parseInt(String(await callWallet("eth_chainId",[])),16);
+  await refreshWallet();renderAll();
+ }catch(e){setText("walletError",String(e.message||e).slice(0,150));}
+}
+async function readTokenBalance(token,address){
+ const [rawBal,rawDec]=await Promise.all([
+  callWallet("eth_call",[{to:token.address,data:"0x70a08231"+padAddress(address)},"latest"]),
+  state.tokenMeta[token.symbol]!==undefined?Promise.resolve(null):callWallet("eth_call",[{to:token.address,data:"0x313ce567"},"latest"])
+ ]);
+ let decimals=state.tokenMeta[token.symbol];
+ if(decimals===undefined&&rawDec!==null){decimals=Number(fromHex(rawDec));if(!Number.isInteger(decimals)||decimals<0||decimals>36)throw new Error("Invalid decimals for "+token.symbol);state.tokenMeta[token.symbol]=decimals;}
+ return Number(formatUnits(fromHex(rawBal),decimals===undefined?18:decimals).replace(/,/g,""));
+}
+async function refreshWallet(){
+ if(!state.address||!state.provider||state.walletBusy)return;state.walletBusy=true;
+ try{
+  const chain=await callWallet("eth_chainId",[]);state.chainId=parseInt(String(chain),16);
+  if(state.chainId!==CHAIN){state.balances={};state.plsBalance=null;setText("walletError","Connected to chain "+state.chainId+". Switch to PulseChain (369) to read the configured balances.");renderWallet();return;}
+  const native=await callWallet("eth_getBalance",[state.address,"latest"]);
+  state.plsBalance=Number(formatUnits(fromHex(native),18).replace(/,/g,""));
+  const results=await Promise.all(TOKEN_LIST.map(async token=>[token.symbol,await readTokenBalance(token,state.address)]));
+  state.balances=Object.fromEntries(results);state.lastWalletAt=Date.now();setText("walletError","");
+  renderWallet();renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);
+ }catch(e){
+  setText("walletError",String(e.message||e).slice(0,150));
+  log("Wallet balance refresh failed · "+String(e.message||e).slice(0,100),"warn");
+ }finally{state.walletBusy=false;}
+}
+function saveGasReserve(){
+ const n=Number($("gasReserve").value);
+ if(!Number.isFinite(n)||n<0){$("gasReserve").value=String(state.gasReserve);return;}
+ state.gasReserve=n;
+ try{localStorage.setItem("hunterx_gas_reserve_pls",String(n));}catch(e){}
+ renderWallet();renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);
+ log("Gas reserve floor set to "+fmtQty(n,0)+" PLS.","info");
+}
+function strategyInputs(){
+ return {
+  entryPct:Number($("strategyEntryPct").value),
+  maxExposurePct:Number($("strategyMaxExposurePct").value),
+  minLiquidity:Number($("strategyMinLiquidity").value),
+  minTurnoverPct:Number($("strategyMinTurnover").value),
+  minScore:Number($("strategyMinScore").value),
+  maxSlippagePct:Number($("strategyMaxSlippage").value)
+ };
+}
+function validStrategy(s){
+ return Number.isFinite(s.entryPct)&&s.entryPct>=0.5&&s.entryPct<=10&&
+  Number.isFinite(s.maxExposurePct)&&s.maxExposurePct>=s.entryPct&&s.maxExposurePct<=70&&
+  Number.isFinite(s.minLiquidity)&&s.minLiquidity>=1000&&s.minLiquidity<=10000000&&
+  Number.isFinite(s.minTurnoverPct)&&s.minTurnoverPct>=0&&s.minTurnoverPct<=25&&
+  Number.isFinite(s.minScore)&&s.minScore>=50&&s.minScore<=95&&
+  Number.isFinite(s.maxSlippagePct)&&s.maxSlippagePct>=0.1&&s.maxSlippagePct<=5;
+}
+function setStrategyInputs(){
+ $("strategyEntryPct").value=String(strategy.entryPct);
+ $("strategyMaxExposurePct").value=String(strategy.maxExposurePct);
+ $("strategyMinLiquidity").value=String(strategy.minLiquidity);
+ $("strategyMinTurnover").value=String(strategy.minTurnoverPct);
+ $("strategyMinScore").value=String(strategy.minScore);
+ $("strategyMaxSlippage").value=String(strategy.maxSlippagePct);
+}
+function loadStrategy(){
+ try{
+  const saved=JSON.parse(localStorage.getItem("hunterx_strategy_v133")||"null");
+  if(saved&&typeof saved==="object"){
+   const merged={...STRATEGY_DEFAULTS,...saved};
+   if(validStrategy(merged)){Object.assign(strategy,merged);strategySaved=true;}
+  }
+ }catch(e){}
+ setStrategyInputs();
+}
+function previewStrategyChanges(){
+ const next=strategyInputs();
+ if(!validStrategy(next)){setText("strategyStatus","CHECK SETTINGS");return;}
+ Object.assign(strategy,next);strategySaved=false;renderAutomationPlan();
+}
+function saveStrategy(){
+ const next=strategyInputs();
+ if(!validStrategy(next)){
+  setText("strategyStatus","CHECK SETTINGS");
+  log("Profile not saved · check numeric ranges and ensure max deployment is at least the entry size.","warn");
+  return;
+ }
+ Object.assign(strategy,next);
+ try{localStorage.setItem("hunterx_strategy_v133",JSON.stringify(strategy));strategySaved=true;setText("footerStatus","Strategy profile saved locally · no keys or permissions stored.");}
+ catch(e){strategySaved=false;setText("footerStatus","Browser storage unavailable · profile active for this tab only.");}
+ renderAutomationPlan();
+ log("Compounding profile saved · local settings only · no trades enabled.","good");
+}
+function resetStrategy(){
+ Object.assign(strategy,STRATEGY_DEFAULTS);strategySaved=false;
+ try{localStorage.removeItem("hunterx_strategy_v133");}catch(e){}
+ setStrategyInputs();renderAutomationPlan();log("Strategy draft reset to defaults.","info");
+}
+function automationMarketCheck(m){
+ const v=state.verified[m.key];
+ const checks={
+  depth:m.liquidity>=strategy.minLiquidity,
+  activity:m.volume5m>0&&m.txns>=1,
+  route:!!(v&&v.ok&&Number.isInteger(v.fee)),
+  leader:!!(m.r1>0||m.r5>0||m.volume5m>=Math.max(...["PNS","DEX"].map(t=>bestMetric(t)?.volume5m||0))),
+  score:m.score>=strategy.minScore
+ };
+ return {checks,pass:Object.values(checks).every(Boolean)};
+}
+async function startAutomation(){
+ try{
+  if(!state.address||!state.provider)throw new Error("Connect your wallet first.");
+  if(Number(state.chainId)!==CHAIN)throw new Error("Switch to PulseChain (369).");
+  if(state.plsBalance===null||state.plsBalance<state.gasReserve)throw new Error("PLS balance must be above the protected gas reserve.");
+  if(!state.routerVerified.ok)throw new Error("Liberty V3 router and Quoter did not pass live factory checks.");
+  if(!chooseLeader()&&!state.position)throw new Error("No verified pair currently has meaningful volume or upward movement.");
+  if(state.position&&state.position.owner.toLowerCase()!==state.address.toLowerCase())throw new Error("The saved position belongs to another wallet.");
+  if(state.position){const held=await rawTokenBalance(state.position.target,state.address);if(held<BigInt(state.position.amountRaw))throw new Error("The saved position quantity is not present in the connected wallet. Reconcile before starting.");}
+  state.autoArmed=true;state.positionError=null;renderAutoPanel();log("5% wallet-confirmed autopilot armed. Wallet popups will be requested for each approval and swap.","good");
+  await runAutoCycle();
+ }catch(e){state.autoArmed=false;renderAutoPanel();setText("walletError",String(e.message||e).slice(0,180));log("Autopilot not started · "+String(e.message||e).slice(0,140),"warn");}
+}
+function stopAutomation(){
+ state.autoArmed=false;renderAutoPanel();log("Autopilot stopped. Any already-submitted transaction remains on-chain.","warn");
+}
+async function quoteSellState(metric,position){
+ const qty=BigInt(position.amountRaw);
+ const quote=await quoteExactInput(metric,position.target,"PCOCK",qty);
+ const minOut=quote.amountOut*BigInt(10000-Math.round(strategy.maxSlippagePct*100))/10000n;
+ const target=BigInt(position.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
+ const gainPct=Number((quote.amountOut*10000n/BigInt(position.costPcockRaw))-10000n)/100;
+ return {quote,minOut,target,gainPct,ready:minOut>=target};
+}
+async function runAutoCycle(){
+ if(!state.autoArmed||state.autoBusy)return;
+ state.autoBusy=true;renderAutoPanel();
+ try{
+  if(!state.address||!state.provider||Number(state.chainId)!==CHAIN)throw new Error("Wallet disconnected or wrong network.");
+  if(!state.routerVerified.ok||Date.now()-state.routerVerified.checkedAt>5*60*1000){await verifyLibertyRouter();if(!state.routerVerified.ok)throw new Error("Router / Quoter verification is no longer valid.");}
+  if(state.position&&state.position.owner.toLowerCase()!==state.address.toLowerCase())throw new Error("Position wallet mismatch; automation paused.");
+  if(state.plsBalance===null||state.plsBalance<state.gasReserve)await refreshWallet();
+  if(state.plsBalance===null||state.plsBalance<state.gasReserve)throw new Error("PLS gas reserve floor reached.");
+  if(Date.now()-state.lastTradeAt<PAIR_POLL_MS)return;
+  if(state.position){
+   const metric=bestMetric(state.position.target);
+   if(!metric||!state.verified[metric.key]?.ok)throw new Error("Open position has no currently verified V3 sell pool.");
+   const quoteState=await quoteSellState(metric,state.position);
+   const positionText="OPEN POSITION · "+state.position.target+"/PCOCK\nQuoted sell return: "+fmtPct(quoteState.gainPct)+" before PLS gas · +5% target requires minimum "+fmtQty(Number(formatUnits(quoteState.target,state.tokenMeta.PCOCK??18)),4)+" PCOCK.\n"+(quoteState.ready?"EXIT TRIGGERED · preparing exact-amount allowance and sell.":"Waiting for a sell quote whose slippage-adjusted proceeds clear +5%.");
+   setText("autoPosition",positionText);
+   if(!quoteState.ready)return;
+   const qty=BigInt(state.position.amountRaw),cost=BigInt(state.position.costPcockRaw);
+   await ensureExactAllowance(state.position.target,qty);
+   if(!state.autoArmed)return;
+   const fresh=await quoteSellState(metric,state.position);
+   if(!fresh.ready)return;
+   const beforePcock=await rawTokenBalance("PCOCK",state.address);
+   const beforeTarget=await rawTokenBalance(state.position.target,state.address);
+   const sellTx=await swapExactInput(metric,state.position.target,"PCOCK",qty,fresh.target,"Sell "+state.position.target+" at +5% net PCOCK");
+   const afterPcock=await rawTokenBalance("PCOCK",state.address);
+   const afterTarget=await rawTokenBalance(state.position.target,state.address);
+   const received=afterPcock-beforePcock,spentTarget=beforeTarget-afterTarget;
+   if(received<=0n||spentTarget<BigInt(state.position.amountRaw))throw new Error("Sell confirmed but the full tracked position was not debited; saved position retained for reconciliation.");
+   const pnl=received-cost;
+   state.realizedPcockRaw=(BigInt(state.realizedPcockRaw||"0")+pnl).toString();
+   state.lastTrade={side:"SELL",target:state.position.target,tx:sellTx.hash,receivedRaw:String(received),pnlRaw:String(pnl),at:Date.now()};
+   log("5% cycle exit confirmed · "+state.position.target+" · realized "+fmtQty(Number(formatUnits(pnl,state.tokenMeta.PCOCK??18)),5)+" PCOCK before PLS gas.","good");
+   state.position=null;state.positionError=null;persistPosition();state.lastTradeAt=Date.now();await refreshWallet();
+   return;
+  }
+  const leader=chooseLeader();
+  if(!leader)return;
+  const symbol=leader.m.target,pcockRaw=await rawTokenBalance("PCOCK",state.address);
+  const decimals=await tokenDecimals("PCOCK");
+  const pct=Math.min(strategy.maxExposurePct,strategy.entryPct*leader.sizeBoost);
+  const amountIn=pcockRaw*BigInt(Math.round(pct*100))/10000n;
+  if(amountIn<=0n)throw new Error("PCOCK balance is too small for the configured entry size.");
+  const quote=await quoteExactInput(leader.m,"PCOCK",symbol,amountIn);
+  const minOut=quote.amountOut*BigInt(10000-Math.round(strategy.maxSlippagePct*100))/10000n;
+  if(minOut<=0n)throw new Error("Entry quote is below the configured slippage floor.");
+  await ensureExactAllowance("PCOCK",amountIn);
+  if(!state.autoArmed)return;
+  const prePcock=await rawTokenBalance("PCOCK",state.address);
+  const preTarget=await rawTokenBalance(symbol,state.address);
+  const latestQuote=await quoteExactInput(leader.m,"PCOCK",symbol,amountIn);
+  const latestMin=latestQuote.amountOut*BigInt(10000-Math.round(strategy.maxSlippagePct*100))/10000n;
+  const buyTx=await swapExactInput(leader.m,"PCOCK",symbol,amountIn,latestMin,"Buy "+symbol+" with PCOCK");
+  const postPcock=await rawTokenBalance("PCOCK",state.address);
+  const postTarget=await rawTokenBalance(symbol,state.address);
+  const spent=prePcock-postPcock,bought=postTarget-preTarget;
+  if(spent<=0n||bought<=0n)throw new Error("Buy confirmed but balance deltas were invalid; inspect wallet before restarting.");
+  state.position={owner:state.address,target:symbol,amountRaw:String(bought),costPcockRaw:String(spent),entryTx:buyTx.hash,
+   pairAddress:leader.m.pair.pairAddress,fee:latestQuote.fee,openedAt:Date.now(),entryPriceUsd:leader.m.price};
+  state.lastTrade={side:"BUY",target:symbol,tx:buyTx.hash,spentRaw:String(spent),boughtRaw:String(bought),at:Date.now()};
+  persistPosition();state.lastTradeAt=Date.now();
+  log("Entry confirmed · "+symbol+" · spent "+fmtQty(Number(formatUnits(spent,decimals)),5)+" PCOCK. Waiting for +5% net PCOCK quote.","good");
+  await refreshWallet();
+ }catch(e){
+  const message=String(e.message||e).slice(0,180);
+  state.autoArmed=false;log("Autopilot paused · "+message,"warn");
+  setText("walletError",message);
+ }finally{
+  state.autoBusy=false;renderAutoPanel();renderAutomationPlan();
+ }
+}
+function renderAutomationPlan(){
+ const markets=["PNS","DEX"].map(t=>bestMetric(t)).filter(Boolean);
+ const winner=chooseLeader();
+ const pcock=num(state.balances.PCOCK);
+ const order=pcock===null?null:pcock*strategy.entryPct/100;
+ const exposure=pcock===null?null:pcock*strategy.maxExposurePct/100;
+ const profile=state.autoArmed?"AUTOPILOT ARMED":strategySaved?"SAVED PROFILE · LOCAL":"DRAFT PROFILE";
+ setText("strategyStatus",winner?"LEADER · "+winner.m.target:profile);
+ let lines=[];
+ if(state.position){
+  const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(TAKE_PROFIT_BPS)/10000n;
+  lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach +5% PCOCK over actual cost.");
+  lines.push("Cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · exit floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
+ }else if(winner){
+  lines.push("LEADER: "+winner.m.target+"/PCOCK · ranked using 5m quote volume (60%), upward 1m/5m movement (25%) and buy pressure (15%).");
+  lines.push("5m volume "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5)+" · rank "+winner.score.toFixed(3)+".");
+ }else lines.push("No entry yet: waiting for measurable 5m quote volume or upward movement and a factory-verified V3 pool.");
+ lines.push(pcock===null?"Wallet balance: connect on PulseChain to calculate the PCOCK entry size.":"Indicative entry: "+fmtQty(order,4)+" PCOCK base (strength-scaled); max allocation: "+fmtQty(exposure,4)+" PCOCK.");
+ lines.push("Exit: sell the full tracked lot only when the sell quote after the slippage floor is at least 105% of actual PCOCK spent. PLS gas is separate.");
+ lines.push("Execution: "+(state.routerVerified.ok?"Liberty V3 runtime checks passed; wallet confirmation required for each approval / swap.":"LOCKED · router, quoter or factory checks have not passed."));
+ setText("strategyPreview",lines.join("\n"));
+ renderAutoPanel();
+}
+async function copySnapshot(){
+ const metrics=["PNS","DEX"].map(t=>{
+  const m=bestMetric(t);if(!m)return t+" no exact pair";
+  return t+"/PCOCK priceUSD="+m.price+" mcap="+(m.marketCap||"unverified")+" liq="+m.liquidity+" vol5="+m.volume5m+" buys/sells="+m.buys+"/"+m.sells+
+   " r1/r5/r15="+[m.r1,m.r5,m.r15].map(x=>x===null?"n/a":x.toFixed(3)+"%").join("/")+" score="+m.score.toFixed(1)+" signal="+m.signal+" pool="+m.pair.pairAddress;
+ });
+ const lines=["HUNTER X 1.3.3 LIVE SNAPSHOT","AT="+new Date().toISOString(),"WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
+  "BALANCES PCOCK="+(state.balances.PCOCK??"n/a")+" PNS="+(state.balances.PNS??"n/a")+" DEX="+(state.balances.DEX??"n/a")+" PLS="+(state.plsBalance??"n/a")+" gasReserve="+state.gasReserve,
+  "PROFILE entryPct="+strategy.entryPct+" maxDeploymentPct="+strategy.maxExposurePct+" minLiquidityUSD="+strategy.minLiquidity+" min5mTurnoverPct="+strategy.minTurnoverPct+" minScore="+strategy.minScore+" maxSlippagePct="+strategy.maxSlippagePct+" saved="+strategySaved,
+  "EXIT=Full tracked position sold only when slippage-adjusted V3 sell quote is at least 105% of actual PCOCK spent; excludes PLS gas",
+  ...metrics,"EXECUTION="+(state.routerVerified.ok?"Liberty V3 route runtime-verified; wallet-confirmed autopilot only":"LOCKED: Liberty V3 runtime checks not passed")+".",
+  "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
+  "LAST_TRADE="+(state.lastTrade?state.lastTrade.side+" "+state.lastTrade.target+" tx="+(state.lastTrade.tx||"n/a"):"none"),"NOTE=No private keys stored; wallet confirmation is required for each on-chain transaction."];
+ const txt=lines.join("\n");
+ try{await navigator.clipboard.writeText(txt);setText("footerStatus","Live snapshot copied · "+txt.length+" chars");log("Current intelligence snapshot copied.","good");}
+ catch(e){setText("footerStatus","Clipboard unavailable; grant permission or copy manually.");}
+}
+function loadMarketHistory(){
+ try{
+  const saved=JSON.parse(localStorage.getItem("hunterx_pair_history_v130")||"{}"),cut=Date.now()-3*60*60*1000;
+  if(saved&&typeof saved==="object")Object.keys(saved).forEach(k=>{
+   const rows=Array.isArray(saved[k])?saved[k]:[];
+   state.history[k]=rows.filter(x=>Number(x.at)>=cut&&Number(x.price)>0).slice(-900);
+  });
+ }catch(e){}
+}
+function persistMarketHistory(){
+ try{localStorage.setItem("hunterx_pair_history_v130",JSON.stringify(state.history));}
+ catch(e){setText("footerStatus","Market history storage full; current-session monitoring continues.");}
+}
+async function boot(){
+ loadStrategy();
+ loadMarketHistory();
+ loadPosition();
+ await verifyLibertyRouter();
+ try{
+  const reserve=Number(localStorage.getItem("hunterx_gas_reserve_pls"));
+  if(Number.isFinite(reserve)&&reserve>=0){state.gasReserve=reserve;$("gasReserve").value=String(reserve);}
+ }catch(e){}
+ pollMarkets();
+ setInterval(pollMarkets,PAIR_POLL_MS);
+ setInterval(()=>{if(state.autoArmed)runAutoCycle();},PAIR_POLL_MS);
+ try{
+  const chain=await publicRpc("eth_chainId",[]);
+  state.lastRpcOk=Number(fromHex(chain))===CHAIN;
+  if(!state.lastRpcOk)throw new Error("Public RPC is not PulseChain chain 369.");
+  log("PulseChain public RPC verified · chain 369.","good");
+ }catch(e){state.lastRpcError=String(e.message||e);log("Public RPC unavailable · "+state.lastRpcError,"bad");}
+
+ setInterval(()=>{if(state.address)refreshWallet();},WALLET_POLL_MS);
+ setInterval(()=>{
+  if(state.updatedAt){const age=Math.max(0,Math.round((Date.now()-state.updatedAt)/1000));setText("statFeedAge","Updated "+age+"s ago");}
+ },1000);
+ setText("engineStatus","CONTINUOUS OBSERVATION");
+ setClass("liveDot","dot live");
+}
+$("connectBtn").addEventListener("click",connectWallet);
+$("switchNetworkBtn").addEventListener("click",switchNetwork);
+$("refreshWalletBtn").addEventListener("click",refreshWallet);
+$("gasReserve").addEventListener("change",saveGasReserve);
+$("snapshotBtn").addEventListener("click",copySnapshot);
+$("saveStrategyBtn").addEventListener("click",saveStrategy);
+$("resetStrategyBtn").addEventListener("click",resetStrategy);
+$("startAutoBtn").addEventListener("click",startAutomation);
+$("stopAutoBtn").addEventListener("click",stopAutomation);
+["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
+const switchBtn=$("switchNetworkBtn");
+boot();
+})();
+</script>
+</body>
+</html>
