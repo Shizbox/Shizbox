@@ -69,6 +69,87 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 @media(max-width:420px){.target-control{align-items:flex-start;flex-direction:column}.target-buttons{width:100%;justify-content:space-between}.console-title b{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.signal-orbit:before,.signal-orbit:after,.signal-core{animation:none}.gain-rail i,.target-step{transition:none}}
 
+
+/* HUNTER X 1.5.0 · futuristic driver cockpit */
+.app{max-width:1500px;padding-left:clamp(12px,2vw,30px);padding-right:clamp(12px,2vw,30px)}
+.cockpit-hero{margin:18px auto 16px;padding:14px;max-width:1420px;border-color:#31534f;background:linear-gradient(145deg,#101b20,#091116 76%);box-shadow:0 22px 80px #0008,0 0 46px #2bdac31b}
+.cockpit-hero>.secthead{padding:2px 4px 12px;margin:0}
+.cockpit-hero>.secthead h3{font-size:10px;letter-spacing:.18em;color:#b9d9d2}
+.cockpit-hero .trade-console{border:1px solid #37645f;border-radius:22px;padding:clamp(15px,2.2vw,28px);background:radial-gradient(ellipse at 50% 22%,#173d3e 0,transparent 35%),radial-gradient(ellipse at 6% 55%,#1c343b 0,transparent 30%),radial-gradient(ellipse at 96% 60%,#243729 0,transparent 29%),linear-gradient(155deg,#0c171c,#071014 75%);box-shadow:inset 0 1px 0 #d7fff31c,0 18px 50px #0008;isolation:isolate}
+.cockpit-hero .trade-console:before{opacity:.25;background-image:linear-gradient(#63e6d214 1px,transparent 1px),linear-gradient(90deg,#63e6d214 1px,transparent 1px);background-size:32px 32px;mask-image:radial-gradient(ellipse at center,#000 0,transparent 82%)}
+.cockpit-hero .trade-console:after{content:"";position:absolute;z-index:-1;left:-15%;right:-15%;top:0;height:1px;background:linear-gradient(90deg,transparent,#80ffe3,transparent);opacity:.8;box-shadow:0 0 18px #54e7d2;animation:hudScan 8s linear infinite}
+.hero-instrument-row{display:grid;grid-template-columns:minmax(170px,.75fr) minmax(290px,1.5fr) minmax(170px,.75fr);gap:clamp(10px,2vw,28px);align-items:center;max-width:1100px;margin:12px auto 20px}
+.instrument-panel{min-width:0;min-height:200px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:13px;border:1px solid #36504c;border-radius:18px;background:linear-gradient(150deg,#0b181cdd,#102322aa);box-shadow:inset 0 1px 0 #b6fff20d,0 9px 28px #0005;text-align:center}
+.instrument-kicker{font-size:8px;letter-spacing:.22em;font-weight:950;color:#8aaca7;text-align:center}
+.mini-dial{width:132px;height:132px;position:relative;margin:8px auto 3px}
+.mini-dial svg{width:100%;height:100%;overflow:visible}
+.dial-track{fill:none;stroke:#294341;stroke-width:8}
+.dial-progress{fill:none;stroke:#8de7d1;stroke-width:8;stroke-linecap:round;stroke-dasharray:351.86;stroke-dashoffset:351.86;transition:stroke-dashoffset .65s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 5px #62f2d8)}
+.dial-progress.market-progress{stroke:#c9f477}
+.mini-dial-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mini-dial-center strong{font-size:32px;letter-spacing:-.06em;font-variant-numeric:tabular-nums;color:#e9fff6;text-shadow:0 0 16px #5edac044}
+.mini-dial-center small{font-size:8px;letter-spacing:.18em;color:#88aaa5;font-weight:900}
+.instrument-caption{max-width:220px;color:#8ca5a1;font-size:9px;line-height:1.5;margin-top:6px}
+.hero-core{display:flex;flex-direction:column;align-items:center;min-width:0}
+.hero-core>.instrument-kicker{margin:0 0 7px;color:#bcdfd5}
+.main-dial{width:min(100%,330px);aspect-ratio:1;position:relative;filter:drop-shadow(0 0 28px #57dcc51a)}
+.main-dial svg{width:100%;height:100%;overflow:visible}
+.main-dial-track{fill:none;stroke:#254341;stroke-width:7}
+.main-dial-track.inner{stroke:#29423f;stroke-width:1.5;stroke-dasharray:2 8;opacity:.7}
+.main-dial-progress{fill:none;stroke-width:8;stroke-linecap:round;stroke-dasharray:816.81;stroke-dashoffset:816.81;transition:stroke-dashoffset .75s ease;filter:drop-shadow(0 0 8px #9af2c5)}
+.dial-node{fill:#d3ff75;filter:drop-shadow(0 0 7px #d3ff75)}
+.main-dial-center{position:absolute;inset:22%;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.main-dial-center span{font-size:8px;letter-spacing:.2em;font-weight:950;color:#8fb7ad}
+.main-dial-center strong{display:block;font-size:clamp(22px,3vw,34px);line-height:1.1;letter-spacing:-.06em;color:#d9ffe9;margin:9px 0;text-shadow:0 0 24px #6ce4c533;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden}
+.main-dial-center small{font-size:8px;letter-spacing:.15em;color:#83a29d}
+.hero-core-foot{display:flex;align-items:center;gap:7px;color:#8eaaa4;font-size:8px;letter-spacing:.16em;margin-top:-8px}
+.pulse-dot{width:6px;height:6px;background:#bdf878;border-radius:50%;box-shadow:0 0 12px #bdf878;animation:corePulse 1.5s ease-in-out infinite}
+.slippage-orbit{width:132px;height:132px;border-radius:50%;margin:8px auto 3px;display:grid;place-items:center;background:radial-gradient(circle,#142e2c 0 52%,transparent 53%),conic-gradient(from 210deg,#365b53 0 72%,#c8f477 82%,#365b53 87% 100%);position:relative;box-shadow:0 0 22px #61ddc41c}
+.slippage-orbit:before{content:"";position:absolute;inset:8px;border:1px dashed #76d8c47d;border-radius:50%;animation:orbit 16s linear infinite}
+.slippage-orbit>div{display:flex;flex-direction:column;align-items:center}
+.slippage-orbit strong{font-size:29px;letter-spacing:-.06em;color:#dbff8b;font-variant-numeric:tabular-nums;text-shadow:0 0 15px #c8f47733}
+.slippage-orbit small{font-size:8px;letter-spacing:.17em;color:#8daea2;font-weight:900}
+.instrument-mini-stats{width:100%;max-width:190px;display:flex;justify-content:space-between;border-top:1px solid #2a4441;margin-top:10px;padding-top:8px;font-size:8px;color:#829e99;letter-spacing:.1em}
+.instrument-mini-stats b{color:#d4f6db;font-variant-numeric:tabular-nums}
+.control-matrix{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
+.control-matrix .target-control{margin-top:0;min-height:78px;align-items:center}
+.slippage-slider-wrap{display:flex;align-items:center;gap:8px;margin-top:9px;color:#75928d;font-size:8px;font-variant-numeric:tabular-nums}
+.slippage-slider-wrap input{flex:1;min-width:80px;accent-color:#baf176;cursor:pointer}
+.slippage-control .target-copy{flex:1}
+.slippage-control .target-value{min-width:72px;font-size:16px}
+.force-order{margin-top:12px;padding:15px;border:1px solid #32534f;border-radius:15px;background:linear-gradient(125deg,#0d1c20,#0b171b 54%,#101d18);box-shadow:inset 0 1px 0 #c0fff20a}
+.force-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.force-heading strong{display:block;color:#e5f7ef;font-size:13px;letter-spacing:.07em;margin-top:4px}
+.force-heading small{display:block;color:#8aa49f;font-size:8px;line-height:1.5;margin-top:4px}
+.force-allocation{padding:8px 10px;border:1px solid #465c36;border-radius:8px;color:#c9f477;background:#1a2419;font-size:8px;letter-spacing:.1em;white-space:nowrap;font-weight:950}
+.asset-selector{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.asset-choice{position:relative;overflow:hidden;min-width:0;text-align:left;border:1px solid #2b4140;border-radius:12px;padding:12px 14px;background:linear-gradient(140deg,#111e22,#0a1317);color:#d9eae4;display:grid;gap:5px;transition:border-color .18s,transform .18s,box-shadow .18s}
+.asset-choice:hover{transform:translateY(-2px);border-color:#75b7a7}
+.asset-choice.selected{border-color:#c4ee79;background:linear-gradient(140deg,#19291f,#10201e);box-shadow:inset 0 0 0 1px #c8f47724,0 0 22px #c8f47713}
+.asset-choice.selected:after{content:"SELECTED";position:absolute;top:11px;right:12px;color:#c8f477;font-size:7px;letter-spacing:.16em;font-weight:950}
+.asset-index{font-size:7px;letter-spacing:.18em;color:#829b96;font-weight:900}
+.asset-choice strong{font-size:16px;letter-spacing:.02em}
+.asset-choice strong i{font-style:normal;font-size:10px;color:#86a19b;font-weight:600}
+.asset-choice small{font-size:8px;color:#88a29c;line-height:1.4}
+.asset-choice>b{font-size:12px;color:#e1f4e9;font-variant-numeric:tabular-nums}
+.force-buy-button{width:100%;margin-top:10px;min-height:53px;padding:10px 15px;border:1px solid #a9d875;border-radius:11px;background:linear-gradient(100deg,#a8dc69,#d0f48c 48%,#7bd7bb);color:#0a1710;display:flex;align-items:center;justify-content:space-between;text-align:left;box-shadow:0 8px 26px #92e58a22;transition:filter .16s,transform .16s,box-shadow .16s}
+.force-buy-button:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 11px 32px #92e58a38}
+.force-buy-button:disabled{opacity:.35;filter:grayscale(.65);cursor:not-allowed;box-shadow:none}
+.force-buy-button b{display:block;font-size:12px;letter-spacing:.13em;font-weight:1000}
+.force-buy-button small{display:block;font-size:7px;letter-spacing:.13em;margin-top:3px;font-weight:850;opacity:.75}
+.force-buy-icon,.force-buy-arrow{font-size:20px;font-weight:950}
+.force-buy-hint{font-size:8px;color:#8ba59f;line-height:1.5;margin-top:8px}
+.cockpit-hero .trade-actions{grid-template-columns:1.2fr 1fr .6fr;gap:10px;margin-top:12px}
+.cockpit-hero .trade-actions .btn{min-height:46px;border-radius:11px;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.cockpit-hero .trade-actions .btn.cash{background:linear-gradient(120deg,#7c2d39,#a6404e);box-shadow:0 8px 24px #ff53641b}
+.cockpit-hero .automation-preview{background:#0a1317;border-color:#263e3b;color:#adc1b9}
+.cockpit-hero .hud-note{color:#86a09a}
+@keyframes hudScan{0%{transform:translateX(-35%);opacity:0}20%{opacity:.75}80%{opacity:.55}100%{transform:translateX(35%);opacity:0}}
+@media(max-width:880px){.hero-instrument-row{grid-template-columns:1fr 1.3fr 1fr;gap:9px}.instrument-panel{padding:9px;min-height:175px}.mini-dial,.slippage-orbit{width:112px;height:112px}.mini-dial-center strong{font-size:27px}.slippage-orbit strong{font-size:24px}.main-dial{width:min(100%,290px)}}
+@media(max-width:680px){.cockpit-hero{padding:9px;margin-top:10px}.hero-instrument-row{grid-template-columns:1fr 1fr;max-width:480px}.hero-core{grid-column:1/-1;grid-row:1}.instrument-panel{min-height:160px}.main-dial{width:min(82vw,270px)}.control-matrix{grid-template-columns:1fr}.force-heading{align-items:flex-start;flex-direction:column}.cockpit-hero .trade-actions{grid-template-columns:1fr 1fr}.cockpit-hero .trade-actions .btn.cash{grid-column:1/-1}}
+@media(max-width:390px){.asset-selector{gap:6px}.asset-choice{padding:10px}.force-allocation{font-size:7px}.target-value{min-width:66px}.target-step{width:32px;height:32px}}
+@media(prefers-reduced-motion:reduce){.cockpit-hero .trade-console:after,.slippage-orbit:before,.pulse-dot{animation:none}}
+
 </style>
 </head>
 <body>
@@ -86,6 +167,104 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   <section class="mission">
    <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>Only PNS/PCOCK and DEX/PCOCK pools are monitored. The screen stays live while the page is open.</p></div>
    <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
+  </section>
+  <section class="section cockpit-hero" id="cockpitHero">
+   <div class="secthead"><h3>HUNTER X · DRIVER INTERFACE / LIVE EXECUTION HUD</h3><span id="autoState">AGENT CONNECTING</span></div>
+   <div class="trade-console" id="tradeConsole">
+    <div class="console-head">
+     <div class="signal-orbit" aria-hidden="true"><i class="signal-core"></i></div>
+     <div class="console-title"><div class="eyebrow">PULSECHAIN · REAL-TIME POSITION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">Scanning PNS/PCOCK and DEX/PCOCK · awaiting a verified position.</small></div>
+     <span class="console-state warn" id="positionSignal">SCANNING</span>
+    </div>
+    <div class="hero-instrument-row">
+     <div class="instrument-panel">
+      <div class="instrument-kicker">MARKET STRENGTH</div>
+      <div class="mini-dial">
+       <svg viewBox="0 0 140 140" role="img" aria-label="Market strength dial">
+        <circle class="dial-track" cx="70" cy="70" r="56"/>
+        <circle class="dial-progress market-progress" id="marketGaugeArc" cx="70" cy="70" r="56" transform="rotate(-90 70 70)"/>
+       </svg>
+       <div class="mini-dial-center"><strong id="marketStrengthValue">--</strong><small>INDEX / 100</small></div>
+      </div>
+      <div class="instrument-caption" id="marketStrengthCaption">Waiting for a market leader</div>
+     </div>
+     <div class="hero-core">
+      <div class="instrument-kicker">LIVE POSITION · QUOTE-VALUED RETURN</div>
+      <div class="main-dial">
+       <svg viewBox="0 0 320 320" role="img" aria-label="Live profit and loss gauge">
+        <defs>
+         <linearGradient id="pnlGaugeGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#54d9cb"/><stop offset="100%" stop-color="#d0ff73"/>
+         </linearGradient>
+         <filter id="gaugeGlow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <circle class="main-dial-track" cx="160" cy="160" r="130"/>
+        <circle class="main-dial-track inner" cx="160" cy="160" r="112"/>
+        <circle class="main-dial-progress" id="pnlGaugeArc" cx="160" cy="160" r="130" transform="rotate(-90 160 160)" stroke="url(#pnlGaugeGradient)" filter="url(#gaugeGlow)"/>
+        <circle class="dial-node" cx="160" cy="30" r="4"/>
+       </svg>
+       <div class="main-dial-center">
+        <span id="heroPnlCaption">NO ACTIVE TRADE</span>
+        <strong id="heroPnlValue">SCANNING</strong>
+        <small id="heroPnlUnit">PCOCK · LIVE ESTIMATE</small>
+       </div>
+      </div>
+      <div class="hero-core-foot"><span class="pulse-dot"></span><span id="heroQuoteState">WAITING FOR SIGNER QUOTE</span></div>
+     </div>
+     <div class="instrument-panel">
+      <div class="instrument-kicker">EXECUTION TOLERANCE</div>
+      <div class="slippage-orbit"><div><strong id="slippageDisplay">0.04%</strong><small>MAX SLIPPAGE</small></div></div>
+      <div class="instrument-caption" id="slippageCaption">Applied to fresh entry and exit quotes</div>
+      <div class="instrument-mini-stats"><span>QUOTE BUFFER</span><b id="slippageBpsDisplay">4 BPS</b></div>
+     </div>
+    </div>
+    <div class="live-metrics">
+     <div class="live-metric"><label>ESTIMATED NET P/L</label><strong class="pnl-number" id="livePnl">— PCOCK</strong><small id="livePnlPct">Waiting for live sell quote</small></div>
+     <div class="live-metric"><label>LIVE EXIT VALUE</label><strong id="liveExitValue">—</strong><small>PCOCK · after configured slippage buffer</small></div>
+     <div class="live-metric"><label>ACTUAL ENTRY COST</label><strong id="liveEntryCost">—</strong><small>PCOCK spent · gas excluded</small></div>
+     <div class="live-metric"><label>TRACKED POSITION</label><strong id="livePositionQty">—</strong><small id="livePositionSymbol">Target inventory</small></div>
+    </div>
+    <div class="gain-rail"><i id="livePnlBar"></i></div>
+    <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +3.00%</span></div>
+    <div class="control-matrix">
+     <div class="target-control">
+      <div class="target-copy"><label>TAKE-PROFIT TARGET · NET PCOCK</label><small>Automatic full-position exit · +0.50% to +15.00% in +0.50% steps.</small></div>
+      <div class="target-buttons">
+       <button class="target-step" id="tpMinus" type="button" aria-label="Reduce take-profit target">−</button>
+       <strong class="target-value" id="takeProfitValue">+3.00%</strong>
+       <button class="target-step" id="tpPlus" type="button" aria-label="Increase take-profit target">+</button>
+      </div>
+     </div>
+     <div class="target-control slippage-control">
+      <div class="target-copy"><label>MAXIMUM SLIPPAGE · ALL EXECUTION</label><small>Live cap for buys, automatic sells and cash outs · adjustable 0.04%–5.00%.</small>
+       <div class="slippage-slider-wrap"><span>0.04%</span><input id="slippageRange" type="range" min="4" max="500" step="1" value="4" aria-label="Maximum slippage in basis points"><span>5.00%</span></div>
+      </div>
+      <div class="target-buttons">
+       <button class="target-step" id="slippageMinus" type="button" aria-label="Reduce maximum slippage">−</button>
+       <strong class="target-value" id="slippageValue">0.04%</strong>
+       <button class="target-step" id="slippagePlus" type="button" aria-label="Increase maximum slippage">+</button>
+      </div>
+     </div>
+    </div>
+    <div class="force-order">
+     <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY OVERRIDE</div><strong>CHOOSE YOUR ASSET</strong><small>Force Buy skips leader/score ranking for this entry only. Route, liquidity, activity and gas checks remain active.</small></div><span class="force-allocation">90% PCOCK ALLOCATION</span></div>
+     <div class="asset-selector" role="group" aria-label="Select coin to force buy">
+      <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Market data loading…</small><b id="forcePnsPrice">—</b></button>
+      <button class="asset-choice selected" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="true"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Market data loading…</small><b id="forceDexPrice">—</b></button>
+     </div>
+     <button class="force-buy-button" id="forceBuyBtn" type="button" disabled><span class="force-buy-icon">↗</span><span><b id="forceBuyLabel">FORCE BUY DEX</b><small>EXECUTE SELECTED PAIR · LOCAL SIGNER</small></span><span class="force-buy-arrow">→</span></button>
+     <div class="force-buy-hint" id="forceBuyHint" aria-live="polite">Force Buy remains locked until the local signer is ready and all transaction states are reconciled.</div>
+    </div>
+    <div class="market-cue" id="targetMarketCue">Market cue: waiting for live volume, momentum and buy-pressure samples.</div>
+    <div class="trade-actions">
+     <button class="btn cash" id="cashOutBtn" disabled>Cash out position</button>
+     <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
+     <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
+    </div>
+    <div class="hud-note">Cash out sells the entire tracked position immediately at a fresh Liberty V3 quote, bypassing the take-profit target. It can realize a loss. Estimated P/L excludes PLS gas. Slippage is never widened automatically; a tighter cap can cause a swap to revert if price moves beyond it.</div>
+   </div>
+   <div class="automation-preview" id="autoPosition" aria-live="polite">No open HUNTER X position.</div>
+   <div class="tiny">All signing and approvals remain in the local Python agent. Force Buy creates a tracked position and arms its automatic exit/rotation cycle after a confirmed fill. It cannot bypass an uncertain transaction, an unverified pool, or the protected PLS reserve.</div>
   </section>
   <section class="stats">
    <div class="stat"><label>PCOCK · TRADING INVENTORY</label><strong id="statPcock">—</strong><small id="statPcockSub">Local agent not connected</small></div>
@@ -200,41 +379,6 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <a class="btn secondary" href="https://dex.libertyswap.finance/" target="_blank" rel="noopener noreferrer">Open Liberty DEX Pro ↗</a>
      </div>
      <div class="tiny">The local agent submits signed approvals and swaps from the dedicated wallet. Never paste a seed phrase or private key into this page.</div>
-    </section>
-    <section class="section">
-     <div class="secthead"><h3>LIVE POSITION CONSOLE</h3><span id="autoState">OFF</span></div>
-     <div class="trade-console" id="tradeConsole">
-      <div class="console-head">
-       <div class="signal-orbit" aria-hidden="true"><i class="signal-core"></i></div>
-       <div class="console-title"><div class="eyebrow">REAL-TIME POSITION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">Scanning PNS/PCOCK and DEX/PCOCK · waiting for a verified entry.</small></div>
-       <span class="console-state warn" id="positionSignal">SCANNING</span>
-      </div>
-      <div class="live-metrics">
-       <div class="live-metric"><label>ESTIMATED NET P/L</label><strong class="pnl-number" id="livePnl">— PCOCK</strong><small id="livePnlPct">Waiting for live sell quote</small></div>
-       <div class="live-metric"><label>LIVE EXIT VALUE</label><strong id="liveExitValue">—</strong><small>PCOCK · after 0.04% quote buffer</small></div>
-       <div class="live-metric"><label>ACTUAL ENTRY COST</label><strong id="liveEntryCost">—</strong><small>PCOCK spent · gas excluded</small></div>
-       <div class="live-metric"><label>TRACKED POSITION</label><strong id="livePositionQty">—</strong><small id="livePositionSymbol">Target inventory</small></div>
-      </div>
-      <div class="gain-rail"><i id="livePnlBar"></i></div>
-      <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +3.00%</span></div>
-      <div class="target-control">
-       <div class="target-copy"><label>TAKE-PROFIT TARGET · NET PCOCK</label><small>Adjusts the automatic full-position exit. Range +0.50% to +15.00% in +0.50% steps; saved locally.</small></div>
-       <div class="target-buttons">
-        <button class="target-step" id="tpMinus" type="button" aria-label="Reduce take-profit target">−</button>
-        <strong class="target-value" id="takeProfitValue">+3.00%</strong>
-        <button class="target-step" id="tpPlus" type="button" aria-label="Increase take-profit target">+</button>
-       </div>
-      </div>
-      <div class="market-cue" id="targetMarketCue">Market cue: waiting for live volume, momentum and buy-pressure samples.</div>
-      <div class="trade-actions">
-       <button class="btn cash" id="cashOutBtn" disabled>Cash out position</button>
-       <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
-       <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
-      </div>
-      <div class="hud-note">Cash out sells the entire tracked position immediately at a fresh Liberty V3 quote, bypassing the target. The estimated P/L is a quote, not a guaranteed fill, and excludes PLS gas. Raising the target can extend holding time and increase pullback risk.</div>
-     </div>
-     <div class="automation-preview" id="autoPosition" aria-live="polite">No open HUNTER X position.</div>
-     <div class="tiny">The local process signs approvals and swaps through the dedicated wallet key unlocked in the local terminal. The signer must remain running. Stop prevents new entries; it does not reverse a transaction already broadcast.</div>
     </section>
    </aside>
   </div>
