@@ -15,7 +15,7 @@ from eth_account import Account
 from web3 import Web3
 
 CHAIN_ID=369
-RPC_URL="https://pulsechain-rpc.publicnode.com"
+RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
 FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
 ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")
@@ -92,7 +92,8 @@ def load_account():
 
 class Engine:
  def __init__(self,account):
-  self.w3=Web3(Web3.HTTPProvider(RPC_URL,request_kwargs={"timeout":12}))
+  self.rpc_url=RPC_URLS[0]
+  self.w3=Web3(Web3.HTTPProvider(self.rpc_url,request_kwargs={"timeout":10}))
   self.account=account
   self.address=Web3.to_checksum_address(account.address)
   self.lock=threading.RLock()
@@ -107,6 +108,10 @@ class Engine:
   self.last_error=None
   self.last_update=0
   self.last_trade_at=0
+  self.tx_outcome_uncertain=False
+  self.pending_tx_hash=None
+  self.exit_status=None
+  self.last_exit_log=0
   self.events=[]
   self.history={}
   self.decimals={}
@@ -122,19 +127,55 @@ class Engine:
  def chain_check(self):
   chain=int(self.w3.eth.chain_id)
   if chain!=CHAIN_ID: raise RuntimeError("RPC chain id is not PulseChain 369.")
+ def probe_rpc(self,url):
+  candidate=Web3(Web3.HTTPProvider(url,request_kwargs={"timeout":8}))
+  if int(candidate.eth.chain_id)!=CHAIN_ID:
+   raise RuntimeError("RPC chain id is not PulseChain 369.")
+  codes=[candidate.eth.get_code(x) for x in (FACTORY,ROUTER,QUOTER)]
+  if any(not x for x in codes):
+   raise RuntimeError("Factory, router or Quoter has no bytecode on this RPC.")
+  rf=address_word(candidate.eth.call({"to":ROUTER,"data":"0xc45a0155"}))
+  qf=address_word(candidate.eth.call({"to":QUOTER,"data":"0xc45a0155"}))
+  if rf.lower()!=FACTORY.lower() or qf.lower()!=FACTORY.lower():
+   raise RuntimeError("Router/Quoter factory() did not match the configured Liberty factory.")
+  return candidate
  def verify_deployments(self):
-  try:
-   self.chain_check()
-   codes=[self.w3.eth.get_code(x) for x in (FACTORY,ROUTER,QUOTER)]
-   if any(not x for x in codes): raise RuntimeError("Factory, router or Quoter has no bytecode.")
-   rf=address_word(self.call(ROUTER,"0xc45a0155"))
-   qf=address_word(self.call(QUOTER,"0xc45a0155"))
-   if rf.lower()!=FACTORY.lower() or qf.lower()!=FACTORY.lower():
-    raise RuntimeError("Router/Quoter factory() did not match the configured Liberty factory.")
-   self.router_ok=True; self.router_error=""
-  except Exception as exc:
-   self.router_ok=False; self.router_error=str(exc)[:220]
-  return self.router_ok
+  errors=[]
+  urls=[self.rpc_url]+[u for u in RPC_URLS if u!=self.rpc_url]
+  for url in urls:
+   try:
+    candidate=self.probe_rpc(url)
+    previous=self.rpc_url
+    self.w3=candidate; self.rpc_url=url
+    self.router_ok=True; self.router_error=""
+    if previous!=url: self.log("RPC failover connected · "+url,"warn")
+    return True
+   except Exception as exc:
+    errors.append(url+" · "+str(exc)[:100])
+  self.router_ok=False
+  self.router_error=" | ".join(errors)[:220] or "No PulseChain RPC endpoint available."
+  return False
+ def recover_rpc(self):
+  for url in RPC_URLS:
+   if url==self.rpc_url: continue
+   try:
+    candidate=self.probe_rpc(url)
+    previous=self.rpc_url
+    self.w3=candidate; self.rpc_url=url
+    self.router_ok=True; self.router_error=""
+    self.log("RPC failover recovered · "+previous+" → "+url,"warn")
+    return True
+   except Exception as exc:
+    self.log("RPC backup unavailable · "+url+" · "+str(exc)[:100],"warn")
+  return False
+ @staticmethod
+ def is_transport_error(exc):
+  message=str(exc).lower()
+  markers=("nameresolutionerror","failed to resolve","getaddrinfo failed",
+   "max retries exceeded","connectionerror","connection refused","connection reset",
+   "read timed out","connect timeout","remote end closed","temporarily unavailable",
+   "network is unreachable","502 bad gateway","503 service unavailable","504 gateway timeout")
+  return any(marker in message for marker in markers)
  def token(self,symbol):
   return self.w3.eth.contract(address=TOKENS[symbol],abi=ERC20_ABI)
  def decimals_for(self,symbol):
@@ -239,12 +280,23 @@ class Engine:
       "data":data,"gas":gas,"gasPrice":gas_price}
   signed=self.account.sign_transaction(tx)
   raw=getattr(signed,"raw_transaction",None) or getattr(signed,"rawTransaction",None)
-  txh=self.w3.eth.send_raw_transaction(raw)
-  self.log(label+" broadcast · "+txh.hex(),"info")
-  receipt=self.w3.eth.wait_for_transaction_receipt(txh,timeout=180,poll_latency=2)
-  if int(receipt.status)!=1: raise RuntimeError(label+" reverted: "+txh.hex())
-  self.log(label+" confirmed · "+txh.hex(),"good")
-  return txh.hex()
+  self.pending_tx_hash=Web3.keccak(raw).hex()
+  self.tx_outcome_uncertain=True
+  try:
+   txh=self.w3.eth.send_raw_transaction(raw)
+   self.pending_tx_hash=txh.hex()
+   self.log(label+" broadcast · "+txh.hex(),"info")
+   receipt=self.w3.eth.wait_for_transaction_receipt(txh,timeout=180,poll_latency=2)
+   if int(receipt.status)!=1:
+    self.tx_outcome_uncertain=False; self.pending_tx_hash=None
+    raise RuntimeError(label+" reverted: "+txh.hex())
+   self.log(label+" confirmed · "+txh.hex(),"good")
+   self.tx_outcome_uncertain=False; self.pending_tx_hash=None
+   return txh.hex()
+  except Exception as exc:
+   if self.tx_outcome_uncertain:
+    self.log("TRANSACTION STATUS UNCERTAIN · "+str(self.pending_tx_hash)+" · inspect this hash before re-arming; do not submit a replacement.","bad")
+   raise
  def approve_exact(self,symbol,amount):
   c=self.token(symbol)
   current=int(c.functions.allowance(self.address,ROUTER).call())
@@ -305,7 +357,17 @@ class Engine:
    try:
     self.cycle(); self.last_error=None
    except Exception as exc:
-    self.last_error=str(exc)[:240]; self.log("Trading paused: "+self.last_error,"warn"); self.stop(); break
+    self.last_error=str(exc)[:240]
+    if self.tx_outcome_uncertain:
+     self.last_error=("Transaction outcome uncertain; inspect "+str(self.pending_tx_hash)+" before re-arming. "+self.last_error)[:240]
+     self.log("Trading halted for transaction reconciliation: "+self.last_error,"bad")
+     self.stop(); break
+    if self.is_transport_error(exc) and self.recover_rpc():
+     self.last_error=("RPC failover recovered; retrying the trading cycle. "+str(exc))[:240]
+     self.log("RPC failover recovered; autopilot remains armed and will retry safely.","warn")
+     self.stop_event.wait(3)
+     continue
+    self.log("Trading paused: "+self.last_error,"warn"); self.stop(); break
    self.stop_event.wait(POLL_SECONDS)
  def cycle(self):
   with self.lock:
@@ -339,16 +401,31 @@ class Engine:
   self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx}
   self.last_trade_at=time.time()
   self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+" PCOCK. Waiting for +5%.","good")
+ def record_exit_check(self,target,quote,cost):
+  net_quote=quote*(10000-SLIPPAGE_BPS)//10000
+  threshold=cost*TP_BPS//10000
+  pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
+  self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
+   "slippage_adjusted_pcock":units(net_quote,self.decimals_for("PCOCK")),
+   "required_pcock":units(threshold,self.decimals_for("PCOCK")),
+   "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time()}
+  if time.time()-self.last_exit_log>=60:
+   self.last_exit_log=time.time()
+   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for +5%"
+   self.log("EXIT CHECK "+target+" · net quote "+units(net_quote,self.decimals_for("PCOCK"))+
+    " / target "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+"% · "+state,"good" if net_quote>=threshold else "info")
+  return net_quote,threshold
  def manage_exit(self):
   p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"]); fee=int(p["fee"])
   if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
   quote=self.quote(target,"PCOCK",amount,fee)
-  threshold=cost*TP_BPS//10000
-  if quote*(10000-SLIPPAGE_BPS)//10000<threshold: return
+  net_quote,threshold=self.record_exit_check(target,quote,cost)
+  if net_quote<threshold: return
   self.approve_exact(target,amount)
   if not self.armed: return
   fresh=self.quote(target,"PCOCK",amount,fee)
-  if fresh*(10000-SLIPPAGE_BPS)//10000<threshold: return
+  net_quote,threshold=self.record_exit_check(target,fresh,cost)
+  if net_quote<threshold: return
   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
   tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +5% PCOCK")
   received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
@@ -356,6 +433,7 @@ class Engine:
   profit=received-cost
   self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK"))}
   self.position=None; self.save_position(); self.last_trade_at=time.time()
+  self.exit_status=None
   self.log("Sold full "+target+" position · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
  def snapshot(self):
   try:
@@ -369,6 +447,7 @@ class Engine:
     "gasReserve":str(GAS_RESERVE),"routerVerified":self.router_ok,"routerError":self.router_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"position":self.position,"lastTrade":self.last_trade,
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
+    "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":ENTRY_PCT,"takeProfitBps":TP_BPS,"mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
