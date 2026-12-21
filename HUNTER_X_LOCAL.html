@@ -9,7 +9,7 @@
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
 button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;margin:auto;padding:20px 22px 34px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:17px}.brand{display:flex;align-items:center;gap:12px}.logo{width:40px;height:40px;border-radius:13px;background:var(--lime);color:#10150b;display:grid;place-items:center;font-weight:1000;font-size:19px;box-shadow:0 8px 28px #c8f47722}.eyebrow{font-size:9px;letter-spacing:.22em;color:var(--lime);font-weight:900}.brand h1{font-size:19px;letter-spacing:-.045em;margin:2px 0 0}.brand p{font-size:10px;color:var(--muted);margin:3px 0 0}.topright{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.status{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:#0e1518;color:#b7c3c5;font-size:10px}.dot{width:7px;height:7px;background:var(--amber);border-radius:50%;box-shadow:0 0 9px currentColor}.dot.live{background:var(--green)}.dot.bad{background:var(--red)}.btn{border-radius:10px;padding:10px 14px;font-size:11px;font-weight:850;letter-spacing:.01em}.btn.primary{background:var(--lime);color:#10150b}.btn.secondary{background:#172125;color:#e8f0ee;border:1px solid #29363b}.btn:disabled{opacity:.45;cursor:not-allowed}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:17px}.brand{display:flex;align-items:center;gap:12px}.logo{width:40px;height:40px;border-radius:13px;background:var(--lime);color:#10150b;display:grid;place-items:center;font-weight:1000;font-size:19px;box-shadow:0 8px 28px #c8f47722}.eyebrow{font-size:9px;letter-spacing:.22em;color:var(--lime);font-weight:900}.brand h1{font-size:19px;letter-spacing:-.045em;margin:2px 0 0}.brand p{font-size:10px;color:var(--muted);margin:3px 0 0}.topright{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.status{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:#0e1518;color:#b7c3c5;font-size:10px}.dot{width:7px;height:7px;background:var(--amber);border-radius:50%;box-shadow:0 0 9px currentColor}.dot.live{background:var(--green)}.dot.bad{background:var(--red)}.btn{border-radius:10px;padding:10px 14px;font-size:11px;font-weight:850;letter-spacing:.01em}.btn.primary{background:var(--lime);color:#10150b}.btn.secondary{background:#172125;color:#e8f0ee;border:1px solid #29363b}.btn.danger{background:#4a2024;color:#ffe8e8;border:1px solid #854047}.btn:disabled{opacity:.45;cursor:not-allowed}
 .shell{border:1px solid var(--line);background:linear-gradient(150deg,#11191d,#0b1114);border-radius:22px;overflow:hidden;box-shadow:0 24px 75px #0008}
 .mission{padding:17px 20px 15px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}.mission h2{font-size:14px;letter-spacing:-.02em;margin:3px 0 0}.mission p{font-size:10px;line-height:1.5;color:var(--muted);margin:5px 0 0}.mission-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tag{font-size:9px;font-weight:850;letter-spacing:.08em;padding:7px 9px;border-radius:8px;background:#16211b;color:var(--lime);border:1px solid #34452b}.tag.warn{background:#211d13;color:var(--amber);border-color:#4f4124}.tag.bad{background:#211417;color:var(--red);border-color:#4c2a2d}
 .stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}.stat{padding:14px 17px;border-right:1px solid var(--line);min-width:0}.stat:last-child{border-right:0}.stat label{display:block;font-size:8px;letter-spacing:.15em;color:var(--muted);font-weight:900}.stat strong{display:block;font-size:18px;letter-spacing:-.04em;margin-top:7px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stat small{display:block;font-size:9px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -155,14 +155,14 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
     <section class="section">
      <div class="secthead"><h3>Compounding profile</h3><span id="strategyStatus">DRAFT · PAPER ONLY</span></div>
-     <div class="tiny">Fixed local-agent execution profile · 90% PCOCK entry · 3% full-position exit · 1.25% slippage ceiling · 250,000 PLS gas reserve. The local agent enforces these values; browser controls are disabled.</div>
+     <div class="tiny">Fixed local-agent execution profile · 90% PCOCK entry · 3% full-position exit · 0.04% slippage ceiling · 250,000 PLS gas reserve. The local agent enforces these values; browser controls are disabled.</div>
      <div class="auto-grid">
       <div class="field"><label>PCOCK per entry · % of available</label><input id="strategyEntryPct" disabled type="number" min="1" max="90" step="1" value="90"></div>
       <div class="field"><label>Max deployment · % of current PCOCK</label><input id="strategyMaxExposurePct" disabled type="number" min="1" max="90" step="1" value="90"></div>
       <div class="field"><label>Minimum pool liquidity · USD</label><input id="strategyMinLiquidity" disabled type="number" min="1000" max="10000000" step="500" value="1500"></div>
       <div class="field"><label>Minimum 5m turnover · % of liquidity</label><input id="strategyMinTurnover" disabled type="number" min="0" max="25" step="0.05" value="0.05"></div>
       <div class="field"><label>Minimum trend score</label><input id="strategyMinScore" disabled type="number" min="40" max="95" step="1" value="40"></div>
-      <div class="field"><label>Maximum slippage · %</label><input id="strategyMaxSlippage" disabled type="number" min="0.1" max="5" step="0.05" value="1.25"></div>
+      <div class="field"><label>Maximum slippage · %</label><input id="strategyMaxSlippage" disabled type="number" min="0.04" max="5" step="0.01" value="0.04"></div>
      </div>
      <div class="automation-preview" id="strategyPreview">Waiting for live pair data and wallet balance.</div>
      <div class="profit-ladder">
@@ -182,8 +182,9 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="tiny">One open position at a time. Selects the strongest volume / positive-momentum candidate, buys from PCOCK, and monitors a live sell quote for a 5% PCOCK gain. The local agent and computer must remain on. No wallet confirmation popups are used after you arm it.</div>
      <div class="automation-preview" id="autoPosition">No open HUNTER X position.</div>
      <div class="auto-actions">
-      <button class="btn primary" id="startAutoBtn">Arm local 5% autopilot</button>
+      <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
       <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
+      <button class="btn danger" id="cashOutBtn" disabled>Cash out position</button>
      </div>
      <div class="tiny">The local process signs approvals and swaps automatically using the dedicated wallet key unlocked in the local terminal. Stop prevents new transactions but cannot cancel a transaction already broadcast.</div>
     </section>
@@ -221,9 +222,9 @@ const state={
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,
- agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0
+ agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4
 };
-const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:1.25};
+const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:0.04};
 const strategy={...STRATEGY_DEFAULTS};
 let strategySaved=false;
 function validAddress(v){return /^0x[a-fA-F0-9]{40}$/.test(String(v||""));}
@@ -391,6 +392,8 @@ function renderAutoPanel(){
  const start=$("startAutoBtn"),stop=$("stopAutoBtn");
  if(start)start.disabled=state.autoArmed||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
  if(stop)stop.disabled=!state.autoArmed;
+ const cashOut=$("cashOutBtn");
+ if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.autoBusy||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
  const panel=$("autoPosition");
  if(!panel)return;
  const lines=[];
@@ -411,9 +414,13 @@ function renderAutoPanel(){
  lines.push("LAST ENGINE CYCLE: "+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toLocaleTimeString():"not reported"));
  if(state.exitStatus){
   const x=state.exitStatus;
-  lines.push("LAST EXIT QUOTE · "+x.target+" → "+fmtQty(Number(x.slippage_adjusted_pcock),4)+
-   " PCOCK net / "+fmtQty(Number(x.required_pcock),4)+" required · "+(Number(x.estimated_net_pct)>=0?"+":"")+Number(x.estimated_net_pct).toFixed(3)+
-   "% · "+(x.eligible?"EXIT THRESHOLD MET":"WAITING · +3% not met"));
+  if(x.manual){
+   lines.push("LAST MANUAL CASH OUT · "+x.target+" · slippage-adjusted minimum "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · realized "+Number(x.estimated_net_pct).toFixed(3)+"% versus cost.");
+  }else{
+   lines.push("LAST EXIT QUOTE · "+x.target+" → "+fmtQty(Number(x.slippage_adjusted_pcock),4)+
+    " PCOCK net / "+fmtQty(Number(x.required_pcock),4)+" required · "+(Number(x.estimated_net_pct)>=0?"+":"")+Number(x.estimated_net_pct).toFixed(3)+
+    "% · "+(x.eligible?"EXIT THRESHOLD MET":"WAITING · +3% not met"));
+  }
   lines.push("EXIT QUOTE TIME: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString());
  }else if(state.position){
   lines.push("EXIT QUOTE: NOT YET REPORTED BY THIS AGENT SESSION");
@@ -701,6 +708,7 @@ function applyAgentStatus(data){
   fee:Number(data.position.fee),entryTx:data.position.entry_tx||null}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
+ state.slippageBps=Number(data.slippageBps??4);
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
  state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
  setText("walletError",data.lastError||"");
@@ -740,7 +748,7 @@ function validStrategy(s){
   Number.isFinite(s.minLiquidity)&&s.minLiquidity>=1000&&s.minLiquidity<=10000000&&
   Number.isFinite(s.minTurnoverPct)&&s.minTurnoverPct>=0&&s.minTurnoverPct<=25&&
   Number.isFinite(s.minScore)&&s.minScore>=40&&s.minScore<=95&&
-  Number.isFinite(s.maxSlippagePct)&&s.maxSlippagePct>=0.1&&s.maxSlippagePct<=5;
+  Number.isFinite(s.maxSlippagePct)&&s.maxSlippagePct>=0.04&&s.maxSlippagePct<=5;
 }
 function setStrategyInputs(){
  $("strategyEntryPct").value=String(strategy.entryPct);
@@ -797,6 +805,28 @@ function automationMarketCheck(m){
 }
 async function startAutomation(){await localAgentAction("/arm");}
 async function stopAutomation(){await localAgentAction("/stop");}
+async function cashOutPosition(){
+ const p=state.position;
+ if(!state.localMode||!p){setText("walletError","No tracked open position is available for cash out.");return;}
+ if(state.autoBusy){setText("walletError","The trading engine is busy. Try Cash out again when the current cycle finishes.");return;}
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the +3% take-profit target and may realize a loss. The local signer will use a fresh Liberty V3 quote with a maximum 0.04% slippage allowance, then sell the full tracked position.\n\nAutopilot will remain OFF after cash out. A transaction already broadcast cannot be recalled.";
+ if(!window.confirm(message))return;
+ const button=$("cashOutBtn");if(button)button.disabled=true;
+ setText("walletError","Manual cash out in progress · local signer is quoting and preparing the full-position sale.");
+ try{
+  const result=await localApi("/cashout","POST");
+  if(result.status)applyAgentStatus(result.status);
+  await refreshLocalAgent();
+  log("Manual cash out completed · position closed · autopilot remains OFF.","good");
+ }catch(e){
+  const msg=String(e.message||e).slice(0,180);
+  setText("walletError",msg);
+  log("Manual cash out failed · "+msg,"bad");
+  await refreshLocalAgent();
+ }finally{
+  renderAutoPanel();
+ }
+}
 async function quoteSellState(metric,position){
  const qty=BigInt(position.amountRaw);
  const quote=await quoteExactInput(metric,position.target,"PCOCK",qty);
@@ -914,6 +944,7 @@ async function copySnapshot(){
   ...metrics,"EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
   "POSITION="+(state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none")+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
   "AGENT_VERSION="+(state.agentVersion||"not reported")+" RPC="+(state.rpcUrl||"not reported")+" LAST_CYCLE="+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():"not reported"),
+  "AGENT_SLIPPAGE_BPS="+state.slippageBps+" (0.04%)",
   "EXIT_STATUS="+(state.exitStatus?state.exitStatus.target+" netPCOCK="+state.exitStatus.slippage_adjusted_pcock+" requiredPCOCK="+state.exitStatus.required_pcock+" estimatedNetPct="+state.exitStatus.estimated_net_pct+" eligible="+state.exitStatus.eligible+" checkedAt="+new Date(Number(state.exitStatus.updatedAt)*1000).toISOString():"not yet reported"),
   "PENDING_TX="+(state.pendingTxHash||"none"),"ENGINE_ERROR="+(state.positionError||"none"),
   "LAST_TRADE="+(state.lastTrade?state.lastTrade.side+" "+state.lastTrade.target+" tx="+(state.lastTrade.tx||"n/a"):"none"),"NOTE=Signing occurs only in the local process. Encrypted keystore stays on this PC; never upload it or share its private key."];
@@ -969,6 +1000,7 @@ $("saveStrategyBtn").addEventListener("click",saveStrategy);
 $("resetStrategyBtn").addEventListener("click",resetStrategy);
 $("startAutoBtn").addEventListener("click",startAutomation);
 $("stopAutoBtn").addEventListener("click",stopAutomation);
+$("cashOutBtn").addEventListener("click",cashOutPosition);
 ["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
 const switchBtn=$("switchNetworkBtn");
 boot();
