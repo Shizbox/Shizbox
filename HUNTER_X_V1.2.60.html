@@ -1134,8 +1134,11 @@ async function botRadarAuditReceipts(b,maxChecks){
  let checked=0,errors=0;
  for(const tx of candidates){
   if(checked>=limit)break;
-  const old=map[tx.hash];if(old&&old.status!=="ERROR"&&old.status!=="RETRY")continue;
-  if(old&&Number(old.retryAfterAt||0)>Date.now())continue;
+  const old=map[tx.hash],now=Date.now();
+  if(old&&old.status==="VERIFIED")continue;
+  if(old&&old.status!=="ERROR"&&old.status!=="RETRY"&&old.status!=="NOT_FOUND"&&old.status!=="NO_GAS_PRICE")continue;
+  if(old&&old.status!=="ERROR"&&old.status!=="RETRY"&&now-Number(old.checkedAt||0)<300000)continue;
+  if(old&&Number(old.retryAfterAt||0)>now)continue;
   try{
    const receipt=await rpc("eth_getTransactionReceipt",[tx.hash],3500);
    if(!receipt){map[tx.hash]={status:"NOT_FOUND",checkedAt:Date.now(),apiFeeWei:tx.feeWei||null,feeWei:null,discrepancyBps:null};checked++;continue;}
