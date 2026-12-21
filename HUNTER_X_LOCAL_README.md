@@ -5,10 +5,12 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 ## One-time setup
 
 1. Create a NEW dedicated wallet. Do not use your main wallet.
-2. Install Python 3.11 or newer for Windows: https://www.python.org/downloads/windows/
-   - During setup, enable "Add Python to PATH".
+2. Install Python 3.14 (64-bit) for Windows: https://www.python.org/downloads/windows/
+   - Use the standard Windows x64 installation or Python install manager.
+   - The launcher explicitly uses Python 3.14. Python 3.15 currently triggers a Windows source-build failure for the `ckzg` dependency.
+   - You do not need to run the HUNTER X launcher as Administrator.
 3. Download the file named START_HUNTER_X_LOCAL.bat from this repository.
-4. Double-click it.
+4. Double-click it normally.
 5. On first run, type the new wallet's private key into the hidden terminal prompt. This is entered locally on your PC; it is never sent to this chat or uploaded to GitHub.
 6. Create a strong keystore password of at least 12 characters. The tool encrypts the key under your Windows local app-data folder.
 7. The local dashboard opens at http://127.0.0.1:8765/.
