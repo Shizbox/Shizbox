@@ -60,6 +60,9 @@ jobs:
           assert callable(getattr(h.Engine, "force_buy", None))
           assert callable(getattr(h.Engine, "set_take_profit_bps", None))
           assert callable(getattr(h.Engine, "set_slippage_bps", None))
+          assert callable(getattr(h.Engine, "verified_market_rows", None))
+          assert "self.slippage_bps" in open("hunterx_local_agent.py", encoding="utf-8").read()
+          assert "An untracked "+ "symbol" + " balance exists." in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert len(h.RPC_URLS) >= 2
           print("HUNTER X 1.5.0 local agent import and strategy guards OK")
           PY
