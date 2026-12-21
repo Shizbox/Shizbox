@@ -15,9 +15,17 @@ echo Never paste your key or recovery phrase into a website or chat.
 echo.
 where py >nul 2>nul
 if errorlevel 1 (
-  echo Python 3.11 or newer was not found.
-  echo Install it from https://www.python.org/downloads/windows/
-  echo Enable "Add Python to PATH", then run this file again.
+  echo Python Launcher was not found.
+  echo Install Python 3.14 64-bit from https://www.python.org/downloads/windows/
+  pause
+  exit /b 1
+)
+py -3.14 --version >nul 2>nul
+if errorlevel 1 (
+  echo Python 3.14 64-bit was not found.
+  echo Install Python 3.14 from https://www.python.org/downloads/windows/
+  echo HUNTER X is pinned to Python 3.14 because its Windows dependencies
+  echo are not yet available as compatible wheels for Python 3.15.
   pause
   exit /b 1
 )
@@ -26,12 +34,12 @@ curl.exe -fL "%AGENT%" -o "hunterx_local_agent.py" || goto :error
 curl.exe -fL "%DASH%" -o "HUNTER_X_LOCAL.html" || goto :error
 curl.exe -fL "%REQS%" -o "requirements_hunterx.txt" || goto :error
 echo.
-echo Installing required Python packages...
-py -3 -m pip install --user -r requirements_hunterx.txt
+echo Installing required Python packages with Python 3.14...
+py -3.14 -m pip install --user -r requirements_hunterx.txt
 if errorlevel 1 goto :error
 echo.
-echo Starting HUNTER X local signer...
-py -3 hunterx_local_agent.py
+echo Starting HUNTER X local signer with Python 3.14...
+py -3.14 hunterx_local_agent.py
 if errorlevel 1 goto :error
 exit /b 0
 :error
