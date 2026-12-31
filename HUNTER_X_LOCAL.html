@@ -414,8 +414,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="tiny">Buy the strongest qualified PNS, DEX, LEND or HEX direct PCOCK market using 5m quote volume, upward movement and buy pressure. The separate PCOCK reference feed watches external PCOCK markets but cannot self-swap PCOCK into PCOCK. Hold the tracked lot until the fresh on-chain sell quote, after the configured slippage allowance, clears the current user-selected PCOCK profit target. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
      </div>
      <div class="auto-actions">
-      <button class="btn primary" id="saveStrategyBtn" disabled>Agent profile fixed</button>
-      <button class="btn secondary" id="resetStrategyBtn" disabled>Fixed</button>
+      <button class="btn primary" id="saveStrategyBtn" type="button">Save signer profile</button>
+      <button class="btn secondary" id="resetStrategyBtn" type="button">Reset defaults</button>
       <a class="btn secondary" href="https://dex.libertyswap.finance/" target="_blank" rel="noopener noreferrer">Open Liberty DEX Pro ↗</a>
      </div>
      <div class="tiny">The local agent submits signed approvals and swaps from the dedicated wallet. Never paste a seed phrase or private key into this page.</div>
@@ -449,11 +449,11 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10500,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
-const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=5;
+const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
 const state={
- running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,
+ running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,profileHydrated:false,
  lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
  pairs:{PNS:[],DEX:[],LEND:[],HEX:[]},lendWatch:null,hexWatch:null,pcockWatch:null,wplsWatch:null,
  marketCandidates:[],marketScanAt:0,activeTakeProfitBps:DEFAULT_TAKE_PROFIT_BPS,adaptiveTargetReason:"Waiting for signer market scan.",
@@ -741,10 +741,15 @@ function renderAutoPanel(){
  const status=$("autoState");
  if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · LOCAL SIGNER":state.localMode?"LOCAL SIGNER READY":"AGENT OFFLINE";status.className=state.autoArmed?"armed":"";}
  const start=$("startAutoBtn"),stop=$("stopAutoBtn");
- if(start)start.disabled=state.autoArmed||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
+ const freshEntryRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>c&&c.autoEligible&&Number(c.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
+ if(start)start.disabled=state.autoArmed||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)||!freshEntryRoute));
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
  if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
+ const saveProfileButton=$("saveStrategyBtn"),resetProfileButton=$("resetStrategyBtn");
+ if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;
+ if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
  const reconcile=$("reconcilePartialSaleBtn");
  if(reconcile){reconcile.hidden=!state.positionBalanceMismatch;reconcile.disabled=!state.localMode||!state.position||!state.positionBalanceMismatch||state.autoArmed||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN;}
  const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));
@@ -1065,9 +1070,12 @@ function renderExecutionGates(verifiedCount,pairCount){
  setText("gateRouter",state.routerVerified.ok?"ROUTER + FACTORY OK":"NOT VERIFIED");setClass("gateRouter",state.routerVerified.ok?"ok":"warntext");
  setText("gateQuoter",state.routerVerified.ok?"QUOTER + FACTORY OK":"NOT VERIFIED");setClass("gateQuoter",state.routerVerified.ok?"ok":"warntext");
  setText("gateSession",state.localMode?"LOCAL KEY UNLOCKED":"NOT CONNECTED");setClass("gateSession",state.localMode?"ok":"warntext");
- const unlocked=connected&&chain&&gas&&state.routerVerified.ok&&verifiedCount>=1&&state.localMode;
- setText("executionTag",unlocked?"LOCAL SIGNER READY":"EXECUTION LOCKED");
- setClass("executionTag","tag"+(unlocked?"":" warn"));
+ const signerOnline=connected&&chain&&gas&&state.routerVerified.ok&&state.localMode;
+ const freshRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>c&&c.autoEligible&&Number(c.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
+ const label=!signerOnline?"EXECUTION LOCKED":state.position?(state.exitStatus?"POSITION EXIT QUOTED":"POSITION EXIT CHECK"):
+  freshRoute?"SIGNER + ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";
+ setText("executionTag",label);
+ setClass("executionTag","tag"+(signerOnline&&(freshRoute||!!state.position)?"":" warn"));
  renderAutoPanel();
 }
 async function localApi(path,method="GET",payload=null){
@@ -1091,11 +1099,24 @@ function applyAgentStatus(data){
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
- state.slippageBps=Number(data.slippageBps??4);strategy.maxSlippagePct=state.slippageBps/100;state.txOutcomeUncertain=!!data.txOutcomeUncertain;
+ state.slippageBps=Number(data.slippageBps??4);state.txOutcomeUncertain=!!data.txOutcomeUncertain;
  state.positionBalanceMismatch=!!data.positionBalanceMismatch;state.positionShortfall=String(data.positionShortfall??"0");state.maxHoldSeconds=Number(data.maxHoldSeconds??1800);state.gasPricePremiumBps=Number(data.gasPricePremiumBps??1000);
- const slipInput=$("strategyMaxSlippage");if(slipInput)slipInput.value=String(state.slippageBps/100);
+ const profile=data.profile||null;
+ if(profile&&(!state.profileHydrated||strategySaved)){
+  Object.assign(strategy,{
+   entryPct:Number(profile.entryPct??data.allocationPct??strategy.entryPct),
+   maxExposurePct:Number(profile.maxDeploymentPct??strategy.maxExposurePct),
+   minLiquidity:Number(profile.minLiquidityUSD??strategy.minLiquidity),
+   minTurnoverPct:Number(profile.min5mTurnoverPct??strategy.minTurnoverPct),
+   minScore:Number(profile.minScore??strategy.minScore),
+   maxSlippagePct:state.slippageBps/100
+  });
+  state.profileHydrated=true;strategySaved=true;setStrategyInputs();
+ }else if(strategySaved){
+  strategy.maxSlippagePct=state.slippageBps/100;
+  const slipInput=$("strategyMaxSlippage");if(slipInput)slipInput.value=String(strategy.maxSlippagePct);
+ }
  state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.activeTakeProfitBps=Number(data.activeTakeProfitBps??state.takeProfitBps);state.adaptiveTargetReason=data.adaptiveTargetReason||"Waiting for live route metrics.";state.marketCandidates=Array.isArray(data.marketCandidates)?data.marketCandidates:[];state.marketScanAt=Number(data.marketScanAt||0)*1000;state.valuationError=data.valuationError||null;
- if(data.allocationPct)strategy.entryPct=Number(data.allocationPct);
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
  state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
  setText("walletError",data.lastError||"");
@@ -1160,23 +1181,36 @@ function previewStrategyChanges(){
  if(!validStrategy(next)){setText("strategyStatus","CHECK SETTINGS");return;}
  Object.assign(strategy,next);strategySaved=false;renderAutomationPlan();
 }
-function saveStrategy(){
+async function saveStrategy(){
  const next=strategyInputs();
- if(!validStrategy(next)){
-  setText("strategyStatus","CHECK SETTINGS");
-  log("Profile not saved · check numeric ranges and ensure max deployment is at least the entry size.","warn");
-  return;
- }
- Object.assign(strategy,next);
- try{localStorage.setItem("hunterx_strategy_v136",JSON.stringify(strategy));strategySaved=true;setText("footerStatus","Strategy profile saved locally · no keys or permissions stored.");}
- catch(e){strategySaved=false;setText("footerStatus","Browser storage unavailable · profile active for this tab only.");}
- renderAutomationPlan();
- log("Compounding profile saved · local settings only · no trades enabled.","good");
+ if(!validStrategy(next)){setText("strategyStatus","CHECK SETTINGS");log("Profile not saved · check numeric ranges and ensure max deployment is at least the entry size.","warn");return;}
+ if(!state.localMode||!state.address){setText("walletError","Start the local signer before saving its execution profile.");return;}
+ const button=$("saveStrategyBtn");if(button)button.disabled=true;Object.assign(strategy,next);
+ try{
+  const result=await localApi("/profile","POST",{entryPct:next.entryPct,maxExposurePct:next.maxExposurePct,
+   minLiquidity:next.minLiquidity,minTurnoverPct:next.minTurnoverPct,minScore:next.minScore,
+   slippageBps:Math.round(next.maxSlippagePct*100)});
+  strategySaved=true;state.profileHydrated=true;if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
+  setText("footerStatus","Execution profile saved by the local signer and persisted on this PC.");
+  log("Live execution profile saved by the signer; profile changes do not submit a trade.","good");
+ }catch(e){strategySaved=false;setText("walletError",String(e.message||e).slice(0,180));
+  setText("footerStatus","Profile save rejected by the local signer · current saved profile unchanged.");
+  log("Execution profile save failed · "+String(e.message||e).slice(0,140),"warn");
+ }finally{renderAutoPanel();renderAutomationPlan();}
 }
-function resetStrategy(){
- Object.assign(strategy,STRATEGY_DEFAULTS);strategySaved=false;
- try{localStorage.removeItem("hunterx_strategy_v136");}catch(e){}
- setStrategyInputs();renderAutomationPlan();log("Strategy draft reset to defaults.","info");
+async function resetStrategy(){
+ Object.assign(strategy,STRATEGY_DEFAULTS);setStrategyInputs();strategySaved=false;renderAutomationPlan();
+ if(!state.localMode||!state.address){log("Default values loaded as a draft; signer is offline so nothing was saved.","warn");return;}
+ try{
+  const d=STRATEGY_DEFAULTS;
+  const result=await localApi("/profile","POST",{entryPct:d.entryPct,maxExposurePct:d.maxExposurePct,
+   minLiquidity:d.minLiquidity,minTurnoverPct:d.minTurnoverPct,minScore:d.minScore,
+   slippageBps:Math.round(d.maxSlippagePct*100)});
+  strategySaved=true;state.profileHydrated=true;if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
+  setText("footerStatus","Default execution profile saved by the local signer.");
+  log("Default signer profile restored; saved locally without placing a trade.","good");
+ }catch(e){setText("walletError",String(e.message||e).slice(0,180));log("Profile reset rejected · "+String(e.message||e).slice(0,140),"warn");}
+ finally{renderAutoPanel();renderAutomationPlan();}
 }
 function automationMarketCheck(m){
  const v=state.verified[m.key];
@@ -1400,70 +1434,93 @@ function renderAutomationPlan(){
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
 }
-async function copySnapshot(){
- const routeSummary=state.marketCandidates.map(c=>({
-  target:c.target,route:c.routeName,quotedOutPcock:c.quoteOut,liquidityUSD:c.liquidity,
-  volume5mUSD:c.volume5m,buys:c.buys,sells:c.sells,r1:c.r1,r5:c.r5,
-  rankScore:c.rankScore,autoEligible:c.autoEligible,pool:c.pairAddress
- }));
- const browserMetrics=TRADE_TARGETS.map(t=>{
-  const m=bestMetric(t);
-  if(!m){
-   const ref=t==="LEND"?state.lendWatch:t==="HEX"?state.hexWatch:null;
-   return t+" no browser-indexed target pair; reference="+(ref&&ref.available?ref.dexId+"/"+ref.quoteSymbol+" liq="+ref.liquidity+" vol5="+ref.volume5m:"none");
+async function copySnapshot(event){
+ if(event){event.preventDefault();event.stopPropagation();}
+ const button=$("snapshotBtn"),originalLabel=button?button.textContent:"Copy live snapshot";
+ if(button&&button.disabled)return;
+ if(button){button.disabled=true;button.textContent="Building snapshot…";}
+ try{
+  const targets=Array.isArray(TRADE_TARGETS)?TRADE_TARGETS:[];
+  const routes=(Array.isArray(state.marketCandidates)?state.marketCandidates:[]).map(c=>({
+   target:c.target||null,route:c.routeName||null,quoteOutPcockRaw:c.quoteOut||null,
+   liquidityUSD:c.liquidity??null,volume5mUSD:c.volume5m??null,buys:c.buys??null,sells:c.sells??null,
+   transactions:c.txns??null,move1mPct:c.r1??null,move5mPct:c.r5??null,
+   buyPressure:c.pressure??null,rankScore:c.rankScore??null,autoEligible:!!c.autoEligible,pool:c.pairAddress||null
+  }));
+  const browserMarkets=targets.map(target=>{
+   const m=bestMetric(target);
+   if(!m){const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
+    return {target,available:false,reference:ref&&ref.available?{venue:ref.dexId,quote:ref.quoteSymbol,
+     liquidityUSD:ref.liquidity,volume5mUSD:ref.volume5m}:null};}
+   return {target,available:true,quote:m.pair&&m.pair.quoteSymbol||null,priceUSD:m.price??null,
+    liquidityUSD:m.liquidity??null,volume5mUSD:m.volume5m??null,buys:m.buys??null,sells:m.sells??null,
+    r1mPct:m.r1??null,r5mPct:m.r5??null,r15mPct:m.r15??null,score:m.score??null,
+    signal:m.signal||null,pool:m.pair&&m.pair.pairAddress||null};
+  });
+  const snapshot={
+   marker:"HUNTER_X_LOCAL_LIVE_SNAPSHOT",schemaVersion:"1.8.1",generatedAt:new Date().toISOString(),
+   wallet:{address:state.address||null,displayAddress:state.address?short(state.address):null,chainId:state.chainId??null},
+   balances:{pcock:state.balances.PCOCK??null,pns:state.balances.PNS??null,dex:state.balances.DEX??null,
+    lend:state.balances.LEND??null,hex:state.balances.HEX??null,pls:state.plsBalance??null,
+    protectedGasReservePLS:state.gasReserve??null},
+   engine:{version:state.agentVersion||null,rpc:state.rpcUrl||null,localSignerOnline:!!state.localMode,
+    routerVerified:!!(state.routerVerified&&state.routerVerified.ok),autoArmed:!!state.autoArmed,busy:!!state.autoBusy,
+    lastCycleAt:state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():null,
+    pendingTransaction:state.pendingTxHash||null,transactionOutcomeUncertain:!!state.txOutcomeUncertain,
+    lastError:state.positionError||null},
+   profile:{entryPct:strategy.entryPct,maxDeploymentPct:strategy.maxExposurePct,minLiquidityUSD:strategy.minLiquidity,
+    min5mTurnoverPct:strategy.minTurnoverPct,minScore:strategy.minScore,slippageBps:state.slippageBps,
+    slippagePct:slippagePctText(state.slippageBps),savedBySigner:!!strategySaved},
+   exitPolicy:{configuredTargetBps:state.takeProfitBps,activeTargetBps:state.activeTakeProfitBps,
+    adaptiveRationale:state.adaptiveTargetReason||null,maxHoldSeconds:state.maxHoldSeconds,
+    recoveryProfitBps:10050,gasPricePremiumBps:state.gasPricePremiumBps},
+   market:{scanAt:state.marketScanAt?new Date(state.marketScanAt).toISOString():null,
+    signerQuotedRoutes:routes,browserPairMetrics:browserMarkets,pcockReference:state.pcockWatch||null,
+    wplsBridgeReference:state.wplsWatch||null},
+   position:state.position?{target:state.position.target,amountRaw:state.position.amountRaw,
+    costPcockRaw:state.position.costPcockRaw,route:state.position.route||null,
+    entryTransaction:state.position.entryTx||null,openedAt:state.position.openedAt||null,
+    balanceMismatch:!!state.positionBalanceMismatch,shortfall:state.positionShortfall||"0"}:null,
+   exitQuote:state.exitStatus||null,lastTrade:state.lastTrade||null,
+   recentActivity:(Array.isArray(state.activity)?state.activity:[]).slice(0,12),
+   warnings:["Quoter values are estimates; actual fills can differ.","Estimated PCOCK P/L excludes PLS gas.",
+    "Never share a private key, seed phrase, keystore or keystore password."]
+  };
+  const txt=JSON.stringify(snapshot,null,2);
+  const wrap=$("snapshotFallbackWrap"),area=$("snapshotFallback");
+  if(!area)throw new Error("Snapshot fallback text area is missing from this dashboard build.");
+  area.value=txt;
+  let legacyCopied=false,legacyError=null,modernPromise=null;
+  if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
+   try{modernPromise=Promise.resolve(navigator.clipboard.writeText(txt)).then(()=>true,()=>false);}
+   catch(err){legacyError=err;}
   }
-  return t+"/PCOCK-or-WPLS priceUSD="+m.price+" quote="+(m.pair.quoteSymbol||"unknown")+" liq="+m.liquidity+" vol5="+m.volume5m+
-   " buys/sells="+m.buys+"/"+m.sells+" r1/r5/r15="+[m.r1,m.r5,m.r15].map(x=>x===null?"n/a":x.toFixed(3)+"%").join("/")+
-   " score="+m.score.toFixed(1)+" signal="+m.signal+" pool="+m.pair.pairAddress;
- });
- const balanceLine=["PCOCK",...TRADE_TARGETS,"PLS"].map(t=>t+"="+(t==="PLS"?(state.plsBalance??"n/a"):(state.balances[t]??"n/a"))).join(" ");
- const pos=state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+
-  " route="+JSON.stringify(state.position.route||null)+" entryTx="+(state.position.entryTx||"n/a"):"none";
- const lines=["HUNTER X LOCAL LIVE SNAPSHOT","AT="+new Date().toISOString(),
-  "WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
-  "BALANCES "+balanceLine+" gasReserve="+state.gasReserve,
-  "PROFILE entryPct="+strategy.entryPct+" maxDeploymentPct="+strategy.maxExposurePct+" minLiquidityUSD="+strategy.minLiquidity+
-   " min5mTurnoverPct="+strategy.minTurnoverPct+" minScore="+strategy.minScore+" maxSlippagePct="+strategy.maxSlippagePct+" saved="+strategySaved,
-  "TRADE_TARGETS="+TRADE_TARGETS.join(",")+" QUOTE_ASSET=PCOCK ROUTE_ASSETS=PCOCK,WPLS",
-  "PCOCK_MARKET_REFERENCE="+(state.pcockWatch&&state.pcockWatch.available?state.pcockWatch.dexId+"/"+state.pcockWatch.quoteSymbol+" liq="+state.pcockWatch.liquidity+" vol5="+state.pcockWatch.volume5m:"not available"),
-  "WPLS_BRIDGE_REFERENCE="+(state.wplsWatch&&state.wplsWatch.available?state.wplsWatch.dexId+"/"+state.wplsWatch.quoteSymbol+" liq="+state.wplsWatch.liquidity+" vol5="+state.wplsWatch.volume5m:"not available"),
-  "EXIT=30m max hold; nonnegative exits at breakeven; underwater at 30m latches +0.50% recovery; before timer, live target adapts between +2%, +3% and configured ceiling (default +5%); PLS gas excluded.",
-  "CONFIGURED_TP_CEILING="+state.takeProfitBps+" ("+targetPctText(state.takeProfitBps)+")",
-  "ACTIVE_ADAPTIVE_TP="+state.activeTakeProfitBps+" ("+targetPctText(state.activeTakeProfitBps)+")",
-  "ADAPTIVE_REASON="+(state.adaptiveTargetReason||"not reported"),
-  "MAX_HOLD_SECONDS="+state.maxHoldSeconds,
-  "ROUTE_MARKET_SCAN_AT="+(state.marketScanAt?new Date(state.marketScanAt).toISOString():"not reported"),
-  "ROUTE_CANDIDATES="+JSON.stringify(routeSummary),
-  ...browserMetrics,
-  "EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
-  "POSITION="+pos+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
-  "POSITION_MISMATCH="+state.positionBalanceMismatch+" SHORTFALL="+state.positionShortfall,
-  "AGENT_VERSION="+(state.agentVersion||"not reported")+" RPC="+(state.rpcUrl||"not reported")+" LAST_CYCLE="+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():"not reported"),
-  "EXIT_STATUS="+(state.exitStatus?state.exitStatus.target+" netPCOCK="+state.exitStatus.slippage_adjusted_pcock+" requiredPCOCK="+state.exitStatus.required_pcock+
-   " estimatedNetPct="+state.exitStatus.estimated_net_pct+" eligible="+state.exitStatus.eligible+" route="+(state.exitStatus.route_name||"not reported")+
-   " checkedAt="+new Date(Number(state.exitStatus.updatedAt)*1000).toISOString():"not yet reported"),
-  "AGENT_TAKE_PROFIT_BPS="+state.takeProfitBps+" ("+targetPctText(state.takeProfitBps)+")",
-  "ACTIVE_TAKE_PROFIT_BPS="+state.activeTakeProfitBps+" ("+targetPctText(state.activeTakeProfitBps)+")",
-  "AGENT_SLIPPAGE_BPS="+state.slippageBps+" ("+slippagePctText(state.slippageBps)+")",
-  "PENDING_TX="+(state.pendingTxHash||"none"),"ENGINE_ERROR="+(state.positionError||"none"),
-  "LAST_TRADE="+(state.lastTrade?state.lastTrade.side+" "+state.lastTrade.target+" tx="+(state.lastTrade.tx||"n/a"):"none"),
-  "NOTE=Signing stays in the local process. Encrypted keystore stays on this PC; never upload it or share its private key."];
- const txt=lines.join("\n");
- try{if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(txt);else throw new Error("Clipboard API unavailable");}
- catch(primaryError){
-  try{const temp=document.createElement("textarea");temp.value=txt;temp.setAttribute("readonly","");
-   temp.style.position="fixed";temp.style.opacity="0";temp.style.left="-9999px";temp.style.top="0";
-   document.body.appendChild(temp);temp.focus();temp.select();temp.setSelectionRange(0,temp.value.length);
-   const copied=document.execCommand("copy");temp.remove();if(!copied)throw new Error("Legacy clipboard copy failed");
-  }catch(fallbackError){
-   const wrap=$("snapshotFallbackWrap"),area=$("snapshotFallback");
-   if(wrap&&area){area.value=txt;wrap.style.display="block";area.focus();area.select();area.setSelectionRange(0,area.value.length);}
-   setText("footerStatus","Clipboard blocked · structured snapshot selected below · press Ctrl+C.");
-   log("Clipboard permission blocked; structured snapshot displayed and selected for manual copy.","warn");return;
+  try{
+   if(wrap)wrap.style.display="block";
+   area.focus();area.select();area.setSelectionRange(0,area.value.length);
+   const exactCopy=e=>{try{e.clipboardData.setData("text/plain",txt);e.preventDefault();}catch(err){legacyError=err;}};
+   area.addEventListener("copy",exactCopy,{once:true});
+   try{legacyCopied=document.execCommand("copy")===true;}
+   finally{area.removeEventListener("copy",exactCopy);}
+  }catch(err){legacyError=err;}
+  if(legacyCopied){
+   if(wrap)wrap.style.display="none";
+   setText("footerStatus","Structured live snapshot copied · JSON · "+txt.length+" characters.");
+   log("Structured live snapshot copied to clipboard (JSON payload only).","good");return;
   }
- }
- const wrap=$("snapshotFallbackWrap");if(wrap)wrap.style.display="none";
- setText("footerStatus","Live structured snapshot copied · "+txt.length+" chars");log("Current structured intelligence snapshot copied.","good");
+  if(modernPromise&&await modernPromise){
+   if(wrap)wrap.style.display="none";
+   setText("footerStatus","Structured live snapshot copied · JSON · "+txt.length+" characters.");
+   log("Structured live snapshot copied to clipboard (JSON payload only).","good");return;
+  }
+  if(wrap)wrap.style.display="block";
+  area.focus();area.select();area.setSelectionRange(0,area.value.length);
+  setText("footerStatus","Clipboard permission unavailable · snapshot text is selected below. Press Ctrl+C.");
+  log("Clipboard write denied or unavailable; selected only the structured JSON snapshot. "+(legacyError?String(legacyError).slice(0,90):""),"warn");
+ }catch(err){
+  setText("footerStatus","Snapshot build failed · "+String(err&&err.message||err).slice(0,120));
+  log("Snapshot build/copy failed · "+String(err&&err.message||err).slice(0,150),"bad");
+ }finally{if(button){button.disabled=false;button.textContent=originalLabel;}}
 }
 function loadMarketHistory(){
  try{
