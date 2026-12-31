@@ -122,11 +122,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 .force-heading strong{display:block;color:#e5f7ef;font-size:13px;letter-spacing:.07em;margin-top:4px}
 .force-heading small{display:block;color:#8aa49f;font-size:8px;line-height:1.5;margin-top:4px}
 .force-allocation{padding:8px 10px;border:1px solid #465c36;border-radius:8px;color:#c9f477;background:#1a2419;font-size:8px;letter-spacing:.1em;white-space:nowrap;font-weight:950}
-.asset-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.asset-choice.watch-only{border-style:dashed;border-color:#6d5933;background:linear-gradient(140deg,#211d15,#121716);cursor:default}
-.asset-choice.watch-only:after{content:"READ ONLY";position:absolute;top:11px;right:12px;color:#f1c36b;font-size:7px;letter-spacing:.16em;font-weight:950}
-.asset-choice.watch-only em{font-size:7px;color:#d5ab59;font-style:normal;letter-spacing:.12em;font-weight:900}
-@media(max-width:680px){.asset-selector{grid-template-columns:1fr 1fr}.asset-choice.watch-only{grid-column:1/-1}}
+.asset-selector{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(max-width:680px){.asset-selector{grid-template-columns:1fr 1fr}}
 .asset-choice{position:relative;overflow:hidden;min-width:0;text-align:left;border:1px solid #2b4140;border-radius:12px;padding:12px 14px;background:linear-gradient(140deg,#111e22,#0a1317);color:#d9eae4;display:grid;gap:5px;transition:border-color .18s,transform .18s,box-shadow .18s}
 .asset-choice:hover{transform:translateY(-2px);border-color:#75b7a7}
 .asset-choice.selected{border-color:#c4ee79;background:linear-gradient(140deg,#19291f,#10201e);box-shadow:inset 0 0 0 1px #c8f47724,0 0 22px #c8f47713}
@@ -136,6 +133,12 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 .asset-choice strong i{font-style:normal;font-size:10px;color:#86a19b;font-weight:600}
 .asset-choice small{font-size:8px;color:#88a29c;line-height:1.4}
 .asset-choice>b{font-size:12px;color:#e1f4e9;font-variant-numeric:tabular-nums}
+.market-reference-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:9px}
+.market-reference{border:1px solid #26383a;border-radius:9px;background:#0a1215;padding:8px 10px;min-width:0;color:#94aaa4;font-size:8px;line-height:1.45}
+.market-reference b{display:block;color:#d9eee5;font-size:9px;margin-bottom:3px}
+.market-reference span{display:block;overflow-wrap:anywhere}
+.snapshot-fallback{display:none;margin:12px auto;max-width:950px;border:1px solid #6d5933;background:#1c1a14;border-radius:10px;padding:10px}
+.snapshot-fallback textarea{width:100%;min-height:180px;background:#090e11;color:#eaf4ef;border:1px solid #394b43;border-radius:7px;padding:9px;font:10px/1.45 ui-monospace,monospace}
 .force-buy-button{width:100%;margin-top:10px;min-height:53px;padding:10px 15px;border:1px solid #a9d875;border-radius:11px;background:linear-gradient(100deg,#a8dc69,#d0f48c 48%,#7bd7bb);color:#0a1710;display:flex;align-items:center;justify-content:space-between;text-align:left;box-shadow:0 8px 26px #92e58a22;transition:filter .16s,transform .16s,box-shadow .16s}
 .force-buy-button:hover:not(:disabled){filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 11px 32px #92e58a38}
 .force-buy-button:disabled{opacity:.35;filter:grayscale(.65);cursor:not-allowed;box-shadow:none}
@@ -159,17 +162,21 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 <body>
 <div class="app">
  <header class="top">
-  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · TWO-PAIR EXECUTION · LEND WATCH</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>One live screen · adaptive momentum · PCOCK is trading quote asset · PLS reserved for gas</p></div></div>
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FOUR-ASSET MARKET SCAN</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK quote inventory · PNS / DEX / LEND / HEX candidate scan · PLS reserved for gas</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
-   <button class="btn secondary" id="snapshotBtn">Copy live snapshot</button>
+   <button class="btn secondary" id="snapshotBtn" type="button">Copy live snapshot</button>
    
    <button class="btn primary" id="connectBtn">Local signer status</button>
   </div>
  </header>
+ <div class="snapshot-fallback" id="snapshotFallbackWrap" aria-live="polite">
+  <b>Snapshot ready to copy</b><div class="tiny">Clipboard access was blocked. The snapshot text is selected below; press Ctrl+C.</div>
+  <textarea id="snapshotFallback" readonly spellcheck="false"></textarea>
+ </div>
  <main class="shell">
   <section class="mission">
-   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>PNS/PCOCK and DEX/PCOCK are trade-eligible. LEND is additionally monitored as a watch-only market until a verified PCOCK execution route is approved.</p></div>
+   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>Scan PNS, DEX, LEND and HEX for live volume. Only canonical Liberty V3 PCOCK routes with sufficient depth, activity and fresh quotes can execute. PCOCK remains the quote inventory.</p></div>
    <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
   </section>
   <section class="section cockpit-hero" id="cockpitHero">
@@ -177,7 +184,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
    <div class="trade-console" id="tradeConsole">
     <div class="console-head">
      <div class="signal-orbit" aria-hidden="true"><i class="signal-core"></i></div>
-     <div class="console-title"><div class="eyebrow">PULSECHAIN · REAL-TIME POSITION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">Scanning PNS/PCOCK and DEX/PCOCK · awaiting a verified position.</small></div>
+     <div class="console-title"><div class="eyebrow">PULSECHAIN · REAL-TIME POSITION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">Scanning PNS, DEX, LEND and HEX for eligible PCOCK routes · awaiting a verified position.</small></div>
      <span class="console-state warn" id="positionSignal">SCANNING</span>
     </div>
     <div class="hero-instrument-row">
@@ -252,10 +259,17 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </div>
     <div class="force-order">
      <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY OVERRIDE</div><strong>CHOOSE YOUR ASSET</strong><small>Force Buy skips leader/score ranking for this entry only. Route, liquidity, activity and gas checks remain active.</small></div><span class="force-allocation">90% PCOCK ALLOCATION</span></div>
-     <div class="asset-selector" role="group" aria-label="Select coin to force buy">
-      <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Market data loading…</small><b id="forcePnsPrice">—</b></button>
-      <button class="asset-choice selected" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="true"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Market data loading…</small><b id="forceDexPrice">—</b></button>
-      <div class="asset-choice watch-only" id="lendWatchTile"><span class="asset-index">03 / WATCH ONLY</span><strong>LEND <i>/ WPLS</i></strong><small id="lendWatchMeta">Monitoring route and market data…</small><b id="lendWatchPrice">—</b><em id="lendWatchRoute">NOT APPROVED FOR EXECUTION</em></div>
+     <div class="asset-selector" role="group" aria-label="Select a PCOCK-quoted trade target">
+      <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Scanning market…</small><b id="forcePnsPrice">—</b></button>
+      <button class="asset-choice selected" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="true"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Scanning market…</small><b id="forceDexPrice">—</b></button>
+      <button class="asset-choice" id="selectLend" data-buy-target="LEND" type="button" aria-pressed="false"><span class="asset-index">03 / TARGET</span><strong>LEND <i>/ PCOCK</i></strong><small id="forceLendMeta">Scanning direct quote route…</small><b id="forceLendPrice">—</b></button>
+      <button class="asset-choice" id="selectHex" data-buy-target="HEX" type="button" aria-pressed="false"><span class="asset-index">04 / TARGET</span><strong>HEX <i>/ PCOCK</i></strong><small id="forceHexMeta">Scanning direct quote route…</small><b id="forceHexPrice">—</b></button>
+     </div>
+     <div class="market-reference-grid">
+      <div class="market-reference"><b>LEND · strongest indexed pool</b><span id="lendReference">Waiting for reference market data…</span></div>
+      <div class="market-reference"><b>HEX · strongest indexed pool</b><span id="hexReference">Waiting for reference market data…</span></div>
+      <div class="market-reference"><b>PCOCK · external market</b><span id="pcockReference">Waiting for reference market data…</span></div>
+     </div>
      </div>
      <button class="force-buy-button" id="forceBuyBtn" type="button" disabled><span class="force-buy-icon">↗</span><span><b id="forceBuyLabel">FORCE BUY DEX</b><small>EXECUTE SELECTED PAIR · LOCAL SIGNER</small></span><span class="force-buy-arrow">→</span></button>
      <div class="force-buy-hint" id="forceBuyHint" aria-live="polite">Force Buy remains locked until the local signer is ready and all transaction states are reconciled.</div>
@@ -269,6 +283,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     <div class="hud-note">Cash out sells the entire tracked position immediately at a fresh Liberty V3 quote, bypassing the take-profit target. It can realize a loss. Estimated P/L excludes PLS gas. Normal hold cap: 1 hour; after that, a nonnegative position exits at breakeven. If it is underwater at the one-hour check, recovery mode latches until at least +0.50% net PCOCK. Each signed transaction uses a +10% gas-price premium; faster inclusion is not guaranteed.</div>
    </div>
    <div class="automation-preview" id="autoPosition" aria-live="polite">No open HUNTER X position.</div>
+   <div class="auto-actions"><button class="btn secondary" id="reconcilePartialSaleBtn" type="button" hidden>Reconcile confirmed partial sale</button></div>
    <div class="tiny">All signing and approvals remain in the local Python agent. Force Buy creates a tracked position and arms its automatic exit/rotation cycle after a confirmed fill. It cannot bypass an uncertain transaction, an unverified pool, or the protected PLS reserve.</div>
   </section>
   <section class="stats">
@@ -301,6 +316,24 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
        </div>
        <div class="trend"><div class="track"><i id="dexScoreBar"></i></div><div class="score" id="dexScore">Trend —</div></div>
       </article>
+       <article class="pair" id="pairLend">
+        <div class="pairtop"><div><div class="pairname">LEND <span style="color:var(--muted)">/</span> PCOCK</div><div class="pairsub" id="lendPoolSub">Searching exact pair pools…</div></div><span class="signal warn" id="lendSignal">FORMING</span></div>
+        <div class="price" id="lendPrice">—</div><div class="pricefoot"><span id="lendUsdChange">—</span><span id="lendMarketCap">MCap —</span></div>
+        <div class="pairmetrics">
+         <div class="pm"><label>LIQUIDITY</label><b id="lendLiquidity">—</b></div><div class="pm"><label>5M VOLUME</label><b id="lendVolume">—</b></div><div class="pm"><label>5M TXNS</label><b id="lendTxns">—</b></div>
+         <div class="pm"><label>1M MOVE</label><b id="lend1m">—</b></div><div class="pm"><label>5M MOVE</label><b id="lend5m">—</b></div><div class="pm"><label>15M MOVE</label><b id="lend15m">—</b></div>
+        </div>
+        <div class="trend"><div class="track"><i id="lendScoreBar"></i></div><div class="score" id="lendScore">Trend —</div></div>
+       </article>
+       <article class="pair" id="pairHex">
+        <div class="pairtop"><div><div class="pairname">HEX <span style="color:var(--muted)">/</span> PCOCK</div><div class="pairsub" id="hexPoolSub">Searching exact pair pools…</div></div><span class="signal warn" id="hexSignal">FORMING</span></div>
+        <div class="price" id="hexPrice">—</div><div class="pricefoot"><span id="hexUsdChange">—</span><span id="hexMarketCap">MCap —</span></div>
+        <div class="pairmetrics">
+         <div class="pm"><label>LIQUIDITY</label><b id="hexLiquidity">—</b></div><div class="pm"><label>5M VOLUME</label><b id="hexVolume">—</b></div><div class="pm"><label>5M TXNS</label><b id="hexTxns">—</b></div>
+         <div class="pm"><label>1M MOVE</label><b id="hex1m">—</b></div><div class="pm"><label>5M MOVE</label><b id="hex5m">—</b></div><div class="pm"><label>15M MOVE</label><b id="hex15m">—</b></div>
+        </div>
+        <div class="trend"><div class="track"><i id="hexScoreBar"></i></div><div class="score" id="hexScore">Trend —</div></div>
+       </article>
      </div>
      <div class="errorline" id="marketError"></div>
     </section>
@@ -308,7 +341,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="secthead"><h3>Exact pool map</h3><span id="poolCount">0 matching pools</span></div>
      <div class="pools">
       <div class="poolrow head"><span>Pair / venue</span><span class="poolval">Liquidity</span><span class="poolval">5m volume</span><span class="poolval">Contract</span></div>
-      <div id="poolRows"><div class="tiny">Waiting for exact PNS/PCOCK and DEX/PCOCK pools.</div></div>
+      <div id="poolRows"><div class="tiny">Waiting for exact PCOCK-quoted pools across PNS, DEX, LEND and HEX.</div></div>
      </div>
     </section>
     <section class="section">
@@ -338,6 +371,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="balance"><label>PCOCK · QUOTE ASSET</label><b id="balPcock">—</b><small id="balPcockUsd">Local signer balance</small></div>
       <div class="balance"><label>PNS</label><b id="balPns">—</b><small>Target inventory</small></div>
       <div class="balance"><label>DEX</label><b id="balDex">—</b><small>Target inventory</small></div>
+      <div class="balance"><label>LEND</label><b id="balLend">—</b><small>Target inventory</small></div>
+      <div class="balance"><label>HEX</label><b id="balHex">—</b><small>Target inventory</small></div>
       <div class="balance"><label>PLS · GAS ONLY</label><b id="balPls">—</b><small id="balPlsReserve">Reserve not checked</small></div>
      </div>
      <div class="gasbox">
@@ -387,7 +422,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
    </aside>
   </div>
-  <footer class="foot"><span><strong>HUNTER X LOCAL</strong> · PNS/PCOCK + DEX/PCOCK · LEND watch-only · local signer runs on this PC</span><span id="footerStatus">Local signer · encrypted keystore stays on this PC</span></footer>
+  <footer class="foot"><span><strong>HUNTER X LOCAL</strong> · PNS / DEX / LEND / HEX candidates · PCOCK quote · local signer runs on this PC</span><span id="footerStatus">Local signer · encrypted keystore stays on this PC</span></footer>
  </main>
 </div>
 <script>
@@ -402,9 +437,11 @@ const TOKENS={
  PNS:{address:"0x1e0bbbd12207279fa8e6919ef27139849022032e",symbol:"PNS"},
  DEX:{address:"0x4570ec29744701ec3d09fd54fa7538c7a27df30c",symbol:"DEX"},
  LEND:{address:"0xf49f8d574663b04b9510876e82c15eb10e8ee078",symbol:"LEND"},
+ HEX:{address:"0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",symbol:"HEX"},
  PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"}
 };
-const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.PNS,TOKENS.DEX];
+const TRADE_TARGETS=["PNS","DEX","LEND","HEX"];
+const TOKEN_LIST=[TOKENS.PCOCK,...TRADE_TARGETS.map(t=>TOKENS[t])];
 // Runtime-verified Liberty Swap V3 deployment on PulseChain.
 const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
 const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
@@ -417,10 +454,10 @@ const $=id=>document.getElementById(id);
 const state={
  running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,
  lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
- pairs:{PNS:[],DEX:[]},lendWatch:null,history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
+ pairs:{PNS:[],DEX:[],LEND:[],HEX:[]},lendWatch:null,hexWatch:null,pcockWatch:null,history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
- position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,
+ position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4,
  takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:"DEX",positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:3600,gasPricePremiumBps:1000
 };
@@ -569,7 +606,7 @@ function persistPosition(){
 function loadPosition(){
  try{
   const p=JSON.parse(localStorage.getItem("hunterx_position_v136")||"null");
-  if(p&&["PNS","DEX"].includes(p.target)&&validAddress(p.owner)&&/^\d+$/.test(String(p.amountRaw))&&/^\d+$/.test(String(p.costPcockRaw))&&BigInt(p.amountRaw)>0n&&BigInt(p.costPcockRaw)>0n)state.position=p;
+  if(p&&TRADE_TARGETS.includes(p.target)&&validAddress(p.owner)&&/^\d+$/.test(String(p.amountRaw))&&/^\d+$/.test(String(p.costPcockRaw))&&BigInt(p.amountRaw)>0n&&BigInt(p.costPcockRaw)>0n)state.position=p;
  }catch(e){state.positionError="Saved position could not be parsed; check wallet holdings manually."; }
 }
 function chooseLeader(){
