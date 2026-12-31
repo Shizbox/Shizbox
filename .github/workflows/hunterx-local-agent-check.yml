@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', 'ROUTE_CANDIDATES=', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'HUNTER_X_LOCAL_LIVE_SNAPSHOT', 'navigator.clipboard.writeText(txt)', 'document.execCommand("copy")', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', 'ROUTE_CANDIDATES=', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -56,10 +56,11 @@ jobs:
           assert h.SLIPPAGE_MIN_BPS == 4
           assert h.SLIPPAGE_MAX_BPS == 500
           assert h.SLIPPAGE_STEP_BPS == 1
+          assert h.SETTINGS_SCHEMA_VERSION == 2
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.8.0"
+          assert h.AGENT_VERSION == "1.8.1"
           assert h.TOKENS["WPLS"].lower() == "0xa1077a294dde1b09bb078844df40758a5d0f9a27"
           assert h.TP_ADAPTIVE_FLOOR_BPS == 10200
           assert h.TP_ADAPTIVE_MID_BPS == 10300
@@ -109,6 +110,8 @@ jobs:
               raise AssertionError("Partial-sale reconciliation must be blocked while autopilot is armed")
           assert callable(getattr(h.Engine, "set_take_profit_bps", None))
           assert callable(getattr(h.Engine, "set_slippage_bps", None))
+          assert callable(getattr(h.Engine, "set_profile", None))
+          assert callable(getattr(h.Engine, "profile_snapshot", None))
           assert callable(getattr(h.Engine, "verified_market_rows", None))
           route_engine = object.__new__(h.Engine)
           sample_route = {"tokens": ["PCOCK", "WPLS", "HEX"], "fees": [500, 2500],
@@ -164,6 +167,63 @@ jobs:
           assert "if self.balance(symbol)>0:" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert len(h.RPC_URLS) >= 2
           assert "HOLD_MAX_SECONDS=1800" in open("hunterx_local_agent.py", encoding="utf-8").read()
-          assert "HUNTER X local signer syntax check" in "HUNTER X local signer syntax check"
-          print("HUNTER X 1.8.0 multi-route, adaptive-exit, 30-minute and accounting guards OK")
+          # Verify the execution profile is persisted by the signer and blocked while armed.
+          profile = object.__new__(h.Engine)
+          profile.lock = threading.RLock()
+          profile.tx_outcome_uncertain = False
+          profile.pending_tx_hash = None
+          profile.armed = False
+          profile.busy = False
+          profile.entry_pct = 90
+          profile.max_deployment_pct = 90
+          profile.min_liquidity_usd = h.MIN_LIQ
+          profile.min_5m_turnover_pct = h.MIN_TURNOVER_PCT
+          profile.min_score = h.MIN_SCORE
+          profile.slippage_bps = 9
+          profile.persist_settings = lambda: None
+          profile.log = lambda *_args: None
+          saved_profile = profile.set_profile({
+              "entryPct": 80, "maxExposurePct": 85, "minLiquidity": 2000,
+              "minTurnoverPct": 0.10, "minScore": 55, "slippageBps": 4})
+          assert profile.entry_pct == 80 and profile.max_deployment_pct == 85
+          assert profile.min_liquidity_usd == __import__("decimal").Decimal("2000")
+          assert profile.min_5m_turnover_pct == __import__("decimal").Decimal("0.1")
+          assert profile.min_score == __import__("decimal").Decimal("55")
+          assert profile.slippage_bps == 4 and saved_profile["slippageBps"] == 4
+          profile.armed = True
+          try:
+              profile.set_profile({"entryPct": 80, "maxExposurePct": 85,
+                  "minLiquidity": 2000, "minTurnoverPct": 0.10,
+                  "minScore": 55, "slippageBps": 4})
+          except RuntimeError as exc:
+              assert "Stop autopilot" in str(exc)
+          else:
+              raise AssertionError("Profile updates must be blocked while autopilot is armed")
+          # Migrate only a pre-schema legacy 9 bps setting to the user-requested 4 bps.
+          import json, tempfile
+          from pathlib import Path
+          old_app_dir, old_settings_path = h.APP_DIR, h.SETTINGS_PATH
+          try:
+              with tempfile.TemporaryDirectory() as temp_dir:
+                  h.APP_DIR = Path(temp_dir)
+                  h.SETTINGS_PATH = Path(temp_dir) / "settings.json"
+                  h.SETTINGS_PATH.write_text(json.dumps({"take_profit_bps": 10150, "slippage_bps": 9}), encoding="utf-8")
+                  migrated = object.__new__(h.Engine)
+                  migrated.take_profit_bps = h.TP_BPS
+                  migrated.slippage_bps = h.SLIPPAGE_BPS
+                  migrated.entry_pct = h.ENTRY_PCT
+                  migrated.max_deployment_pct = h.ENTRY_PCT
+                  migrated.min_liquidity_usd = h.MIN_LIQ
+                  migrated.min_5m_turnover_pct = h.MIN_TURNOVER_PCT
+                  migrated.min_score = h.MIN_SCORE
+                  migrated.log = lambda *_args: None
+                  migrated.load_settings()
+                  persisted = json.loads(h.SETTINGS_PATH.read_text(encoding="utf-8"))
+                  assert migrated.slippage_bps == 4 and migrated.take_profit_bps == 10150
+                  assert persisted["schema_version"] == 2 and persisted["slippage_bps"] == 4
+          finally:
+              h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
+          assert "document.body.innerText" not in open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
+          assert open("HUNTER_X_LOCAL.html", encoding="utf-8").read().count('id="snapshotBtn"') == 1
+          print("HUNTER X 1.8.1 structured clipboard, live-profile, settings migration, multi-route, adaptive-exit and 30-minute guards OK")
           PY
