@@ -122,7 +122,11 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 .force-heading strong{display:block;color:#e5f7ef;font-size:13px;letter-spacing:.07em;margin-top:4px}
 .force-heading small{display:block;color:#8aa49f;font-size:8px;line-height:1.5;margin-top:4px}
 .force-allocation{padding:8px 10px;border:1px solid #465c36;border-radius:8px;color:#c9f477;background:#1a2419;font-size:8px;letter-spacing:.1em;white-space:nowrap;font-weight:950}
-.asset-selector{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.asset-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.asset-choice.watch-only{border-style:dashed;border-color:#6d5933;background:linear-gradient(140deg,#211d15,#121716);cursor:default}
+.asset-choice.watch-only:after{content:"READ ONLY";position:absolute;top:11px;right:12px;color:#f1c36b;font-size:7px;letter-spacing:.16em;font-weight:950}
+.asset-choice.watch-only em{font-size:7px;color:#d5ab59;font-style:normal;letter-spacing:.12em;font-weight:900}
+@media(max-width:680px){.asset-selector{grid-template-columns:1fr 1fr}.asset-choice.watch-only{grid-column:1/-1}}
 .asset-choice{position:relative;overflow:hidden;min-width:0;text-align:left;border:1px solid #2b4140;border-radius:12px;padding:12px 14px;background:linear-gradient(140deg,#111e22,#0a1317);color:#d9eae4;display:grid;gap:5px;transition:border-color .18s,transform .18s,box-shadow .18s}
 .asset-choice:hover{transform:translateY(-2px);border-color:#75b7a7}
 .asset-choice.selected{border-color:#c4ee79;background:linear-gradient(140deg,#19291f,#10201e);box-shadow:inset 0 0 0 1px #c8f47724,0 0 22px #c8f47713}
@@ -251,6 +255,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="asset-selector" role="group" aria-label="Select coin to force buy">
       <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Market data loading…</small><b id="forcePnsPrice">—</b></button>
       <button class="asset-choice selected" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="true"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Market data loading…</small><b id="forceDexPrice">—</b></button>
+      <div class="asset-choice watch-only" id="lendWatchTile"><span class="asset-index">03 / WATCH ONLY</span><strong>LEND <i>/ WPLS</i></strong><small id="lendWatchMeta">Monitoring route and market data…</small><b id="lendWatchPrice">—</b><em id="lendWatchRoute">NOT APPROVED FOR EXECUTION</em></div>
      </div>
      <button class="force-buy-button" id="forceBuyBtn" type="button" disabled><span class="force-buy-icon">↗</span><span><b id="forceBuyLabel">FORCE BUY DEX</b><small>EXECUTE SELECTED PAIR · LOCAL SIGNER</small></span><span class="force-buy-arrow">→</span></button>
      <div class="force-buy-hint" id="forceBuyHint" aria-live="polite">Force Buy remains locked until the local signer is ready and all transaction states are reconciled.</div>
@@ -396,6 +401,7 @@ const DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/";
 const TOKENS={
  PNS:{address:"0x1e0bbbd12207279fa8e6919ef27139849022032e",symbol:"PNS"},
  DEX:{address:"0x4570ec29744701ec3d09fd54fa7538c7a27df30c",symbol:"DEX"},
+ LEND:{address:"0xf49f8d574663b04b9510876e82c15eb10e8ee078",symbol:"LEND"},
  PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"}
 };
 const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.PNS,TOKENS.DEX];
@@ -411,12 +417,12 @@ const $=id=>document.getElementById(id);
 const state={
  running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,
  lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
- pairs:{PNS:[],DEX:[]},history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
+ pairs:{PNS:[],DEX:[]},lendWatch:null,history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4,
- takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:"DEX"
+ takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:"DEX",positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:3600,gasPricePremiumBps:1000
 };
 const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:0.04};
 const strategy={...STRATEGY_DEFAULTS};
@@ -597,11 +603,14 @@ function renderCockpitControls(){
  const pns=$("selectPns"),dex=$("selectDex");
  if(pns){pns.classList.toggle("selected",selected==="PNS");pns.setAttribute("aria-pressed",selected==="PNS"?"true":"false");}
  if(dex){dex.classList.toggle("selected",selected==="DEX");dex.setAttribute("aria-pressed",selected==="DEX"?"true":"false");}
- const pm=bestMetric("PNS"),dm=bestMetric("DEX");
+ const pm=bestMetric("PNS"),dm=bestMetric("DEX"),lw=state.lendWatch;
  setText("forcePnsPrice",pm?fmtMoney(pm.price,7):"No live price");
  setText("forceDexPrice",dm?fmtMoney(dm.price,7):"No live price");
  setText("forcePnsMeta",pm?(pm.signal+" · "+fmtMoney(pm.volume5m,0)+" 5m volume · "+fmtPct(pm.r5)+" 5m"):"Market feed unavailable");
  setText("forceDexMeta",dm?(dm.signal+" · "+fmtMoney(dm.volume5m,0)+" 5m volume · "+fmtPct(dm.r5)+" 5m"):"Market feed unavailable");
+ setText("lendWatchPrice",lw&&lw.available?fmtMoney(lw.priceUsd,7):"No live price");
+ setText("lendWatchMeta",lw&&lw.available?(lw.dexId+" · "+fmtMoney(lw.liquidity,0)+" liquidity · "+fmtMoney(lw.volume5m,0)+" 5m volume"):"LEND market feed unavailable");
+ setText("lendWatchRoute",lw&&lw.directPcock?"PCOCK PAIR FOUND · STILL WATCH ONLY":"LEND/"+(lw&&lw.quoteSymbol||"WPLS")+" · NO APPROVED PCOCK ROUTE");
  setText("forceBuyLabel","FORCE BUY "+selected);
  const locked=state.txOutcomeUncertain||!!state.pendingTxHash;
  const gates=state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
@@ -609,6 +618,7 @@ function renderCockpitControls(){
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
  if(locked)hint="EXECUTION LOCKED · unresolved transaction "+String(state.pendingTxHash||"").slice(0,18)+"… must be reconciled before any new order.";
+ else if(state.positionBalanceMismatch)hint="POSITION ACCOUNTING LOCK · tracked inventory exceeds the actual wallet balance by "+state.positionShortfall+" "+(state.position&&state.position.target||"tokens")+". Reconcile the missing amount before any sale or new entry.";
  else if(state.position)hint="ONE POSITION ACTIVE · "+state.position.target+" is already tracked. Cash it out or let the automatic exit finish first.";
  else if(state.autoBusy)hint="SIGNER BUSY · current quote or transaction must finish before a manual entry.";
  else if(!state.localMode)hint="LOCAL SIGNER OFFLINE · start the local agent before placing a manual order.";
@@ -672,10 +682,10 @@ function renderAutoPanel(){
  const status=$("autoState");
  if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · LOCAL SIGNER":state.localMode?"LOCAL SIGNER READY":"AGENT OFFLINE";status.className=state.autoArmed?"armed":"";}
  const start=$("startAutoBtn"),stop=$("stopAutoBtn");
- if(start)start.disabled=state.autoArmed||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
+ if(start)start.disabled=state.autoArmed||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)));
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
- if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
  const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));
  setText("takeProfitValue",targetPctText(target));setText("liveTargetStamp","TAKE PROFIT · "+targetPctText(target));
  const minus=$("tpMinus"),plus=$("tpPlus"),canAdjust=state.localMode&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash&&!!state.address&&Number(state.chainId)===CHAIN;
@@ -691,8 +701,9 @@ function renderAutoPanel(){
   const x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
   const threshold=costRaw*BigInt(target)/10000n;
   if(market)setText("positionMarket",p.target+" / PCOCK");
-  if(sub)setText("positionSub","Tracked lot open · entry "+(p.openedAt?new Date(p.openedAt).toLocaleTimeString():"time unavailable")+" · signer "+(state.agentVersion||"connecting"));
-  if(signal){signal.textContent=x?(x.eligible?"TARGET REACHED":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(x&&x.eligible?"":!x?" warn":"");}
+  if(sub){const held=x&&x.hold_seconds!==null&&x.hold_seconds!==undefined?Number(x.hold_seconds):(p.openedAt?Math.max(0,Math.floor((Date.now()-p.openedAt)/1000)):null);setText("positionSub","Tracked lot open · "+(held===null?"hold time unknown":"held "+formatDuration(held)+" / 01:00:00") +" · signer "+(state.agentVersion||"connecting"));}
+  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":x?(x.eligible?"EXIT READY":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":x&&x.eligible?"":!x?" warn":"");}
+  if(x&&x.exit_reason)setText("liveTargetStamp",x.exit_reason==="MAX_HOLD_BREAKEVEN_EXIT"?"1H MAX HOLD · BREAKEVEN EXIT":x.exit_reason==="RECOVERY_PLUS_0_50_AFTER_1H"?"1H+ RECOVERY · EXIT AT +0.50%":"TAKE PROFIT · "+targetPctText(target));
   if(pnlEl){const profit=x?num(x.estimated_profit_pcock):null;pnlEl.textContent=profit===null?"— PCOCK":(profit>0?"+":"")+fmtQty(profit,4)+" PCOCK";pnlEl.className="pnl-number "+(profit===null?"":profit>=0?"up":"down");}
   if(pnlPct){const pct=x?num(x.estimated_net_pct):null;pnlPct.textContent=pct===null?"Quote pending":(pct>0?"+":"")+pct.toFixed(3)+"% vs actual cost · PLS gas excluded";}
   if(exitEl)exitEl.textContent=x?fmtQty(Number(x.slippage_adjusted_pcock),4):"—";
@@ -701,7 +712,8 @@ function renderAutoPanel(){
   setText("liveQuoteStamp",x?"QUOTER UPDATE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+(state.valuationError?" · last refresh error":" · gas excluded"):"LIVE QUOTE · waiting for local signer valuation");
   lines.push("OPEN POSITION · "+p.target+"/PCOCK");
   lines.push("Tracked quantity: "+fmtQty(qty,4)+" "+p.target+" · actual PCOCK cost: "+fmtQty(cost,4));
-  lines.push("Configured exit floor: "+fmtQty(Number(formatUnits(threshold,pcockDecimals)),4)+" PCOCK · "+targetPctText(target)+" over actual cost.");
+  lines.push("Exit floor: "+(x&&x.exit_reason==="MAX_HOLD_BREAKEVEN_EXIT"?"breakeven after 1-hour cap":x&&x.exit_reason==="RECOVERY_PLUS_0_50_AFTER_1H"?"+0.50% recovery after 1-hour underwater period":targetPctText(target)+" standard take-profit")+" · "+fmtQty(Number(x?x.required_pcock:formatUnits(threshold,pcockDecimals)),4)+" PCOCK.");
+  if(state.positionBalanceMismatch)lines.push("BALANCE MISMATCH · wallet is short by "+state.positionShortfall+" "+p.target+" versus the saved tracked quantity. Cash-out and re-arming are blocked.");
   if(x)lines.push("Latest estimated net value: "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · estimated P/L "+fmtQty(Number(x.estimated_profit_pcock),4)+" PCOCK ("+Number(x.estimated_net_pct).toFixed(3)+"%).");
   else lines.push("LIVE QUOTE: no successful Quoter valuation reported yet.");
   if(x)lines.push("Quote timestamp: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+" · estimate deducts the configured "+slippagePctText(state.slippageBps)+" slippage buffer but excludes PLS gas.");
@@ -727,6 +739,7 @@ function renderAutoPanel(){
 }
 function fromHex(h){try{return BigInt(h||"0x0");}catch(e){return 0n;}}
 function padAddress(a){return String(a).toLowerCase().replace(/^0x/,"").padStart(64,"0");}
+function formatDuration(seconds){const n=Math.max(0,Math.floor(Number(seconds)||0)),h=Math.floor(n/3600),m=Math.floor((n%3600)/60),z=n%60;return (h?String(h).padStart(2,"0")+":":"")+String(m).padStart(2,"0")+":"+String(z).padStart(2,"0");}
 function formatUnits(raw,decimals,maxDecimals){
  const v=typeof raw==="bigint"?raw:BigInt(raw||0),d=Math.max(0,Math.min(36,Number(decimals)||0));
  const neg=v<0n?"-":"",abs=v<0n?-v:v,base=10n**BigInt(d);
@@ -797,6 +810,34 @@ function pairMetrics(p,target){
  else if(eligible){signal="WATCH";reason="Volume is present; awaiting a positive move or stronger relative volume.";}
  return {key,target,price:targetPrice.targetUsd,pcockPrice:targetPrice.pcockUsd,marketCap:mcap,liquidity:liq,volume5m:vol,buys,sells,txns:total,pressure,turnover,r1,r5,r15,score,acceleration,targetPct,eligible,signal,reason,pair:p};
 }
+function normalizeLendWatch(raw){
+ const address=TOKENS.LEND.address.toLowerCase();
+ const rows=(Array.isArray(raw)?raw:[]).filter(p=>{
+  if(!p||String(p.chainId||"").toLowerCase()!=="pulsechain")return false;
+  const b=String(p.baseToken&&p.baseToken.address||"").toLowerCase();
+  const q=String(p.quoteToken&&p.quoteToken.address||"").toLowerCase();
+  return b===address||q===address;
+ });
+ const liberty=rows.filter(p=>String(p.dexId||"").toLowerCase()==="liberty-swap");
+ const pool=(liberty.length?liberty:rows).sort((a,b)=>
+  Number(b.liquidity&&b.liquidity.usd||0)-Number(a.liquidity&&a.liquidity.usd||0))[0];
+ if(!pool)return {available:false,reason:"No indexed LEND market pair"};
+ const base=String(pool.baseToken&&pool.baseToken.address||"").toLowerCase();
+ const isBase=base===address;
+ const px=num(pool.priceUsd),native=num(pool.priceNative);
+ const priceUsd=isBase?px:(px!==null&&native>0?px/native:null);
+ const quoteToken=isBase?pool.quoteToken:pool.baseToken;
+ const pcockAddress=TOKENS.PCOCK.address.toLowerCase();
+ const baseAddress=String(pool.baseToken&&pool.baseToken.address||"").toLowerCase();
+ const quoteAddress=String(pool.quoteToken&&pool.quoteToken.address||"").toLowerCase();
+ const directPcock=(baseAddress===address&&quoteAddress===pcockAddress)||(quoteAddress===address&&baseAddress===pcockAddress);
+ return {available:priceUsd!==null&&priceUsd>0,priceUsd,liquidity:num(pool.liquidity&&pool.liquidity.usd)||0,
+  volume5m:num(pool.volume&&pool.volume.m5)||0,volume24h:num(pool.volume&&pool.volume.h24)||0,
+  change5m:num(pool.priceChange&&pool.priceChange.m5),buys:num(pool.txns&&pool.txns.m5&&pool.txns.m5.buys)||0,
+  sells:num(pool.txns&&pool.txns.m5&&pool.txns.m5.sells)||0,dexId:pool.dexId||"unknown",
+  pairAddress:pool.pairAddress||null,quoteSymbol:quoteToken&&quoteToken.symbol||"unknown",
+  directPcock,marketCap:num(pool.marketCap)||null};
+}
 function normalizePairRows(raw,target){
  const unique=new Map();
  (Array.isArray(raw)?raw:[]).forEach(p=>{
@@ -839,11 +880,13 @@ async function pollMarkets(){
  try{
   const results=await Promise.all([
    fetchTimed(DEX_API+TOKENS.PNS.address),
-   fetchTimed(DEX_API+TOKENS.DEX.address)
+   fetchTimed(DEX_API+TOKENS.DEX.address),
+   fetchTimed(DEX_API+TOKENS.LEND.address).catch(()=>null)
   ]);
   const now=Date.now(),next={PNS:[],DEX:[]};
   next.PNS=normalizePairRows(results[0],"PNS");
   next.DEX=normalizePairRows(results[1],"DEX");
+  state.lendWatch=normalizeLendWatch(results[2]);
   for(const target of ["PNS","DEX"]){
    next[target].forEach(p=>{
     const key=String(p.pairAddress).toLowerCase();
@@ -863,7 +906,7 @@ async function pollMarkets(){
   ["PNS","DEX"].forEach(t=>next[t].slice(0,3).forEach(p=>verifyList.push({p,target:t})));
   Promise.all(verifyList.map(x=>verifyPool(x.p,x.target))).then(()=>{renderAll();if(state.autoArmed)runAutoCycle();}).catch(()=>{});
   const count=next.PNS.length+next.DEX.length;
-  if(count)log("Market refresh · "+next.PNS.length+" PNS/PCOCK pools · "+next.DEX.length+" DEX/PCOCK pools","info");
+  if(count)log("Market refresh · "+next.PNS.length+" PNS/PCOCK pools · "+next.DEX.length+" DEX/PCOCK pools · LEND watch-only","info");
   else log("No exact target/PCOCK pools returned by the indexer.","warn");
  }catch(e){
   state.lastMarketError=String(e.message||e).slice(0,140);$("marketError").textContent="Market feed: "+state.lastMarketError;
@@ -1004,6 +1047,7 @@ function applyAgentStatus(data){
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.slippageBps=Number(data.slippageBps??4);strategy.maxSlippagePct=state.slippageBps/100;state.txOutcomeUncertain=!!data.txOutcomeUncertain;
+ state.positionBalanceMismatch=!!data.positionBalanceMismatch;state.positionShortfall=String(data.positionShortfall??"0");state.maxHoldSeconds=Number(data.maxHoldSeconds??3600);state.gasPricePremiumBps=Number(data.gasPricePremiumBps??1000);
  const slipInput=$("strategyMaxSlippage");if(slipInput)slipInput.value=String(state.slippageBps/100);
  state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.valuationError=data.valuationError||null;
  if(data.allocationPct)strategy.entryPct=Number(data.allocationPct);
