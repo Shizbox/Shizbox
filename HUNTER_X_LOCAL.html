@@ -270,7 +270,6 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="market-reference"><b>HEX · strongest indexed pool</b><span id="hexReference">Waiting for reference market data…</span></div>
       <div class="market-reference"><b>PCOCK · external market</b><span id="pcockReference">Waiting for reference market data…</span></div>
      </div>
-     </div>
      <button class="force-buy-button" id="forceBuyBtn" type="button" disabled><span class="force-buy-icon">↗</span><span><b id="forceBuyLabel">FORCE BUY DEX</b><small>EXECUTE SELECTED PAIR · LOCAL SIGNER</small></span><span class="force-buy-arrow">→</span></button>
      <div class="force-buy-hint" id="forceBuyHint" aria-live="polite">Force Buy remains locked until the local signer is ready and all transaction states are reconciled.</div>
     </div>
@@ -296,7 +295,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   <div class="content">
    <div class="left">
     <section class="section">
-     <div class="secthead"><h3>Two markets · live intelligence</h3><span id="pairFeedState">DexScreener · PulseChain</span></div>
+     <div class="secthead"><h3>Four markets · live intelligence</h3><span id="pairFeedState">DexScreener · PulseChain</span></div>
      <div class="pairgrid">
       <article class="pair" id="pairPns">
        <div class="pairtop"><div><div class="pairname">PNS <span style="color:var(--muted)">/</span> PCOCK</div><div class="pairsub" id="pnsPoolSub">Searching exact pair pools…</div></div><span class="signal warn" id="pnsSignal">FORMING</span></div>
@@ -411,7 +410,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="profit-ladder">
       <b>One-position rinse / repeat rule</b>
       <div class="ladder-row"><span>Entry</span><strong>90% PCOCK per trade</strong><span>Exit</span><strong>Live adjustable target</strong></div>
-      <div class="tiny">Buy the stronger of PNS/PCOCK or DEX/PCOCK using 5m quote volume plus upward movement. Hold the tracked lot until the fresh on-chain sell quote, after the configured slippage allowance, clears the current user-selected PCOCK profit target. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
+      <div class="tiny">Buy the strongest qualified PNS, DEX, LEND or HEX direct PCOCK market using 5m quote volume, upward movement and buy pressure. The separate PCOCK reference feed watches external PCOCK markets but cannot self-swap PCOCK into PCOCK. Hold the tracked lot until the fresh on-chain sell quote, after the configured slippage allowance, clears the current user-selected PCOCK profit target. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
      </div>
      <div class="auto-actions">
       <button class="btn primary" id="saveStrategyBtn" disabled>Agent profile fixed</button>
