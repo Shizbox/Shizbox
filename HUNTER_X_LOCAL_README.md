@@ -49,7 +49,7 @@ Only the new wallet's public address is safe to share.
 - minimum pool liquidity remains $1,500; minimum five-minute turnover remains 0.05% of liquidity
 - entry score floor reduced from 45 to 40 to admit somewhat more candidates, while exact pair, canonical factory, fee-tier and active-liquidity verification remain mandatory
 - 90% of the available PCOCK balance per entry
-- default full-position automatic exit at +3.00% over actual PCOCK cost, using the fresh Liberty V3 sell quote after the configured slippage allowance
+- default full-position automatic exit at +5.00% over actual PCOCK cost, using the fresh Liberty V3 sell quote after the configured slippage allowance
 - no stop-loss
 - the take-profit target is adjustable from the live console using embedded minus/plus controls in +0.50% increments, with a supported range of +0.50% to +15.00%; the default remains +3.00%
 - each target change is validated by the Python signer and persisted locally in `%LOCALAPPDATA%\\HunterX\\settings.json`; the live exit threshold uses the same stored value after restart
