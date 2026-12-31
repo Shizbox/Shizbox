@@ -775,8 +775,6 @@ function renderAutoPanel(){
   lines.push("OPEN POSITION · "+p.target+"/PCOCK");
   lines.push("Tracked quantity: "+fmtQty(qty,4)+" "+p.target+" · actual PCOCK cost: "+fmtQty(cost,4));
   lines.push("Exit floor: "+(x&&x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_EXIT"?"breakeven after 30-minute cap":x&&x.exit_reason==="RECOVERY_PLUS_0_50_AFTER_30M"?"+0.50% recovery after 30-minute underwater period":targetPctText(activeTarget)+" adaptive live target")+" · "+fmtQty(Number(x?x.required_pcock:formatUnits(threshold,pcockDecimals)),4)+" PCOCK.");
-   if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
-   if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · proceeds return to PCOCK.");
   if(state.positionBalanceMismatch)lines.push("BALANCE MISMATCH · wallet is short by "+state.positionShortfall+" "+p.target+" versus the saved tracked quantity. Cash-out and re-arming are blocked.");
   if(x)lines.push("Latest estimated net value: "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · estimated P/L "+fmtQty(Number(x.estimated_profit_pcock),4)+" PCOCK ("+Number(x.estimated_net_pct).toFixed(3)+"%).");
   else lines.push("LIVE QUOTE: no successful Quoter valuation reported yet.");
