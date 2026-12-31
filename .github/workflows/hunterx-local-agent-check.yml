@@ -47,7 +47,7 @@ jobs:
           assert h.CHAIN_ID == 369
           assert h.ENTRY_PCT == 90
           assert h.MIN_SCORE == 40
-          assert h.TP_BPS == 10300
+          assert h.TP_BPS == 10500
           assert h.TP_MIN_BPS == 10050
           assert h.TP_MAX_BPS == 11500
           assert h.TP_STEP_BPS == 50
@@ -67,10 +67,10 @@ jobs:
           assert callable(getattr(h, "calculate_exit_floor", None))
           assert callable(getattr(h, "gas_price_with_premium", None))
           assert h.gas_price_with_premium(100) == 110
-          assert h.calculate_exit_floor(10000, 9900, 1000, 4600, 10300, False) == (10050, "RECOVERY_PLUS_0_50_AFTER_1H", 3600)
-          assert h.calculate_exit_floor(10000, 10025, 1000, 4600, 10300, False) == (10000, "MAX_HOLD_BREAKEVEN_EXIT", 3600)
-          assert h.calculate_exit_floor(10000, 10025, 1000, 4700, 10300, True) == (10050, "RECOVERY_PLUS_0_50_AFTER_1H", 3700)
-          assert h.calculate_exit_floor(10000, 10100, 1000, 2000, 10300, False) == (10300, "STANDARD_TAKE_PROFIT", 1000)
+          assert h.calculate_exit_floor(10000, 9900, 1000, 4600, 10500, False) == (10050, "RECOVERY_PLUS_0_50_AFTER_1H", 3600)
+          assert h.calculate_exit_floor(10000, 10025, 1000, 4600, 10500, False) == (10000, "MAX_HOLD_BREAKEVEN_EXIT", 3600)
+          assert h.calculate_exit_floor(10000, 10025, 1000, 4700, 10500, True) == (10050, "RECOVERY_PLUS_0_50_AFTER_1H", 3700)
+          assert h.calculate_exit_floor(10000, 10100, 1000, 2000, 10500, False) == (10300, "STANDARD_TAKE_PROFIT", 1000)
           assert h.WATCH_ONLY_TOKENS["LEND"].lower() == "0xf49f8d574663b04b9510876e82c15eb10e8ee078"
           assert "self.slippage_bps" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert "if self.balance(symbol)>0:" in open("hunterx_local_agent.py", encoding="utf-8").read()
