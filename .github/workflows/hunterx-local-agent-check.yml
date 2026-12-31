@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="cashOutBtn"', '/take-profit', '/slippage', '/force-buy', '/cashout'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="lendWatchTile"', 'id="cashOutBtn"', '/take-profit', '/slippage', '/force-buy', '/cashout'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -55,14 +55,25 @@ jobs:
           assert h.SLIPPAGE_MIN_BPS == 4
           assert h.SLIPPAGE_MAX_BPS == 500
           assert h.SLIPPAGE_STEP_BPS == 1
-          assert h.AGENT_VERSION == "1.5.0"
+          assert h.GAS_PRICE_PREMIUM_BPS == 1000
+          assert h.HOLD_MAX_SECONDS == 3600
+          assert h.RECOVERY_PROFIT_BPS == 10050
+          assert h.AGENT_VERSION == "1.6.0"
           assert callable(getattr(h.Engine, "cashout", None))
           assert callable(getattr(h.Engine, "force_buy", None))
           assert callable(getattr(h.Engine, "set_take_profit_bps", None))
           assert callable(getattr(h.Engine, "set_slippage_bps", None))
           assert callable(getattr(h.Engine, "verified_market_rows", None))
+          assert callable(getattr(h, "calculate_exit_floor", None))
+          assert callable(getattr(h, "gas_price_with_premium", None))
+          assert h.gas_price_with_premium(100) == 110
+          assert h.calculate_exit_floor(10000, 9900, 1000, 4600, 10300, False) == (10050, "RECOVERY_PLUS_0_50_AFTER_1H", 3600)
+          assert h.calculate_exit_floor(10000, 10025, 1000, 4600, 10300, False) == (10000, "MAX_HOLD_BREAKEVEN_EXIT", 3600)
+          assert h.calculate_exit_floor(10000, 10025, 1000, 4700, 10300, True) == (10050, "RECOVERY_PLUS_0_50_AFTER_1H", 3700)
+          assert h.calculate_exit_floor(10000, 10100, 1000, 2000, 10300, False) == (10300, "STANDARD_TAKE_PROFIT", 1000)
+          assert h.WATCH_ONLY_TOKENS["LEND"].lower() == "0xf49f8d574663b04b9510876e82c15eb10e8ee078"
           assert "self.slippage_bps" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert "if self.balance(symbol)>0:" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert len(h.RPC_URLS) >= 2
-          print("HUNTER X 1.5.0 local agent import and strategy guards OK")
+          print("HUNTER X 1.6.0 local agent import, gas and timed-exit guards OK")
           PY
