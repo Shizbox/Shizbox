@@ -603,7 +603,11 @@ class Engine:
   try:
    self.chain_check()
    if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
-   if self.position: self.manage_exit()
+   if self.position:
+    self.manage_exit()
+    # Keep the full four-token route board fresh while a position is open.
+    try: self.markets()
+    except Exception as exc: self.log("Background market-board refresh skipped · "+str(exc)[:120],"warn")
    elif time.time()-self.last_trade_at>=POLL_SECONDS: self.enter()
   finally:
    with self.lock: self.busy=False
