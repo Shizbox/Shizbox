@@ -51,7 +51,7 @@ Only the new wallet's public address is safe to share.
 - 90% of the available PCOCK balance per entry
 - default full-position automatic exit at +5.00% over actual PCOCK cost, using the fresh Liberty V3 sell quote after the configured slippage allowance
 - no stop-loss
-- the take-profit target is adjustable from the live console using embedded minus/plus controls in +0.50% increments, with a supported range of +0.50% to +15.00%; the default remains +3.00%
+- the take-profit target is adjustable from the live console using embedded minus/plus controls in +0.50% increments, with a supported range of +0.50% to +15.00%; the default remains +5.00%
 - each target change is validated by the Python signer and persisted locally in `%LOCALAPPDATA%\\HunterX\\settings.json`; the live exit threshold uses the same stored value after restart
 - the market-flow cue summarizes current 5m relative volume, 1m/5m movement and buy pressure. It advises when flow looks strong, mixed or weak, but it never changes the take-profit target automatically
 - live maximum slippage is adjustable from 0.04% to 5.00% in 0.01% increments using the cockpit slider or plus/minus controls. It is persisted by the signer in `%LOCALAPPDATA%\\HunterX\\settings.json` and applies to the next entry, automatic exit and manual cash out; an in-flight quote or transaction is never modified
