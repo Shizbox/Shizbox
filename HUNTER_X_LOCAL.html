@@ -612,7 +612,22 @@ function loadPosition(){
   if(p&&TRADE_TARGETS.includes(p.target)&&validAddress(p.owner)&&/^\d+$/.test(String(p.amountRaw))&&/^\d+$/.test(String(p.costPcockRaw))&&BigInt(p.amountRaw)>0n&&BigInt(p.costPcockRaw)>0n)state.position=p;
  }catch(e){state.positionError="Saved position could not be parsed; check wallet holdings manually."; }
 }
+function bestRouteCandidate(target){
+ if(Date.now()-Number(state.marketScanAt||0)>60000)return null;
+ const rows=state.marketCandidates.filter(x=>(!target||x.target===target)&&x.routeName&&Number(x.quoteOut)>0&&
+  Number(x.liquidity)>=strategy.minLiquidity&&Number(x.volume5m)>0&&Number(x.txns)>=1&&
+  Number(x.volume5m)/Number(x.liquidity)*100>=strategy.minTurnoverPct);
+ return rows.sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0]||null;
+}
 function chooseLeader(){
+ const board=state.marketCandidates.filter(x=>x.autoEligible&&x.routeName&&Number(x.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
+ if(board.length){
+  const c=board.slice().sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0];
+  const m=Object.assign({},c,{score:Number(c.rankScore||0)*100,volume5m:Number(c.volume5m||0),
+   r1:num(c.r1),r5:num(c.r5),pressure:num(c.pressure),signal:c.signal||"WATCH",targetPct:5,
+   reason:"Signer-verified "+c.routeName+" · routes ranked using live activity and complete-route Quoter output."});
+  return {m,score:Number(c.rankScore||0),sizeBoost:1,volumeLeader:true,upward:(m.r1||0)>0||(m.r5||0)>0};
+ }
  const markets=TRADE_TARGETS.map(t=>bestMetric(t)).filter(Boolean)
   .filter(m=>m.eligible&&state.verified[m.key]&&state.verified[m.key].ok&&automationMarketCheck(m).pass);
  if(!markets.length)return null;
@@ -637,26 +652,26 @@ function renderCockpitControls(){
  setText("slippageCaption",slip>=100?"WIDE PRICE TOLERANCE · HIGHER EXECUTION RISK":"Applied to fresh entry and exit quotes");
  const range=$("slippageRange");if(range){range.value=String(slip);range.disabled=!state.localMode||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash;}
  const minus=$("slippageMinus"),plus=$("slippagePlus"),canSlippage=state.localMode&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash&&!!state.address&&Number(state.chainId)===CHAIN;
- if(minus)minus.disabled=!canSlippage||slip<=SLIPPAGE_MIN_BPS;
- if(plus)plus.disabled=!canSlippage||slip>=SLIPPAGE_MAX_BPS;
- const selected=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:"DEX";
- state.selectedBuyTarget=selected;
+ if(minus)minus.disabled=!canSlippage||slip<=SLIPPAGE_MIN_BPS;if(plus)plus.disabled=!canSlippage||slip>=SLIPPAGE_MAX_BPS;
+ const selected=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:"DEX";state.selectedBuyTarget=selected;
  const ui={PNS:["selectPns","forcePnsPrice","forcePnsMeta"],DEX:["selectDex","forceDexPrice","forceDexMeta"],LEND:["selectLend","forceLendPrice","forceLendMeta"],HEX:["selectHex","forceHexPrice","forceHexMeta"]};
  TRADE_TARGETS.forEach(target=>{
-  const [buttonId,priceId,metaId]=ui[target],button=$(buttonId),m=bestMetric(target);
+  const [buttonId,priceId,metaId]=ui[target],button=$(buttonId),m=bestMetric(target),candidate=bestRouteCandidate(target);
   if(button){button.classList.toggle("selected",selected===target);button.setAttribute("aria-pressed",selected===target?"true":"false");}
   const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
-  setText(priceId,m?fmtMoney(m.price,7):ref&&ref.available?fmtMoney(ref.priceUsd,7):"No direct quote");
+  setText(priceId,candidate?fmtMoney(candidate.priceUsd,7):m?fmtMoney(m.price,7):ref&&ref.available?fmtMoney(ref.priceUsd,7):"No direct quote");
   const verified=m&&state.verified[m.key]&&state.verified[m.key].ok;
-  let meta=m?(m.signal+" · "+fmtMoney(m.volume5m,0)+" 5m · "+fmtPct(m.r5)+" 5m · "+fmtMoney(m.liquidity,0)+" liq"):
-   ref&&ref.available?(ref.dexId+" · "+ref.quoteSymbol+" reference · "+fmtMoney(ref.volume5m,0)+" 5m · "+fmtMoney(ref.liquidity,0)+" liq"):"No direct PCOCK pair indexed";
-  if(m&&!verified)meta+=" · route checking";
+  let meta=candidate?(candidate.routeName+" · "+fmtMoney(candidate.volume5m,0)+" 5m · "+fmtPct(candidate.r5)+" 5m · "+fmtMoney(candidate.liquidity,0)+" liq · Quoter live"):
+   m?(m.signal+" · "+fmtMoney(m.volume5m,0)+" 5m · "+fmtPct(m.r5)+" 5m · "+fmtMoney(m.liquidity,0)+" liq"):
+   ref&&ref.available?(ref.dexId+" · "+ref.quoteSymbol+" reference · "+fmtMoney(ref.volume5m,0)+" 5m · "+fmtMoney(ref.liquidity,0)+" liq"):"No verified PCOCK or WPLS route";
+  if(m&&!verified&&!candidate)meta+=" · pool route checking";
   setText(metaId,meta);
  });
- renderReferenceMarket("lendReference",state.lendWatch);renderReferenceMarket("hexReference",state.hexWatch);renderReferenceMarket("pcockReference",state.pcockWatch);renderReferenceMarket("wplsReference",state.wplsWatch);
+ renderReferenceMarket("lendReference",state.lendWatch);renderReferenceMarket("hexReference",state.hexWatch);
+ renderReferenceMarket("pcockReference",state.pcockWatch);renderReferenceMarket("wplsReference",state.wplsWatch);
  setText("forceBuyLabel","FORCE BUY "+selected);
- const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=bestMetric(selected),v=m&&state.verified[m.key];
- const marketPass=!!(m&&m.eligible&&v&&v.ok&&m.turnover*100>=strategy.minTurnoverPct);
+ const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=bestMetric(selected),v=m&&state.verified[m.key],candidate=bestRouteCandidate(selected);
+ const marketPass=!!candidate||!!(m&&m.eligible&&v&&v.ok&&m.turnover*100>=strategy.minTurnoverPct);
  const gates=state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
   Number(state.plsBalance)>=state.gasReserve&&Number(state.balances.PCOCK)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
@@ -669,19 +684,21 @@ function renderCockpitControls(){
  else if(Number(state.chainId)!==CHAIN||!state.routerVerified.ok)hint="ROUTE LOCKED · PulseChain 369 and Liberty V3 router/Quoter verification are required.";
  else if(Number(state.plsBalance)<state.gasReserve)hint="GAS RESERVE LOCK · PLS must remain above the protected reserve.";
  else if(!(Number(state.balances.PCOCK)>0))hint="NO PCOCK AVAILABLE · this wallet needs PCOCK trading inventory.";
- else if(!m)hint=selected+" IS ENABLED IN THE SCANNER · no direct "+selected+"/PCOCK pair is indexed yet. Its alternate-quote markets are reference-only, not an approved route.";
- else if(!marketPass)hint=selected+"/PCOCK is visible but not execution-ready · it needs $"+strategy.minLiquidity.toLocaleString()+"+ liquidity, live 5m activity, turnover and a canonical Liberty V3 pool.";
- else hint="READY · "+selected+"/PCOCK passed route and market gates. The signer will re-check balance, pool, fresh quote and gas before signing.";
+ else if(candidate)hint="READY · "+candidate.routeName+" · full-route Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta.PCOCK??18)),4)+" PCOCK. The signer rechecks all pools and quotes immediately before signing.";
+ else if(!m)hint=selected+" has no fresh signer-verified direct or PCOCK→WPLS→target route meeting current liquidity and activity gates.";
+ else if(!marketPass)hint=selected+" is visible but not execution-ready · check liquidity, five-minute turnover, transaction activity and canonical Liberty V3 pools.";
+ else hint="READY · the local signer will compare direct PCOCK and WPLS routes and re-quote before signing.";
  setText("forceBuyHint",hint);
- const score=m?Math.round(m.score):0;
- setText("marketStrengthValue",m?String(score):"--");setText("marketStrengthCaption",m?selected+" / PCOCK · "+m.signal:"Waiting for verified direct quote route");
+ const score=candidate?Math.round(Number(candidate.rankScore||0)*100):m?Math.round(m.score):0;
+ setText("marketStrengthValue",m||candidate?String(score):"--");
+ setText("marketStrengthCaption",candidate?selected+" · "+candidate.routeName:m?selected+" / "+(m.pair.quoteSymbol||"PCOCK")+" · "+m.signal:"Waiting for verified PCOCK/WPLS route");
  const marketArc=$("marketGaugeArc");if(marketArc)marketArc.style.strokeDashoffset=String(351.86*(1-(score/100)));
  const winner=chooseLeader(),marketStrength=winner?Math.round(winner.score*100):score;
  setText("heroPnlCaption",state.position?"ESTIMATED NET RETURN":"NO ACTIVE TRADE");
  const x=state.position&&state.exitStatus&&state.exitStatus.target===state.position.target?state.exitStatus:null,pnl=x?num(x.estimated_net_pct):null,heroValue=$("heroPnlValue");
  if(heroValue)heroValue.textContent=state.position?(pnl===null?"QUOTE PENDING":(pnl>0?"+":"")+pnl.toFixed(2)+"%"):"SCANNING";
  setText("heroPnlUnit",state.position?"PCOCK · GAS EXCLUDED":"LIVE MARKET TELEMETRY");
- setText("heroQuoteState",state.position?(x?"QUOTER LIVE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString():"WAITING FOR SIGNER QUOTE"):"MARKET FEED · "+marketStrength+"/100 STRENGTH");
+ setText("heroQuoteState",state.position?(x?"QUOTER UPDATE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString():"WAITING FOR SIGNER QUOTE"):"MARKET FEED · "+marketStrength+"/100 STRENGTH");
  const pnlArc=$("pnlGaugeArc");
  if(pnlArc){const clamped=pnl===null?0:Math.max(-10,Math.min(15,pnl)),progress=pnl===null?0:(clamped+10)/25;
   pnlArc.style.strokeDashoffset=String(816.81*(1-progress));pnlArc.style.stroke=pnl!==null&&pnl<0?"#ff7d82":"url(#pnlGaugeGradient)";}
