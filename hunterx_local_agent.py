@@ -32,7 +32,6 @@ TOKENS={
 TRADE_TARGETS=("PNS","DEX","LEND","HEX")
 TP_ADAPTIVE_FLOOR_BPS=10200
 TP_ADAPTIVE_MID_BPS=10300
-TP_ADAPTIVE_STRONG_BPS=50000
 ADAPTIVE_MARKET_CACHE_SECONDS=15
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
@@ -94,10 +93,10 @@ def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,re
  except (TypeError,ValueError,OverflowError): hold_seconds=None
  if hold_seconds is not None and hold_seconds>=HOLD_MAX_SECONDS:
   if recovery_mode:
-   return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_1H",hold_seconds
+   return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_30M",hold_seconds
   if net_quote>=cost:
-   return cost,"MAX_HOLD_BREAKEVEN_EXIT",hold_seconds
-  return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_1H",hold_seconds
+   return cost,"MAX_HOLD_30M_BREAKEVEN_EXIT",hold_seconds
+  return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_30M",hold_seconds
  return cost*int(take_profit_bps)//10000,"STANDARD_TAKE_PROFIT",hold_seconds
 
 def setup_wallet():
@@ -164,6 +163,7 @@ class Engine:
   self.slippage_bps=SLIPPAGE_BPS
   self.valuation_error=None
   self.load_settings()
+  self.active_take_profit_bps=self.take_profit_bps
  def load_settings(self):
   try:
    if SETTINGS_PATH.exists():
@@ -535,16 +535,18 @@ class Engine:
   if self.position:
    if self.balance(self.position["target"])<int(self.position["amount_raw"]):
     raise RuntimeError("Saved position quantity is not present in the wallet.")
-   self.quote(self.position["target"],"PCOCK",int(self.position["amount_raw"]),int(self.position["fee"]))
+   route=self.route_for_position(self.position)
+   self.verify_route(route)
+   self.quote_route(self.reverse_route(route),int(self.position["amount_raw"]))
   else:
    for symbol in TRADE_TARGETS:
     if self.balance(symbol)>0:
      raise RuntimeError("An untracked "+symbol+" balance exists. Reconcile it before arming the one-position rotation engine.")
    markets=self.markets()
-   if not markets: raise RuntimeError("No eligible factory-verified PCOCK-quoted target (PNS, DEX, LEND or HEX) has sufficient liquidity and recent activity.")
+   if not markets: raise RuntimeError("No eligible factory-verified direct PCOCK or PCOCK→WPLS→target Liberty V3 route (PNS, DEX, LEND or HEX) has sufficient liquidity and recent activity.")
    amount=self.balance("PCOCK")*ENTRY_PCT//100
    if amount<=0: raise RuntimeError("The wallet has no PCOCK trading balance.")
-   self.quote("PCOCK",markets[0]["target"],amount,markets[0]["fee"])
+   self.quote_route(markets[0]["route"],amount)
  def arm(self):
   with self.lock:
    if self.armed: return
@@ -595,27 +597,28 @@ class Engine:
   if not markets: return
   m=markets[0]; amount=self.balance("PCOCK")*ENTRY_PCT//100
   if amount<=0: raise RuntimeError("PCOCK balance too small.")
-  quote=self.quote("PCOCK",m["target"],amount,m["fee"])
+  route=m["route"]
+  quote,_=self.quote_route(route,amount)
   min_out=quote*(10000-self.slippage_bps)//10000
   self.approve_exact("PCOCK",amount)
   if not self.armed: return
-  fresh=self.quote("PCOCK",m["target"],amount,m["fee"])
+  fresh,_=self.quote_route(route,amount)
   min_out=fresh*(10000-self.slippage_bps)//10000
   before_pcock=self.balance("PCOCK"); before_target=self.balance(m["target"])
-  tx=self.swap("PCOCK",m["target"],amount,min_out,m["fee"],"BUY "+m["target"]+" using 90% PCOCK")
+  tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
   spent=before_pcock-self.balance("PCOCK"); bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   self.position={"wallet":self.address,"target":m["target"],"amount_raw":str(bought),"cost_raw":str(spent),
-   "pair":m["pairAddress"],"fee":m["fee"],"entry_tx":tx,"opened_at":int(time.time())}
+   "pair":m["pairAddress"],"fee":m["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time())}
   self.exit_status=None; self.valuation_error=None
-  self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx}
+  self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx,"route":route}
   self.last_trade_at=time.time()
-  self.log("Bought "+m["target"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+
-   " PCOCK. Waiting for +{}%.".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")),"good")
+  self.log("Bought "+m["target"]+" · "+m["routeName"]+" · actual cost "+units(spent,self.decimals_for("PCOCK"))+
+   " PCOCK. Adaptive exit goal follows live volume and momentum (2%, 3%, or configured goal).","good")
  def force_buy(self,target):
   target=str(target or "").upper()
   if target not in TRADE_TARGETS:
-   raise RuntimeError("Force Buy target must be PNS, DEX, LEND or HEX. PCOCK is the quote asset, not a target.")
+   raise RuntimeError("Force Buy target must be PNS, DEX, LEND or HEX. PCOCK is the quote asset, not a buy target.")
   with self.lock:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
@@ -644,33 +647,31 @@ class Engine:
      raise RuntimeError("Force Buy blocked: wallet already contains untracked "+symbol+" inventory. Reconcile that balance before opening a new tracked lot.")
    rows=self.verified_market_rows(target)
    if not rows:
-    raise RuntimeError("Force Buy blocked: no "+target+"/PCOCK pool passed canonical Liberty V3, $1,500 liquidity, active-liquidity, 5m turnover and transaction-activity checks. A token's WPLS/other-quote pool is not a PCOCK route.")
-   market=max(rows,key=lambda x:(x["volume5m"],x["liquidity"]))
+    raise RuntimeError("Force Buy blocked: no "+target+" direct PCOCK or PCOCK→WPLS→"+target+" route passed canonical Liberty V3, $1,500 liquidity, active-liquidity, five-minute turnover and transaction checks.")
+   market=max(rows,key=lambda x:int(x["quoteOut"]))
    amount=self.balance("PCOCK")*ENTRY_PCT//100
-   if amount<=0:
-    raise RuntimeError("Force Buy blocked: the wallet has no available PCOCK.")
-   initial_quote=self.quote("PCOCK",target,amount,market["fee"])
+   if amount<=0: raise RuntimeError("Force Buy blocked: the wallet has no available PCOCK.")
+   route=market["route"]
+   initial_quote,_=self.quote_route(route,amount)
    min_out=initial_quote*(10000-self.slippage_bps)//10000
    self.approve_exact("PCOCK",amount)
-   fresh_quote=self.quote("PCOCK",target,amount,market["fee"])
+   fresh_quote,_=self.quote_route(route,amount)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
-   if min_out<=0:
-    raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
+   if min_out<=0: raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
    before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
-   tx=self.swap("PCOCK",target,amount,min_out,market["fee"],"FORCE BUY "+target+" using 90% PCOCK")
-   spent=before_pcock-self.balance("PCOCK")
-   bought=self.balance(target)-before_target
+   tx=self.swap_route(route,amount,min_out,"FORCE BUY "+target+" via "+market["routeName"])
+   spent=before_pcock-self.balance("PCOCK"); bought=self.balance(target)-before_target
    if spent<=0 or bought<=0:
     raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the transaction and wallet before retrying.")
    self.position={"wallet":self.address,"target":target,"amount_raw":str(bought),"cost_raw":str(spent),
-    "pair":market["pairAddress"],"fee":market["fee"],"entry_tx":tx,"opened_at":int(time.time())}
+    "pair":market["pairAddress"],"fee":market["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time())}
    self.exit_status=None; self.valuation_error=None
    self.save_position()
-   self.last_trade={"side":"FORCE_BUY","target":target,"tx":tx}
+   self.last_trade={"side":"FORCE_BUY","target":target,"tx":tx,"route":route}
    self.last_trade_at=time.time()
-   self.log("FORCE BUY confirmed · "+target+" · spent "+units(spent,self.decimals_for("PCOCK"))+
+   self.log("FORCE BUY confirmed · "+target+" · "+market["routeName"]+" · spent "+units(spent,self.decimals_for("PCOCK"))+
     " PCOCK · received "+units(bought,self.decimals_for(target))+
-    " · ranking/score override only; automatic exit and rinse/repeat now armed.","good")
+    " · exact-output route verified and selected; automatic exit/rotation now armed.","good")
    restarted=True
    return tx
   finally:
