@@ -686,8 +686,17 @@ class Engine:
      thread=self.thread
     thread.start()
  def best_exit_route(self,target,amount,fallback_position=None):
-  rows=self.pair_rows(target)
-  bridge_rows=[m for m in self.pair_rows("WPLS") if self.market_pool_eligible(m)]
+  feed_errors=[]
+  try:
+   rows=self.pair_rows(target)
+  except Exception as exc:
+   rows=[]; feed_errors.append("target pools: "+str(exc)[:100])
+  try:
+   bridge_rows=[m for m in self.pair_rows("WPLS") if self.market_pool_eligible(m)]
+  except Exception as exc:
+   bridge_rows=[]; feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
+  if feed_errors:
+   self.log("Exit route discovery partial · "+" | ".join(feed_errors),"warn")
   bridges=[]
   for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:5]:
    try:
@@ -719,7 +728,7 @@ class Engine:
    saved=self.reverse_route(self.route_for_position(fallback_position))
    self.verify_route(saved)
    out,_=self.quote_route(saved,amount)
-   self.log("Market route feed unavailable for "+target+" exit; using the saved, freshly verified reverse route.","warn")
+   self.log("No current alternative exit route qualified for "+target+"; using the saved, freshly verified reverse route. "+("Feed note: "+feed_errors.join(" | ") if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
   raise RuntimeError("No fresh, active and factory-verified direct PCOCK or WPLS→PCOCK exit route is available.")
 
