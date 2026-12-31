@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 HUNTER X local signer. The encrypted keystore and signing key stay on this PC.
-Only PNS/PCOCK and DEX/PCOCK swaps are constructed through the configured Liberty V3 router.
+Trade targets are dynamically ranked on verified direct Liberty V3 PCOCK routes.
 """
 from __future__ import annotations
 import getpass, json, os, secrets, threading, time, webbrowser
@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.6.0"
+AGENT_VERSION="1.7.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -25,10 +25,12 @@ TOKENS={
  "PCOCK":Web3.to_checksum_address("0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f"),
  "PNS":Web3.to_checksum_address("0x1e0bbbd12207279fa8e6919ef27139849022032e"),
  "DEX":Web3.to_checksum_address("0x4570ec29744701ec3d09fd54fa7538c7a27df30c"),
+ "LEND":Web3.to_checksum_address("0xF49f8d574663B04b9510876E82c15eB10e8eE078"),
+ "HEX":Web3.to_checksum_address("0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39"),
 }
-# LEND is tracked by the dashboard only. No approved PCOCK-denominated Liberty V3 route is present.
-WATCH_ONLY_TOKENS={"LEND":Web3.to_checksum_address("0xF49f8d574663B04b9510876E82c15eB10e8eE078")}
-# POCK address supplied by the user is the existing PCOCK quote-asset address; it is not a second token.
+TRADE_TARGETS=("PNS","DEX","LEND","HEX")
+# The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
+# PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
 FEES=(100,500,2500,10000)
 GAS_RESERVE=Decimal("250000")
 ENTRY_PCT=90
@@ -327,7 +329,9 @@ class Engine:
     "txns":total,"pressure":pressure,"turnover":turnover,"r1":r1,"r5":r5})
   return rows
  def verified_market_rows(self,target=None):
-  targets=[target] if target in ("PNS","DEX") else ["PNS","DEX"]
+  if target is not None and target not in TRADE_TARGETS:
+   raise RuntimeError("Unsupported trade target. PCOCK is the quote asset, not a buy target.")
+  targets=[target] if target else list(TRADE_TARGETS)
   all_rows=[]
   for symbol in targets: all_rows.extend(self.pair_rows(symbol))
   verified=[]
@@ -412,7 +416,7 @@ class Engine:
   if not POSITION_PATH.exists(): return
   try:
    p=json.loads(POSITION_PATH.read_text(encoding="utf-8"))
-   if p.get("wallet","").lower()==self.address.lower() and p.get("target") in ("PNS","DEX") and int(p.get("amount_raw","0"))>0 and int(p.get("cost_raw","0"))>0:
+   if p.get("wallet","").lower()==self.address.lower() and p.get("target") in TRADE_TARGETS and int(p.get("amount_raw","0"))>0 and int(p.get("cost_raw","0"))>0:
     self.position=p; self.log("Restored open "+p["target"]+" position.","info")
    else: self.log("Saved position belongs to another wallet; ignored.","warn")
   except Exception: self.log("Position file invalid; inspect wallet balances before trading.","bad")
@@ -432,11 +436,11 @@ class Engine:
     raise RuntimeError("Saved position quantity is not present in the wallet.")
    self.quote(self.position["target"],"PCOCK",int(self.position["amount_raw"]),int(self.position["fee"]))
   else:
-   for symbol in ("PNS","DEX"):
+   for symbol in TRADE_TARGETS:
     if self.balance(symbol)>0:
-     raise RuntimeError("An untracked "+symbol+" balance exists. Reconcile or sell it before arming the one-position rotation engine.")
+     raise RuntimeError("An untracked "+symbol+" balance exists. Reconcile it before arming the one-position rotation engine.")
    markets=self.markets()
-   if not markets: raise RuntimeError("No exact factory-verified PNS/PCOCK or DEX/PCOCK candidate yet.")
+   if not markets: raise RuntimeError("No eligible factory-verified PCOCK-quoted target (PNS, DEX, LEND or HEX) has sufficient liquidity and recent activity.")
    amount=self.balance("PCOCK")*ENTRY_PCT//100
    if amount<=0: raise RuntimeError("The wallet has no PCOCK trading balance.")
    self.quote("PCOCK",markets[0]["target"],amount,markets[0]["fee"])
@@ -509,8 +513,8 @@ class Engine:
    " PCOCK. Waiting for +{}%.".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")),"good")
  def force_buy(self,target):
   target=str(target or "").upper()
-  if target not in ("PNS","DEX"):
-   raise RuntimeError("Force Buy target must be PNS or DEX.")
+  if target not in TRADE_TARGETS:
+   raise RuntimeError("Force Buy target must be PNS, DEX, LEND or HEX. PCOCK is the quote asset, not a target.")
   with self.lock:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
@@ -534,12 +538,12 @@ class Engine:
    self.chain_check()
    if self.pls()<int(GAS_RESERVE*(Decimal("10")**18)):
     raise RuntimeError("Force Buy blocked: protected PLS gas reserve is not available.")
-   for symbol in ("PNS","DEX"):
+   for symbol in TRADE_TARGETS:
     if self.balance(symbol)>0:
      raise RuntimeError("Force Buy blocked: wallet already contains untracked "+symbol+" inventory. Reconcile that balance before opening a new tracked lot.")
    rows=self.verified_market_rows(target)
    if not rows:
-    raise RuntimeError("Force Buy blocked: no "+target+"/PCOCK pool passed canonical Liberty V3, $1,500 liquidity, active-liquidity, 5m turnover and transaction-activity checks.")
+    raise RuntimeError("Force Buy blocked: no "+target+"/PCOCK pool passed canonical Liberty V3, $1,500 liquidity, active-liquidity, 5m turnover and transaction-activity checks. A token's WPLS/other-quote pool is not a PCOCK route.")
    market=max(rows,key=lambda x:(x["volume5m"],x["liquidity"]))
    amount=self.balance("PCOCK")*ENTRY_PCT//100
    if amount<=0:
@@ -690,10 +694,67 @@ class Engine:
     self.busy=False
     self.last_update=time.time()
 
+ def reconcile_partial_sale(self):
+  """Reconcile a user-confirmed partial disposal against the current on-chain balance."""
+  with self.lock:
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Partial-sale reconciliation blocked: resolve transaction "+str(self.pending_tx_hash)+" first.")
+   if self.busy:
+    raise RuntimeError("Signer is busy. Retry reconciliation after the current quote or transaction finishes.")
+   if not self.position:
+    raise RuntimeError("There is no saved position to reconcile.")
+   original=dict(self.position)
+   self.busy=True
+  try:
+   self.chain_check()
+   target=original["target"]
+   expected=int(original["amount_raw"])
+   original_cost=int(original["cost_raw"])
+   actual=self.balance(target)
+   if actual<=0:
+    raise RuntimeError("No remaining "+target+" balance is present. This control only reconciles a partial sale, not a fully closed position.")
+   if actual>=expected:
+    raise RuntimeError("Wallet balance is not below the saved tracked quantity. No partial disposal needs reconciliation.")
+   disposed=expected-actual
+   remaining_cost=original_cost*actual//expected
+   disposed_cost=original_cost-remaining_cost
+   if remaining_cost<=0:
+    raise RuntimeError("Pro-rata remaining cost rounds to zero; manual accounting review is required.")
+   with self.lock:
+    current=self.position
+    if not current or current.get("amount_raw")!=original.get("amount_raw") or current.get("cost_raw")!=original.get("cost_raw"):
+     raise RuntimeError("Saved position changed during reconciliation. Refresh status and review before retrying.")
+    self.position=dict(current)
+    self.position["amount_raw"]=str(actual)
+    self.position["cost_raw"]=str(remaining_cost)
+    self.position["partial_disposal_reconciliation"]={
+     "at":int(time.time()),
+     "disposed_amount_raw":str(disposed),
+     "allocated_disposed_cost_raw":str(disposed_cost),
+     "remaining_amount_raw":str(actual),
+     "remaining_cost_raw":str(remaining_cost),
+     "sale_proceeds_known":False,
+     "method":"pro_rata_cost_basis_from_confirmed_wallet_balance"
+    }
+    self.save_position()
+    self.exit_status=None
+    self.valuation_error=None
+   self.log("User-confirmed partial disposal reconciled · "+units(disposed,self.decimals_for(target))+
+    " "+target+" removed from tracked lot · remaining cost allocated pro rata; sale proceeds / realized P&L are unknown.","warn")
+   return {"target":target,"disposedAmount":units(disposed,self.decimals_for(target)),
+    "remainingAmount":units(actual,self.decimals_for(target)),
+    "remainingCostPcock":units(remaining_cost,self.decimals_for("PCOCK")),
+    "disposedCostAllocatedPcock":units(disposed_cost,self.decimals_for("PCOCK")),
+    "saleProceedsKnown":False}
+  finally:
+   with self.lock:
+    self.busy=False
+    self.last_update=time.time()
+
  def snapshot(self):
   try:
    self.chain_check()
-   balances={s:units(self.balance(s),self.decimals_for(s)) for s in ("PCOCK","PNS","DEX")}
+   balances={s:units(self.balance(s),self.decimals_for(s)) for s in ("PCOCK",*TRADE_TARGETS)}
    pls=units(self.pls(),18); chain=CHAIN_ID
   except Exception as exc:
    balances={}; pls=None; chain=None; self.last_error=str(exc)[:220]
@@ -742,7 +803,7 @@ class Engine:
     "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),"positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
-    "watchOnlyAssets":{k:v for k,v in WATCH_ONLY_TOKENS.items()},
+    "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"PCOCK",
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
@@ -777,6 +838,9 @@ def main():
     elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/force-buy": engine.force_buy(payload.get("target")); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/reconcile-partial-sale":
+     reconciliation=engine.reconcile_partial_sale()
+     self.json(200,{"ok":True,"reconciliation":reconciliation,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/refresh": engine.verify_deployments(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
