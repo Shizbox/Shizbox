@@ -706,7 +706,9 @@ class Engine:
     self.valuation_error=("Could not verify tracked position balance: "+str(exc))[:180]
   valuation_position=None
   with self.lock:
-   if self.position and position_shortfall_raw>0:
+   if self.position and position_balance_raw is None:
+    self.valuation_error="Could not verify the wallet's tracked-token balance. Exit valuation and selling are locked."
+   elif self.position and position_shortfall_raw>0:
     self.valuation_error=("Tracked "+self.position["target"]+" position exceeds wallet balance by "+
      units(position_shortfall_raw,self.decimals_for(self.position["target"]))+" tokens. Reconcile before any sale.")
    elif self.position and not self.busy and not self.tx_outcome_uncertain and self.router_ok:
@@ -735,8 +737,8 @@ class Engine:
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,"slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,"txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
-    "positionBalanceMismatch":bool(self.position and position_shortfall_raw>0),"positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
-    "positionShortfall":units(position_shortfall_raw,self.decimals_for(self.position["target"])) if self.position else "0",
+    "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),"positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
+    "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
     "watchOnlyAssets":{k:v for k,v in WATCH_ONLY_TOKENS.items()},
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
