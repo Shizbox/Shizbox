@@ -538,7 +538,7 @@ async function verifyLibertyRouter(){
   state.routerVerified={ok,checkedAt:Date.now(),factory:LIBERTY_FACTORY,router:LIBERTY_ROUTER,quoter:LIBERTY_QUOTER,
    routerFactory:rf,quoterFactory:qf,error:ok?null:"Code missing or router/quoter factory() did not match the configured Liberty factory."};
  }catch(e){state.routerVerified={ok:false,checkedAt:Date.now(),error:String(e.message||e).slice(0,160)};}
- renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,state.pairs.PNS.length+state.pairs.DEX.length);
+ renderExecutionGates(Object.values(state.verified).filter(x=>x&&x.ok).length,TRADE_TARGETS.reduce((total,t)=>total+(state.pairs[t]||[]).length,0));
  if(state.routerVerified.ok)log("Liberty V3 router + Quoter verified against factory on PulseChain.","good");
  else log("Liberty V3 execution route not verified · "+state.routerVerified.error,"warn");
  return state.routerVerified;
@@ -725,7 +725,7 @@ function renderAutoPanel(){
  const cashOut=$("cashOutBtn");
  if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
  const reconcile=$("reconcilePartialSaleBtn");
- if(reconcile){reconcile.hidden=!state.positionBalanceMismatch;reconcile.disabled=!state.localMode||!state.position||!state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN;}
+ if(reconcile){reconcile.hidden=!state.positionBalanceMismatch;reconcile.disabled=!state.localMode||!state.position||!state.positionBalanceMismatch||state.autoArmed||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN;}
  const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));
  setText("takeProfitValue",targetPctText(target));setText("liveTargetStamp","TAKE PROFIT · "+targetPctText(target));
  const minus=$("tpMinus"),plus=$("tpPlus"),canAdjust=state.localMode&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash&&!!state.address&&Number(state.chainId)===CHAIN;
