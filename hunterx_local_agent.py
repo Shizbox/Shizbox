@@ -707,8 +707,10 @@ class Engine:
   valuation_position=None
   with self.lock:
    if self.position and position_balance_raw is None:
+    self.exit_status=None
     self.valuation_error="Could not verify the wallet's tracked-token balance. Exit valuation and selling are locked."
    elif self.position and position_shortfall_raw>0:
+    self.exit_status=None
     self.valuation_error=("Tracked "+self.position["target"]+" position exceeds wallet balance by "+
      units(position_shortfall_raw,self.decimals_for(self.position["target"]))+" tokens. Reconcile before any sale.")
    elif self.position and not self.busy and not self.tx_outcome_uncertain and self.router_ok:
