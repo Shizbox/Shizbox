@@ -748,12 +748,62 @@ class Engine:
    saved=self.reverse_route(self.route_for_position(fallback_position))
    self.verify_route(saved)
    out,_=self.quote_route(saved,amount)
-   self.log("No current alternative exit route qualified for "+target+"; using the saved, freshly verified reverse route. "+("Feed note: "+feed_errors.join(" | ") if feed_errors else ""),"warn")
+   self.log("No current alternative exit route qualified for "+target+"; using the saved, freshly verified reverse route. "+("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
   raise RuntimeError("No fresh, active and factory-verified direct PCOCK or WPLS→PCOCK exit route is available.")
 
- def adaptive_exit_target(self,target): def record_exit_check(self,target,quote,cost):
-  net_quote=quote*(10000-self.slippage_bps)//10000
+ def adaptive_exit_target(self,target):
+  now=time.time()
+  cached=self.adaptive_market_cache
+  if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
+   return int(cached.get("bps",TP_ADAPTIVE_FLOOR_BPS)),cached.get("reason","Cached live market metrics.")
+  reason=""
+  market=None
+  try:
+   position=self.position or {}
+   saved_route=self.route_for_position(position) if position else None
+   saved_target_pool=(saved_route.get("pairs") or [None])[-1] if saved_route else None
+   rows=self.pair_rows(target)
+   eligible=[m for m in rows if self.market_pool_eligible(m)]
+   market=next((m for m in eligible if saved_target_pool and m["pairAddress"].lower()==str(saved_target_pool).lower()),None)
+   if market is None and eligible:
+    market=max(eligible,key=lambda m:(m["volume5m"],m["liquidity"]))
+  except Exception as exc:
+   reason="Market feed unavailable; conservative +2.00% target used: "+str(exc)[:100]
+  if market:
+   turnover_pct=float(market["turnover"]*100)
+   volume_strength=max(0.0,min(1.0,turnover_pct/0.50))
+   trend_strength=max(0.0,min(1.0,
+    max(0.0,float(market["r1"] or 0))*0.18+
+    max(0.0,float(market["r5"] or 0))*0.045))
+   pressure=float(market["pressure"])
+   score=volume_strength*0.60+trend_strength*0.25+pressure*0.15
+   rising=(market["r1"] is not None and market["r1"]>0) and (market["r5"] is not None and market["r5"]>0)
+   some_up=(market["r1"] is not None and market["r1"]>0) or (market["r5"] is not None and market["r5"]>0)
+   if score>=0.72 and rising and pressure>=0.60:
+    bps=self.take_profit_bps
+    band="STRONG FLOW · configured goal retained"
+   elif score>=0.55 and some_up:
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS)
+    band="BUILDING FLOW · +3.00% efficiency target"
+   else:
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
+    band="WEAK/MIXED FLOW · +2.00% efficiency target"
+   reason=(band+" · live score "+format(score*100,".1f")+
+    "/100 · 5m turnover "+format(turnover_pct,".3f")+"% · 1m "+str(market["r1"])+
+    "% · 5m "+str(market["r5"])+"% · buy pressure "+format(pressure*100,".1f")+"%.")
+  else:
+   bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
+   if not reason: reason="No fresh eligible pool metrics; conservative +2.00% target used."
+  active=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
+  with self.lock:
+   self.active_take_profit_bps=active
+   self.adaptive_target_reason=reason
+   self.adaptive_market_cache={"at":now,"target":target,"bps":active,"reason":reason}
+  return active,reason
+
+ def record_exit_check(self,target,quote,cost):
+  net_quote=int(quote)*(10000-self.slippage_bps)//10000
   opened_at=self.position.get("opened_at") if self.position and self.position.get("target")==target else None
   recovery_mode=bool(self.position and self.position.get("hold_recovery_mode"))
   try: age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
@@ -764,7 +814,7 @@ class Engine:
      self.position["hold_recovery_mode"]=True
      self.save_position()
      recovery_mode=True
-     self.log("MAX HOLD 30 MIN reached while "+target+" was underwater · recovery mode latched; will wait for +0.50% net PCOCK before selling.","warn")
+     self.log("MAX HOLD 30 MIN reached while "+target+" was underwater · recovery mode latched; waiting for +0.50% net PCOCK before selling.","warn")
   active_target,adaptive_reason=self.adaptive_exit_target(target)
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    cost,net_quote,opened_at,time.time(),active_target,recovery_mode)
@@ -786,6 +836,7 @@ class Engine:
     " · hold "+(str(hold_seconds)+"s" if hold_seconds is not None else "unknown")+
     " · "+state_msg,"good" if net_quote>=threshold else "info")
   return net_quote,threshold
+
  def manage_exit(self):
   p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
   if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
