@@ -1190,7 +1190,7 @@ async function saveStrategy(){
   const result=await localApi("/profile","POST",{entryPct:next.entryPct,maxExposurePct:next.maxExposurePct,
    minLiquidity:next.minLiquidity,minTurnoverPct:next.minTurnoverPct,minScore:next.minScore,
    slippageBps:Math.round(next.maxSlippagePct*100)});
-  strategySaved=true;state.profileHydrated=true;if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
+  strategySaved=true;state.profileHydrated=true;if(result.status)applyAgentStatus(result.status);
   setText("footerStatus","Execution profile saved by the local signer and persisted on this PC.");
   log("Live execution profile saved by the signer; profile changes do not submit a trade.","good");
  }catch(e){strategySaved=false;setText("walletError",String(e.message||e).slice(0,180));
@@ -1206,7 +1206,7 @@ async function resetStrategy(){
   const result=await localApi("/profile","POST",{entryPct:d.entryPct,maxExposurePct:d.maxExposurePct,
    minLiquidity:d.minLiquidity,minTurnoverPct:d.minTurnoverPct,minScore:d.minScore,
    slippageBps:Math.round(d.maxSlippagePct*100)});
-  strategySaved=true;state.profileHydrated=true;if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
+  strategySaved=true;state.profileHydrated=true;if(result.status)applyAgentStatus(result.status);
   setText("footerStatus","Default execution profile saved by the local signer.");
   log("Default signer profile restored; saved locally without placing a trade.","good");
  }catch(e){setText("walletError",String(e.message||e).slice(0,180));log("Profile reset rejected · "+String(e.message||e).slice(0,140),"warn");}
