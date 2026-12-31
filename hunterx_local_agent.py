@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.5.0"
+AGENT_VERSION="1.6.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -26,6 +26,9 @@ TOKENS={
  "PNS":Web3.to_checksum_address("0x1e0bbbd12207279fa8e6919ef27139849022032e"),
  "DEX":Web3.to_checksum_address("0x4570ec29744701ec3d09fd54fa7538c7a27df30c"),
 }
+# LEND is tracked by the dashboard only. No approved PCOCK-denominated Liberty V3 route is present.
+WATCH_ONLY_TOKENS={"LEND":Web3.to_checksum_address("0xF49f8d574663B04b9510876E82c15eB10e8eE078")}
+# POCK address supplied by the user is the existing PCOCK quote-asset address; it is not a second token.
 FEES=(100,500,2500,10000)
 GAS_RESERVE=Decimal("250000")
 ENTRY_PCT=90
@@ -33,6 +36,9 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
+GAS_PRICE_PREMIUM_BPS=1000
+HOLD_MAX_SECONDS=3600
+RECOVERY_PROFIT_BPS=10050
 TP_BPS=10300
 TP_MIN_BPS=10050
 TP_MAX_BPS=11500
@@ -68,6 +74,22 @@ def address_word(raw):
  return Web3.to_checksum_address("0x"+h[-40:])
 def units(raw,decimals=18):
  return format(Decimal(raw)/(Decimal(10)**decimals),"f")
+
+def gas_price_with_premium(base_gas_price):
+ base=int(base_gas_price)
+ if base<0: raise ValueError("Base gas price cannot be negative.")
+ return (base*(10000+GAS_PRICE_PREMIUM_BPS)+9999)//10000
+
+def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps):
+ cost=int(cost_raw); net_quote=int(net_quote_raw)
+ if cost<=0: raise ValueError("Position cost must be positive.")
+ try: hold_seconds=max(0,int(float(now)-float(opened_at))) if opened_at is not None else None
+ except (TypeError,ValueError,OverflowError): hold_seconds=None
+ if hold_seconds is not None and hold_seconds>=HOLD_MAX_SECONDS:
+  if net_quote>=cost:
+   return cost,"MAX_HOLD_BREAKEVEN_EXIT",hold_seconds
+  return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_1H",hold_seconds
+ return cost*int(take_profit_bps)//10000,"STANDARD_TAKE_PROFIT",hold_seconds
 
 def setup_wallet():
  print("\nHUNTER X local signer setup")
@@ -340,7 +362,8 @@ class Engine:
  def send(self,to,data,label):
   self.chain_check()
   nonce=self.w3.eth.get_transaction_count(self.address,"pending")
-  gas_price=int(self.w3.eth.gas_price)
+  base_gas_price=int(self.w3.eth.gas_price)
+  gas_price=gas_price_with_premium(base_gas_price)
   req={"from":self.address,"to":Web3.to_checksum_address(to),"value":0,"data":data}
   estimate=int(self.w3.eth.estimate_gas(req))
   gas=max(100000,estimate*130//100)
@@ -356,7 +379,7 @@ class Engine:
   try:
    txh=self.w3.eth.send_raw_transaction(raw)
    self.pending_tx_hash=txh.hex()
-   self.log(label+" broadcast · "+txh.hex(),"info")
+   self.log(label+" broadcast · "+txh.hex()+" · +10% gas-price premium","info")
    receipt=self.w3.eth.wait_for_transaction_receipt(txh,timeout=180,poll_latency=2)
    if int(receipt.status)!=1:
     self.tx_outcome_uncertain=False; self.pending_tx_hash=None
@@ -556,19 +579,24 @@ class Engine:
     thread.start()
  def record_exit_check(self,target,quote,cost):
   net_quote=quote*(10000-self.slippage_bps)//10000
-  threshold=cost*self.take_profit_bps//10000
+  opened_at=self.position.get("opened_at") if self.position and self.position.get("target")==target else None
+  threshold,exit_reason,hold_seconds=calculate_exit_floor(
+   cost,net_quote,opened_at,time.time(),self.take_profit_bps)
   pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
   self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
    "slippage_adjusted_pcock":units(net_quote,self.decimals_for("PCOCK")),
    "required_pcock":units(threshold,self.decimals_for("PCOCK")),
    "estimated_profit_pcock":units(net_quote-cost,self.decimals_for("PCOCK")),
    "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time(),
+   "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
    "quote_type":"slippage_adjusted_quoter_estimate_before_gas"}
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for +{}%".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f"))
+   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for "+exit_reason
    self.log("EXIT CHECK "+target+" · net quote "+units(net_quote,self.decimals_for("PCOCK"))+
-    " / target "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+"% · "+state,"good" if net_quote>=threshold else "info")
+    " / floor "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+
+    "% · hold "+(str(hold_seconds)+"s" if hold_seconds is not None else "unknown")+
+    " · "+state,"good" if net_quote>=threshold else "info")
   return net_quote,threshold
  def manage_exit(self):
   p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"]); fee=int(p["fee"])
@@ -582,14 +610,15 @@ class Engine:
   net_quote,threshold=self.record_exit_check(target,fresh,cost)
   if net_quote<threshold: return
   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
-  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position at +{}% net PCOCK".format(format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")))
+  reason=(self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")
+  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position · "+reason)
   received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
   if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but configured net proceeds/full quantity not verified.")
   profit=received-cost
   self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK"))}
   self.position=None; self.save_position(); self.last_trade_at=time.time()
   self.exit_status=None
-  self.log("Sold full "+target+" position · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
+  self.log("Sold full "+target+" position · "+reason+" · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
  def cashout(self):
   # Manual full-position sale: bypass take-profit, retain the configured strict slippage floor.
   with self.lock:
@@ -684,6 +713,8 @@ class Engine:
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,"slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,"txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
+    "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
+    "watchOnlyAssets":{k:v for k,v in WATCH_ONLY_TOKENS.items()},
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
