@@ -685,6 +685,50 @@ class Engine:
      self.thread=threading.Thread(target=self.loop,daemon=True)
      thread=self.thread
     thread.start()
+ def adaptive_exit_target(self,target):
+  now=time.time()
+  cached=self.adaptive_market_cache
+  if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
+   return int(cached.get("bps",TP_ADAPTIVE_FLOOR_BPS)),cached.get("reason","Cached market metrics.")
+  reason=""
+  position=self.position or {}
+  route=self.route_for_position(position) if position else None
+  target_pair=(route.get("pairs") or [None])[-1] if route else None
+  market=None
+  try:
+   rows=self.pair_rows(target)
+   market=next((m for m in rows if target_pair and m["pairAddress"].lower()==str(target_pair).lower()),None)
+  except Exception as exc:
+   reason="Market feed unavailable; conservative +2.00% target used: "+str(exc)[:80]
+  if market:
+   turnover_pct=float(market["turnover"]*100)
+   volume_strength=max(0.0,min(1.0,turnover_pct/0.50))
+   trend_strength=max(0.0,min(1.0,max(0.0,market["r1"] or 0)*0.18+max(0.0,market["r5"] or 0)*0.045))
+   pressure=float(market["pressure"])
+   score=volume_strength*0.60+trend_strength*0.25+pressure*0.15
+   rising=(market["r1"] is not None and market["r1"]>0) and (market["r5"] is not None and market["r5"]>0)
+   some_up=(market["r1"] is not None and market["r1"]>0) or (market["r5"] is not None and market["r5"]>0)
+   if score>=0.72 and rising and pressure>=0.60:
+    bps=self.take_profit_bps
+    band="STRONG · configured goal retained"
+   elif score>=0.55 and some_up:
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS)
+    band="BUILDING · +3.00% efficiency target"
+   else:
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
+    band="WEAK/MIXED · +2.00% efficiency target"
+   reason=(band+" · live score "+format(score*100,".1f")+
+    "/100 · 5m turnover "+format(turnover_pct,".3f")+"% · 1m "+str(market["r1"])+
+    "% · 5m "+str(market["r5"])+"% · buy pressure "+format(pressure*100,".1f")+"%.")
+  else:
+   bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
+   if not reason: reason="Saved execution pool has no fresh indexed metrics; conservative +2.00% target used."
+  with self.lock:
+   self.active_take_profit_bps=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
+   self.adaptive_target_reason=reason
+   self.adaptive_market_cache={"at":now,"target":target,"bps":self.active_take_profit_bps,"reason":reason}
+  return self.active_take_profit_bps,reason
+
  def record_exit_check(self,target,quote,cost):
   net_quote=quote*(10000-self.slippage_bps)//10000
   opened_at=self.position.get("opened_at") if self.position and self.position.get("target")==target else None
@@ -697,9 +741,10 @@ class Engine:
      self.position["hold_recovery_mode"]=True
      self.save_position()
      recovery_mode=True
-     self.log("MAX HOLD reached while "+target+" was underwater · recovery mode latched; will wait for +0.50% net PCOCK before selling.","warn")
+     self.log("MAX HOLD 30 MIN reached while "+target+" was underwater · recovery mode latched; will wait for +0.50% net PCOCK before selling.","warn")
+  active_target,adaptive_reason=self.adaptive_exit_target(target)
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
-   cost,net_quote,opened_at,time.time(),self.take_profit_bps,recovery_mode)
+   cost,net_quote,opened_at,time.time(),active_target,recovery_mode)
   pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
   self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
    "slippage_adjusted_pcock":units(net_quote,self.decimals_for("PCOCK")),
@@ -707,38 +752,45 @@ class Engine:
    "estimated_profit_pcock":units(net_quote-cost,self.decimals_for("PCOCK")),
    "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time(),
    "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,"recovery_mode":recovery_mode,
+   "active_take_profit_bps":active_target,"adaptive_target_reason":adaptive_reason,
    "quote_type":"slippage_adjusted_quoter_estimate_before_gas"}
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for "+exit_reason
+   state_msg="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for "+exit_reason
    self.log("EXIT CHECK "+target+" · net quote "+units(net_quote,self.decimals_for("PCOCK"))+
     " / floor "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+
-    "% · hold "+(str(hold_seconds)+"s" if hold_seconds is not None else "unknown")+
-    " · "+state,"good" if net_quote>=threshold else "info")
+    "% · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+"%"+
+    " · hold "+(str(hold_seconds)+"s" if hold_seconds is not None else "unknown")+
+    " · "+state_msg,"good" if net_quote>=threshold else "info")
   return net_quote,threshold
  def manage_exit(self):
-  p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"]); fee=int(p["fee"])
+  p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
   if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
-  quote=self.quote(target,"PCOCK",amount,fee)
+  entry_route=self.route_for_position(p)
+  self.verify_route(entry_route)
+  exit_route=self.reverse_route(entry_route)
+  quote,_=self.quote_route(exit_route,amount)
   net_quote,threshold=self.record_exit_check(target,quote,cost)
   if net_quote<threshold: return
   self.approve_exact(target,amount)
   if not self.armed: return
-  fresh=self.quote(target,"PCOCK",amount,fee)
+  fresh,_=self.quote_route(exit_route,amount)
   net_quote,threshold=self.record_exit_check(target,fresh,cost)
   if net_quote<threshold: return
   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
   reason=(self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")
-  tx=self.swap(target,"PCOCK",amount,threshold,fee,"SELL full "+target+" position · "+reason)
+  tx=self.swap_route(exit_route,amount,threshold,"SELL full "+target+" via verified reverse route · "+reason)
   received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
   if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but configured net proceeds/full quantity not verified.")
   profit=received-cost
-  self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK"))}
+  self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK")),
+   "route":exit_route}
   self.position=None; self.save_position(); self.last_trade_at=time.time()
   self.exit_status=None
-  self.log("Sold full "+target+" position · "+reason+" · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
+  self.log("Sold full "+target+" position via verified "+("multi-hop" if len(exit_route["tokens"])>2 else "direct")+
+   " route · "+reason+" · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
  def cashout(self):
-  # Manual full-position sale: bypass take-profit, retain the configured strict slippage floor.
+  # Manual full-position sale bypasses take-profit, but uses a verified fresh reverse route and strict slippage floor.
   with self.lock:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
@@ -754,22 +806,19 @@ class Engine:
    if not self.verify_deployments():
     raise RuntimeError("Cash out blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
    self.chain_check()
-   target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"]); fee=int(p["fee"])
+   target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
    if self.balance(target)<amount:
     raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
-   if p.get("pair"):
-    verified_fee=self.verify_pool(p["pair"],target)
-    if verified_fee!=fee:
-     raise RuntimeError("Cash out blocked: saved pool fee no longer matches the verified pool.")
-   initial_quote=self.quote(target,"PCOCK",amount,fee)
+   entry_route=self.route_for_position(p); self.verify_route(entry_route)
+   exit_route=self.reverse_route(entry_route)
+   initial_quote,_=self.quote_route(exit_route,amount)
    self.log("MANUAL CASH OUT requested · "+target+" full position · initial quote "+units(initial_quote,self.decimals_for("PCOCK"))+" PCOCK · "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"% maximum quote slippage · autopilot paused.","warn")
    self.approve_exact(target,amount)
-   fresh_quote=self.quote(target,"PCOCK",amount,fee)
+   fresh_quote,_=self.quote_route(exit_route,amount)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
-   if min_out<=0:
-    raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
+   if min_out<=0: raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
    before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
-   tx=self.swap(target,"PCOCK",amount,min_out,fee,"MANUAL CASH OUT full "+target+" position")
+   tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT full "+target+" position via verified reverse route")
    received=self.balance("PCOCK")-before_pcock
    sold=before_target-self.balance(target)
    if received<min_out or sold<amount:
@@ -777,7 +826,7 @@ class Engine:
    profit=received-cost
    self.last_trade={"side":"CASH_OUT","target":target,"tx":tx,
     "realized_pcock_profit":units(profit,self.decimals_for("PCOCK")),
-    "received_pcock":units(received,self.decimals_for("PCOCK"))}
+    "received_pcock":units(received,self.decimals_for("PCOCK")),"route":exit_route}
    with self.lock:
     self.position=None
     self.save_position()
@@ -786,8 +835,8 @@ class Engine:
      "slippage_adjusted_pcock":units(min_out,self.decimals_for("PCOCK")),
      "required_pcock":"manual cash out","estimated_profit_pcock":units(profit,self.decimals_for("PCOCK")),
      "estimated_net_pct":format((Decimal(received)/Decimal(cost)-Decimal(1))*Decimal(100),".3f"),
-     "eligible":True,"manual":True,"updatedAt":time.time()}
-   self.log("MANUAL CASH OUT confirmed · sold full "+target+" · received "+units(received,self.decimals_for("PCOCK"))+
+     "eligible":True,"manual":True,"updatedAt":time.time(),"route":exit_route}
+   self.log("MANUAL CASH OUT confirmed · sold full "+target+" via verified reverse route · received "+units(received,self.decimals_for("PCOCK"))+
     " PCOCK · realized "+units(profit,self.decimals_for("PCOCK"))+
     " PCOCK before PLS gas · autopilot remains OFF.","good")
    return tx
@@ -795,7 +844,6 @@ class Engine:
    with self.lock:
     self.busy=False
     self.last_update=time.time()
-
  def reconcile_partial_sale(self):
   """Reconcile a user-confirmed partial disposal against the current on-chain balance."""
   with self.lock:
@@ -907,7 +955,8 @@ class Engine:
     "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),"positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
-    "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"PCOCK",
+    "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"PCOCK","routeQuoteAssets":["PCOCK","WPLS"],
+    "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
