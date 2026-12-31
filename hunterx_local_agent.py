@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.8.0"
+AGENT_VERSION="1.8.1"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -42,6 +42,7 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
+SETTINGS_SCHEMA_VERSION=2
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 RECOVERY_PROFIT_BPS=10050
@@ -163,20 +164,58 @@ class Engine:
   self.load_position()
   self.take_profit_bps=TP_BPS
   self.slippage_bps=SLIPPAGE_BPS
+  self.entry_pct=ENTRY_PCT
+  self.max_deployment_pct=ENTRY_PCT
+  self.min_liquidity_usd=MIN_LIQ
+  self.min_5m_turnover_pct=MIN_TURNOVER_PCT
+  self.min_score=MIN_SCORE
   self.valuation_error=None
   self.load_settings()
   self.active_take_profit_bps=self.take_profit_bps
+ def profile_snapshot(self):
+  return {"entryPct":self.entry_pct,"maxDeploymentPct":self.max_deployment_pct,
+   "minLiquidityUSD":str(self.min_liquidity_usd),"min5mTurnoverPct":str(self.min_5m_turnover_pct),
+   "minScore":str(self.min_score),"maxSlippagePct":format(Decimal(self.slippage_bps)/Decimal(100),".2f"),"slippageBps":self.slippage_bps}
+ def persist_settings(self):
+  APP_DIR.mkdir(parents=True,exist_ok=True)
+  data={"schema_version":SETTINGS_SCHEMA_VERSION,"take_profit_bps":self.take_profit_bps,
+   "slippage_bps":self.slippage_bps,"entry_pct":self.entry_pct,"max_deployment_pct":self.max_deployment_pct,
+   "min_liquidity_usd":str(self.min_liquidity_usd),"min_5m_turnover_pct":str(self.min_5m_turnover_pct),"min_score":str(self.min_score)}
+  tmp=SETTINGS_PATH.with_suffix(".tmp")
+  tmp.write_text(json.dumps(data,indent=2),encoding="utf-8")
+  tmp.replace(SETTINGS_PATH)
  def load_settings(self):
   try:
-   if SETTINGS_PATH.exists():
-    data=json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-    if not isinstance(data,dict): return
-    value=data.get("take_profit_bps",TP_BPS)
-    if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
-     self.take_profit_bps=value
-    slip=data.get("slippage_bps",SLIPPAGE_BPS)
-    if isinstance(slip,int) and not isinstance(slip,bool) and SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS:
-     self.slippage_bps=slip
+   if not SETTINGS_PATH.exists(): return
+   data=json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+   if not isinstance(data,dict): return
+   try: schema=int(data.get("schema_version",0))
+   except (TypeError,ValueError): schema=0
+   value=data.get("take_profit_bps",TP_BPS)
+   if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0: self.take_profit_bps=value
+   slip=data.get("slippage_bps",SLIPPAGE_BPS); migrated=False
+   if isinstance(slip,int) and not isinstance(slip,bool) and SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS:
+    if schema<SETTINGS_SCHEMA_VERSION and slip==9: self.slippage_bps=SLIPPAGE_BPS; migrated=True
+    else: self.slippage_bps=slip
+   entry=data.get("entry_pct",ENTRY_PCT)
+   if isinstance(entry,int) and not isinstance(entry,bool) and 1<=entry<=90: self.entry_pct=entry
+   deployment=data.get("max_deployment_pct",self.entry_pct)
+   if isinstance(deployment,int) and not isinstance(deployment,bool) and self.entry_pct<=deployment<=90: self.max_deployment_pct=deployment
+   try:
+    liq=Decimal(str(data.get("min_liquidity_usd",MIN_LIQ)))
+    if liq.is_finite() and Decimal("1000")<=liq<=Decimal("10000000"): self.min_liquidity_usd=liq
+   except Exception: pass
+   try:
+    turnover=Decimal(str(data.get("min_5m_turnover_pct",MIN_TURNOVER_PCT)))
+    if turnover.is_finite() and Decimal("0")<=turnover<=Decimal("25"): self.min_5m_turnover_pct=turnover
+   except Exception: pass
+   try:
+    score=Decimal(str(data.get("min_score",MIN_SCORE)))
+    if score.is_finite() and Decimal("40")<=score<=Decimal("95"): self.min_score=score
+   except Exception: pass
+   if migrated:
+    self.persist_settings()
+    self.log("Legacy slippage setting migrated from 0.09% to the requested 0.04%; saved settings upgraded safely.","warn")
   except Exception as exc:
    self.log("Saved settings could not be read; using default trade controls: "+str(exc)[:100],"warn")
  def set_take_profit_bps(self,value):
@@ -189,12 +228,12 @@ class Engine:
     raise RuntimeError("Target change blocked until the pending transaction is reconciled.")
    if self.busy:
     raise RuntimeError("The trading engine is busy; change the target after this cycle finishes.")
-   APP_DIR.mkdir(parents=True,exist_ok=True)
-   tmp=SETTINGS_PATH.with_suffix(".tmp")
-   tmp.write_text(json.dumps({"take_profit_bps":value,"slippage_bps":self.slippage_bps},indent=2),encoding="utf-8")
-   tmp.replace(SETTINGS_PATH)
    previous=self.take_profit_bps
    self.take_profit_bps=value
+   try: self.persist_settings()
+   except Exception:
+    self.take_profit_bps=previous
+    raise
   pct=format(Decimal(value-10000)/Decimal(100),".2f")
   self.log("Take-profit target adjusted from +{}% to +{}% · saved locally.".format(
    format(Decimal(previous-10000)/Decimal(100),".2f"),pct),"good")
@@ -209,16 +248,44 @@ class Engine:
     raise RuntimeError("Slippage change blocked until the pending transaction is reconciled.")
    if self.busy:
     raise RuntimeError("The trading engine is busy; change slippage after this quote/transaction finishes.")
-   APP_DIR.mkdir(parents=True,exist_ok=True)
-   tmp=SETTINGS_PATH.with_suffix(".tmp")
-   tmp.write_text(json.dumps({"take_profit_bps":self.take_profit_bps,"slippage_bps":value},indent=2),encoding="utf-8")
-   tmp.replace(SETTINGS_PATH)
    previous=self.slippage_bps
    self.slippage_bps=value
+   try: self.persist_settings()
+   except Exception:
+    self.slippage_bps=previous
+    raise
   pct=format(Decimal(value)/Decimal(100),".2f")
   old_pct=format(Decimal(previous)/Decimal(100),".2f")
   self.log("Maximum slippage adjusted from {}% to {}% · saved locally; applies to subsequent quotes and transactions.".format(old_pct,pct),"good")
   return value
+ def set_profile(self,payload):
+  if not isinstance(payload,dict): raise RuntimeError("Profile must be a JSON object.")
+  entry=payload.get("entryPct"); deployment=payload.get("maxExposurePct")
+  if isinstance(entry,bool) or not isinstance(entry,int) or not 1<=entry<=90: raise RuntimeError("Entry allocation must be an integer from 1% to 90%.")
+  if isinstance(deployment,bool) or not isinstance(deployment,int) or not entry<=deployment<=90: raise RuntimeError("Maximum deployment must be at least the entry allocation and no more than 90%.")
+  try:
+   liquidity=Decimal(str(payload.get("minLiquidity"))); turnover=Decimal(str(payload.get("minTurnoverPct"))); score=Decimal(str(payload.get("minScore")))
+  except Exception: raise RuntimeError("Liquidity, turnover and score must be numeric.")
+  if not liquidity.is_finite() or not Decimal("1000")<=liquidity<=Decimal("10000000"): raise RuntimeError("Minimum liquidity must be between $1,000 and $10,000,000.")
+  if not turnover.is_finite() or not Decimal("0")<=turnover<=Decimal("25"): raise RuntimeError("Minimum five-minute turnover must be between 0% and 25%.")
+  if not score.is_finite() or not Decimal("40")<=score<=Decimal("95"): raise RuntimeError("Minimum score must be between 40 and 95.")
+  slip=payload.get("slippageBps",self.slippage_bps)
+  if isinstance(slip,bool) or not isinstance(slip,int) or not SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS: raise RuntimeError("Maximum slippage must be from 0.04% to 5.00%.")
+  with self.lock:
+   if self.tx_outcome_uncertain: raise RuntimeError("Profile change blocked until the pending transaction is reconciled.")
+   if self.armed: raise RuntimeError("Stop autopilot before changing the execution profile.")
+   if self.busy: raise RuntimeError("The trading engine is busy; retry the profile save after the current cycle.")
+   old=(self.entry_pct,self.max_deployment_pct,self.min_liquidity_usd,self.min_5m_turnover_pct,self.min_score,self.slippage_bps)
+   self.entry_pct=entry; self.max_deployment_pct=deployment; self.min_liquidity_usd=liquidity
+   self.min_5m_turnover_pct=turnover; self.min_score=score; self.slippage_bps=slip
+   try: self.persist_settings()
+   except Exception:
+    (self.entry_pct,self.max_deployment_pct,self.min_liquidity_usd,self.min_5m_turnover_pct,self.min_score,self.slippage_bps)=old
+    raise
+  self.log("Execution profile saved by the local signer · entry {}% · max deployment {}% · liquidity ${} · 5m turnover {}% · score {} · slippage {}%.".format(
+   self.entry_pct,self.max_deployment_pct,self.min_liquidity_usd,self.min_5m_turnover_pct,self.min_score,
+   format(Decimal(self.slippage_bps)/Decimal(100),".2f")),"good")
+  return self.profile_snapshot()
  def log(self,msg,level="info"):
   item={"at":time.time(),"message":str(msg)[:220],"level":level}
   with self.lock:
@@ -307,8 +374,8 @@ class Engine:
   if canonical.lower()!=pair.lower(): raise RuntimeError("Pool is not factory.getPool canonical address.")
   return fee
  def market_pool_eligible(self,m):
-  return (m["liquidity"]>=MIN_LIQ and m["volume5m"]>0 and m["txns"]>0 and
-   m["turnover"]*100>=MIN_TURNOVER_PCT)
+  return (m["liquidity"]>=self.min_liquidity_usd and m["volume5m"]>0 and m["txns"]>0 and
+   m["turnover"]*100>=self.min_5m_turnover_pct)
  def pair_rows(self,target):
   response=self.session.get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
   response.raise_for_status()
@@ -403,11 +470,11 @@ class Engine:
   if target is not None and target not in TRADE_TARGETS:
    raise RuntimeError("Unsupported trade target. PCOCK is the quote asset, not a buy target.")
   targets=[target] if target else list(TRADE_TARGETS)
-  amount=self.balance("PCOCK")*ENTRY_PCT//100
+  amount=self.balance("PCOCK")*min(self.entry_pct,self.max_deployment_pct)//100
   if amount<=0: return []
   bridge_rows=[m for m in self.pair_rows("WPLS") if self.market_pool_eligible(m)]
   verified_bridges=[]
-  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:5]:
+  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]:
    try:
     fee=self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")
     verified_bridges.append((bridge,fee))
@@ -415,7 +482,7 @@ class Engine:
   candidates=[]
   for symbol in targets:
    target_rows=[m for m in self.pair_rows(symbol) if self.market_pool_eligible(m)]
-   target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]
+   target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]
    for market in target_rows:
     quote_symbol=market["quoteSymbol"]
     try:
@@ -461,7 +528,7 @@ class Engine:
    m["rankScore"]=score
    m["volumeLeader"]=m["volume5m"]==max_vol
    m["upward"]=(m["r1"] is not None and m["r1"]>0) or (m["r5"] is not None and m["r5"]>0)
-   m["autoEligible"]=bool(score*100>=MIN_SCORE and (m["volumeLeader"] or m["upward"]))
+   m["autoEligible"]=bool(score*100>=self.min_score and (m["volumeLeader"] or m["upward"]))
    if m["autoEligible"]: ranked.append(m)
   ranked.sort(key=lambda x:x["rankScore"],reverse=True)
   self.market_board=[{
@@ -560,7 +627,7 @@ class Engine:
      raise RuntimeError("An untracked "+symbol+" balance exists. Reconcile it before arming the one-position rotation engine.")
    markets=self.markets()
    if not markets: raise RuntimeError("No eligible factory-verified direct PCOCK or PCOCK→WPLS→target Liberty V3 route (PNS, DEX, LEND or HEX) has sufficient liquidity and recent activity.")
-   amount=self.balance("PCOCK")*ENTRY_PCT//100
+   amount=self.balance("PCOCK")*min(self.entry_pct,self.max_deployment_pct)//100
    if amount<=0: raise RuntimeError("The wallet has no PCOCK trading balance.")
    self.quote_route(markets[0]["route"],amount)
  def arm(self):
@@ -615,7 +682,7 @@ class Engine:
  def enter(self):
   markets=self.markets()
   if not markets: return
-  m=markets[0]; amount=self.balance("PCOCK")*ENTRY_PCT//100
+  m=markets[0]; amount=self.balance("PCOCK")*min(self.entry_pct,self.max_deployment_pct)//100
   if amount<=0: raise RuntimeError("PCOCK balance too small.")
   route=m["route"]
   quote,_=self.quote_route(route,amount)
@@ -669,7 +736,7 @@ class Engine:
    if not rows:
     raise RuntimeError("Force Buy blocked: no "+target+" direct PCOCK or PCOCK→WPLS→"+target+" route passed canonical Liberty V3, $1,500 liquidity, active-liquidity, five-minute turnover and transaction checks.")
    market=max(rows,key=lambda x:int(x["quoteOut"]))
-   amount=self.balance("PCOCK")*ENTRY_PCT//100
+   amount=self.balance("PCOCK")*min(self.entry_pct,self.max_deployment_pct)//100
    if amount<=0: raise RuntimeError("Force Buy blocked: the wallet has no available PCOCK.")
    route=market["route"]
    initial_quote,_=self.quote_route(route,amount)
@@ -718,7 +785,7 @@ class Engine:
   if feed_errors:
    self.log("Exit route discovery partial · "+" | ".join(feed_errors),"warn")
   bridges=[]
-  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:5]:
+  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]:
    try:
     bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
    except Exception as exc:
@@ -1038,7 +1105,7 @@ class Engine:
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
     "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
-    "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
+    "allocationPct":self.entry_pct,"profile":self.profile_snapshot(),"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,"slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,"txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
     "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),
     "positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
@@ -1079,6 +1146,7 @@ def main():
     if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/cashout": engine.cashout(); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/profile": engine.set_profile(payload); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/force-buy": engine.force_buy(payload.get("target")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/reconcile-partial-sale":
