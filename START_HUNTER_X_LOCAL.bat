@@ -1,17 +1,19 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/a1ff9250bc5b74df8cd3fc787f0d8ba5fa7fb9cf/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/d96ba11534366d38b0e162bcc41e6cf7e1a7206c/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/2895df262a1175a759b7c9a274ec133afc6f1543/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/2e5ccc6d345e4c90bb287ac30ba1c62e0b2f9068/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.7.0 - LOCAL AUTO SIGNER
+echo       HUNTER X 1.8.0 - LOCAL AUTO SIGNER
 echo ==========================================
 echo.
 echo This installs the local trading process.
-echo Targets: PNS, DEX, LEND and HEX, using PCOCK quote inventory.
-echo PCOCK external markets are monitored but cannot self-swap PCOCK.
+echo Targets: PNS, DEX, LEND and HEX, using PCOCK inventory.
+echo Direct PCOCK and PCOCK-to-WPLS-to-target routes are compared.
+echo WPLS is an intermediate route asset; PLS remains gas-only.
+echo Exit goals adapt to live market flow; maximum hold is 30 minutes.
 echo Your wallet key is entered only in this terminal's hidden prompt.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
