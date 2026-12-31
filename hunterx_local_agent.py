@@ -80,12 +80,14 @@ def gas_price_with_premium(base_gas_price):
  if base<0: raise ValueError("Base gas price cannot be negative.")
  return (base*(10000+GAS_PRICE_PREMIUM_BPS)+9999)//10000
 
-def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps):
+def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,recovery_mode=False):
  cost=int(cost_raw); net_quote=int(net_quote_raw)
  if cost<=0: raise ValueError("Position cost must be positive.")
  try: hold_seconds=max(0,int(float(now)-float(opened_at))) if opened_at is not None else None
  except (TypeError,ValueError,OverflowError): hold_seconds=None
  if hold_seconds is not None and hold_seconds>=HOLD_MAX_SECONDS:
+  if recovery_mode:
+   return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_1H",hold_seconds
   if net_quote>=cost:
    return cost,"MAX_HOLD_BREAKEVEN_EXIT",hold_seconds
   return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_1H",hold_seconds
@@ -580,15 +582,25 @@ class Engine:
  def record_exit_check(self,target,quote,cost):
   net_quote=quote*(10000-self.slippage_bps)//10000
   opened_at=self.position.get("opened_at") if self.position and self.position.get("target")==target else None
+  recovery_mode=bool(self.position and self.position.get("hold_recovery_mode"))
+  try: age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
+  except (TypeError,ValueError,OverflowError): age=None
+  if age is not None and age>=HOLD_MAX_SECONDS and net_quote<cost and self.position and not recovery_mode:
+   with self.lock:
+    if self.position and self.position.get("target")==target:
+     self.position["hold_recovery_mode"]=True
+     self.save_position()
+     recovery_mode=True
+     self.log("MAX HOLD reached while "+target+" was underwater · recovery mode latched; will wait for +0.50% net PCOCK before selling.","warn")
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
-   cost,net_quote,opened_at,time.time(),self.take_profit_bps)
+   cost,net_quote,opened_at,time.time(),self.take_profit_bps,recovery_mode)
   pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
   self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
    "slippage_adjusted_pcock":units(net_quote,self.decimals_for("PCOCK")),
    "required_pcock":units(threshold,self.decimals_for("PCOCK")),
    "estimated_profit_pcock":units(net_quote-cost,self.decimals_for("PCOCK")),
    "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time(),
-   "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
+   "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,"recovery_mode":recovery_mode,
    "quote_type":"slippage_adjusted_quoter_estimate_before_gas"}
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
