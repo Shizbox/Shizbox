@@ -699,6 +699,8 @@ class Engine:
   with self.lock:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Partial-sale reconciliation blocked: resolve transaction "+str(self.pending_tx_hash)+" first.")
+   if self.armed:
+    raise RuntimeError("Stop autopilot before reconciling a partial disposal. No new trades are allowed while position accounting is being repaired.")
    if self.busy:
     raise RuntimeError("Signer is busy. Retry reconciliation after the current quote or transaction finishes.")
    if not self.position:
