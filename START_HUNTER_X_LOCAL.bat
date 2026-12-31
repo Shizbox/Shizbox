@@ -1,15 +1,17 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/c042c7a964f9718b4e8217afb64ac0cd1bb725cc/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/6a55623363371551ebc5a03b06adcbd32bcec40d/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/a1ff9250bc5b74df8cd3fc787f0d8ba5fa7fb9cf/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/cb1897c49c9a64039ae836b07f435f0959913124/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.6.0 - LOCAL AUTO SIGNER
+echo       HUNTER X 1.7.0 - LOCAL AUTO SIGNER
 echo ==========================================
 echo.
 echo This installs the local trading process.
+echo Targets: PNS, DEX, LEND and HEX, using PCOCK quote inventory.
+echo PCOCK external markets are monitored but cannot self-swap PCOCK.
 echo Your wallet key is entered only in this terminal's hidden prompt.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
