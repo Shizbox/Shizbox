@@ -1373,48 +1373,80 @@ async function runAutoCycle(){
  }
 }
 function renderAutomationPlan(){
- const markets=TRADE_TARGETS.map(t=>bestMetric(t)).filter(Boolean);
- const winner=chooseLeader();
- const pcock=num(state.balances.PCOCK);
+ const winner=chooseLeader(),pcock=num(state.balances.PCOCK);
  const order=pcock===null?null:pcock*strategy.entryPct/100;
  const exposure=pcock===null?null:pcock*strategy.maxExposurePct/100;
  const profile=state.autoArmed?"AUTOPILOT ARMED":strategySaved?"SAVED PROFILE · LOCAL":"DRAFT PROFILE";
  setText("strategyStatus",winner?"LEADER · "+winner.m.target:profile);
  let lines=[];
  if(state.position){
-  const p=state.position,threshold=BigInt(p.costPcockRaw)*BigInt(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)/10000n;
-  lines.push("OPEN: "+p.target+" · tracked lot held until minimum sell proceeds reach "+targetPctText(state.takeProfitBps)+" PCOCK over actual cost.");
-  lines.push("Cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · exit floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
+  const p=state.position,x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
+  const ceiling=Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS);
+  const active=Math.max(TP_MIN_BPS,Math.min(ceiling,Number(state.activeTakeProfitBps||ceiling)));
+  const threshold=BigInt(p.costPcockRaw)*BigInt(active)/10000n;
+  const routeName=x&&x.route_name?x.route_name:(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):"saved verified route");
+  lines.push("OPEN: "+p.target+" · entry route "+routeName+" · active adaptive goal "+targetPctText(active)+" net PCOCK.");
+  lines.push("Actual cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · active sell floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
+  lines.push("Adaptive rationale: "+(x&&x.adaptive_target_reason||state.adaptiveTargetReason||"Waiting for fresh live volume and momentum."));
+  lines.push("30-minute policy: if net quote is nonnegative at the 30-minute check, exit at breakeven; if underwater, latch recovery until at least +0.50% net PCOCK.");
+  if(x&&x.route_name)lines.push("Current best reverse route: "+x.route_name+" · returns proceeds to PCOCK.");
  }else if(winner){
-  lines.push("LEADER: "+winner.m.target+"/PCOCK · ranked across PNS, DEX, LEND and HEX using 5m quote volume (60%), upward 1m/5m movement (25%) and buy pressure (15%).");
-  lines.push("5m volume "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5)+" · rank "+winner.score.toFixed(3)+".");
- }else lines.push("No entry yet: waiting for measurable 5m quote volume or upward movement and a factory-verified V3 pool.");
- lines.push(pcock===null?"Wallet balance: connect on PulseChain to calculate the PCOCK entry size.":"Indicative entry: "+fmtQty(order,4)+" PCOCK base (strength-scaled); max allocation: "+fmtQty(exposure,4)+" PCOCK.");
- lines.push("Exit: sell the full tracked lot when the fresh sell quote after the slippage floor clears "+targetPctText(state.takeProfitBps)+" above actual PCOCK cost. PLS gas is separate.");
- lines.push("Execution: "+(state.localMode&&state.routerVerified.ok?"Local dedicated signer active; all approvals and swaps are signed by the local process.":"LOCKED · local agent or verified route unavailable."));
+  const m=winner.m;
+  lines.push("LEADER: "+m.target+" via "+(m.routeName||"best verified PCOCK route")+" · signer ranks PNS, DEX, LEND and HEX using live five-minute volume, upward movement and buy pressure.");
+  lines.push("5m volume "+fmtMoney(m.volume5m,2)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · rank "+winner.score.toFixed(3)+".");
+  lines.push("Configured exit ceiling: "+targetPctText(state.takeProfitBps)+"; live exit model may reduce this to +3% or +2% when flow weakens. This is a heuristic, not a prediction.");
+ }else lines.push("No entry yet: waiting for a fresh signer-quoted direct PCOCK or PCOCK→WPLS→target route with qualifying liquidity and activity.");
+ lines.push(pcock===null?"Wallet balance: connect the local signer to calculate the PCOCK entry size.":"Indicative entry: "+fmtQty(order,4)+" PCOCK base (strength-scaled); max allocation: "+fmtQty(exposure,4)+" PCOCK.");
+ lines.push("Routing: full path quoted before approval and re-quoted before signing; exit paths are re-discovered and freshly quoted back into PCOCK. PLS remains gas-only.");
+ lines.push("PLS gas is excluded from PCOCK profit estimates. No profit target is guaranteed; there is no stop-loss.");
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
 }
 async function copySnapshot(){
- const metrics=TRADE_TARGETS.map(t=>{
+ const routeSummary=state.marketCandidates.map(c=>({
+  target:c.target,route:c.routeName,quotedOutPcock:c.quoteOut,liquidityUSD:c.liquidity,
+  volume5mUSD:c.volume5m,buys:c.buys,sells:c.sells,r1:c.r1,r5:c.r5,
+  rankScore:c.rankScore,autoEligible:c.autoEligible,pool:c.pairAddress
+ }));
+ const browserMetrics=TRADE_TARGETS.map(t=>{
   const m=bestMetric(t);
-  if(!m){const ref=t==="LEND"?state.lendWatch:t==="HEX"?state.hexWatch:null;return t+" no direct PCOCK pool; reference="+(ref&&ref.available?ref.dexId+"/"+ref.quoteSymbol+" liq="+ref.liquidity+" vol5="+ref.volume5m:"none");}
-  return t+"/PCOCK priceUSD="+m.price+" mcap="+(m.marketCap||"unverified")+" liq="+m.liquidity+" vol5="+m.volume5m+" buys/sells="+m.buys+"/"+m.sells+
-   " r1/r5/r15="+[m.r1,m.r5,m.r15].map(x=>x===null?"n/a":x.toFixed(3)+"%").join("/")+" score="+m.score.toFixed(1)+" signal="+m.signal+" verified="+!!(state.verified[m.key]&&state.verified[m.key].ok)+" pool="+m.pair.pairAddress;
+  if(!m){
+   const ref=t==="LEND"?state.lendWatch:t==="HEX"?state.hexWatch:null;
+   return t+" no browser-indexed target pair; reference="+(ref&&ref.available?ref.dexId+"/"+ref.quoteSymbol+" liq="+ref.liquidity+" vol5="+ref.volume5m:"none");
+  }
+  return t+"/PCOCK-or-WPLS priceUSD="+m.price+" quote="+(m.pair.quoteSymbol||"unknown")+" liq="+m.liquidity+" vol5="+m.volume5m+
+   " buys/sells="+m.buys+"/"+m.sells+" r1/r5/r15="+[m.r1,m.r5,m.r15].map(x=>x===null?"n/a":x.toFixed(3)+"%").join("/")+
+   " score="+m.score.toFixed(1)+" signal="+m.signal+" pool="+m.pair.pairAddress;
  });
  const balanceLine=["PCOCK",...TRADE_TARGETS,"PLS"].map(t=>t+"="+(t==="PLS"?(state.plsBalance??"n/a"):(state.balances[t]??"n/a"))).join(" ");
- const pos=state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+" entryTx="+(state.position.entryTx||"n/a"):"none";
- const lines=["HUNTER X LOCAL LIVE SNAPSHOT","AT="+new Date().toISOString(),"WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
+ const pos=state.position?state.position.target+" amountRaw="+state.position.amountRaw+" costPcockRaw="+state.position.costPcockRaw+
+  " route="+JSON.stringify(state.position.route||null)+" entryTx="+(state.position.entryTx||"n/a"):"none";
+ const lines=["HUNTER X LOCAL LIVE SNAPSHOT","AT="+new Date().toISOString(),
+  "WALLET="+(state.address?short(state.address):"not connected")+" CHAIN="+(state.chainId||"n/a"),
   "BALANCES "+balanceLine+" gasReserve="+state.gasReserve,
-  "PROFILE entryPct="+strategy.entryPct+" maxDeploymentPct="+strategy.maxExposurePct+" minLiquidityUSD="+strategy.minLiquidity+" min5mTurnoverPct="+strategy.minTurnoverPct+" minScore="+strategy.minScore+" maxSlippagePct="+strategy.maxSlippagePct+" saved="+strategySaved,
-  "TRADE_TARGETS="+TRADE_TARGETS.join(",")+" QUOTE_ASSET=PCOCK",
-  "PCOCK_MARKET_REFERENCE="+(state.pcockWatch&&state.pcockWatch.available?state.pcockWatch.dexId+"/"+state.pcockWatch.quoteSymbol+" liq="+state.pcockWatch.liquidity+" vol5="+state.pcockWatch.volume5m+" vol24h="+state.pcockWatch.volume24h:"not available"),
-  "EXIT=Full tracked position sold only when slippage-adjusted Liberty V3 sell quote clears "+targetPctText(state.takeProfitBps)+" above actual PCOCK cost; excludes PLS gas",
-  ...metrics,"EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
-  "POSITION="+pos+" AUTO="+(state.autoArmed?"ARMED":"OFF"),"POSITION_MISMATCH="+state.positionBalanceMismatch+" SHORTFALL="+state.positionShortfall,
+  "PROFILE entryPct="+strategy.entryPct+" maxDeploymentPct="+strategy.maxExposurePct+" minLiquidityUSD="+strategy.minLiquidity+
+   " min5mTurnoverPct="+strategy.minTurnoverPct+" minScore="+strategy.minScore+" maxSlippagePct="+strategy.maxSlippagePct+" saved="+strategySaved,
+  "TRADE_TARGETS="+TRADE_TARGETS.join(",")+" QUOTE_ASSET=PCOCK ROUTE_ASSETS=PCOCK,WPLS",
+  "PCOCK_MARKET_REFERENCE="+(state.pcockWatch&&state.pcockWatch.available?state.pcockWatch.dexId+"/"+state.pcockWatch.quoteSymbol+" liq="+state.pcockWatch.liquidity+" vol5="+state.pcockWatch.volume5m:"not available"),
+  "WPLS_BRIDGE_REFERENCE="+(state.wplsWatch&&state.wplsWatch.available?state.wplsWatch.dexId+"/"+state.wplsWatch.quoteSymbol+" liq="+state.wplsWatch.liquidity+" vol5="+state.wplsWatch.volume5m:"not available"),
+  "EXIT=30m max hold; nonnegative exits at breakeven; underwater at 30m latches +0.50% recovery; before timer, live target adapts between +2%, +3% and configured ceiling (default +5%); PLS gas excluded.",
+  "CONFIGURED_TP_CEILING="+state.takeProfitBps+" ("+targetPctText(state.takeProfitBps)+")",
+  "ACTIVE_ADAPTIVE_TP="+state.activeTakeProfitBps+" ("+targetPctText(state.activeTakeProfitBps)+")",
+  "ADAPTIVE_REASON="+(state.adaptiveTargetReason||"not reported"),
+  "MAX_HOLD_SECONDS="+state.maxHoldSeconds,
+  "ROUTE_MARKET_SCAN_AT="+(state.marketScanAt?new Date(state.marketScanAt).toISOString():"not reported"),
+  "ROUTE_CANDIDATES="+JSON.stringify(routeSummary),
+  ...browserMetrics,
+  "EXECUTION="+(state.localMode&&state.routerVerified.ok?"LOCAL DEDICATED SIGNER; ARMED="+state.autoArmed:"LOCAL SIGNER OFFLINE OR ROUTE LOCKED")+".",
+  "POSITION="+pos+" AUTO="+(state.autoArmed?"ARMED":"OFF"),
+  "POSITION_MISMATCH="+state.positionBalanceMismatch+" SHORTFALL="+state.positionShortfall,
   "AGENT_VERSION="+(state.agentVersion||"not reported")+" RPC="+(state.rpcUrl||"not reported")+" LAST_CYCLE="+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():"not reported"),
-  "AGENT_TAKE_PROFIT_BPS="+state.takeProfitBps+" ("+targetPctText(state.takeProfitBps)+")","AGENT_SLIPPAGE_BPS="+state.slippageBps+" ("+slippagePctText(state.slippageBps)+")",
-  "EXIT_STATUS="+(state.exitStatus?state.exitStatus.target+" netPCOCK="+state.exitStatus.slippage_adjusted_pcock+" requiredPCOCK="+state.exitStatus.required_pcock+" estimatedNetPct="+state.exitStatus.estimated_net_pct+" eligible="+state.exitStatus.eligible+" checkedAt="+new Date(Number(state.exitStatus.updatedAt)*1000).toISOString():"not yet reported"),
+  "EXIT_STATUS="+(state.exitStatus?state.exitStatus.target+" netPCOCK="+state.exitStatus.slippage_adjusted_pcock+" requiredPCOCK="+state.exitStatus.required_pcock+
+   " estimatedNetPct="+state.exitStatus.estimated_net_pct+" eligible="+state.exitStatus.eligible+" route="+(state.exitStatus.route_name||"not reported")+
+   " checkedAt="+new Date(Number(state.exitStatus.updatedAt)*1000).toISOString():"not yet reported"),
+  "AGENT_TAKE_PROFIT_BPS="+state.takeProfitBps+" ("+targetPctText(state.takeProfitBps)+")",
+  "ACTIVE_TAKE_PROFIT_BPS="+state.activeTakeProfitBps+" ("+targetPctText(state.activeTakeProfitBps)+")",
+  "AGENT_SLIPPAGE_BPS="+state.slippageBps+" ("+slippagePctText(state.slippageBps)+")",
   "PENDING_TX="+(state.pendingTxHash||"none"),"ENGINE_ERROR="+(state.positionError||"none"),
   "LAST_TRADE="+(state.lastTrade?state.lastTrade.side+" "+state.lastTrade.target+" tx="+(state.lastTrade.tx||"n/a"):"none"),
   "NOTE=Signing stays in the local process. Encrypted keystore stays on this PC; never upload it or share its private key."];
