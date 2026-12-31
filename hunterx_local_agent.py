@@ -446,7 +446,10 @@ class Engine:
    if previous is None or int(market["quoteOut"])>int(previous["quoteOut"]):
     best_by_target[market["target"]]=market
   rows=list(best_by_target.values())
-  if not rows: return []
+  if not rows:
+   self.market_board=[]
+   self.market_board_at=time.time()
+   return []
   max_vol=max(m["volume5m"] for m in rows)
   ranked=[]
   for m in rows:
@@ -458,15 +461,18 @@ class Engine:
    m["rankScore"]=score
    m["volumeLeader"]=m["volume5m"]==max_vol
    m["upward"]=(m["r1"] is not None and m["r1"]>0) or (m["r5"] is not None and m["r5"]>0)
-   if score*100>=MIN_SCORE and (m["volumeLeader"] or m["upward"]): ranked.append(m)
+   m["autoEligible"]=bool(score*100>=MIN_SCORE and (m["volumeLeader"] or m["upward"]))
+   if m["autoEligible"]: ranked.append(m)
   ranked.sort(key=lambda x:x["rankScore"],reverse=True)
   self.market_board=[{
    "target":m["target"],"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
-   "pairAddress":m["pairAddress"],"route":m["route"],"liquidity":str(m["liquidity"]),
+   "pairAddress":m["pairAddress"],"priceUsd":str(m["priceUsd"]),"quoteSymbol":m["quoteSymbol"],
+   "route":m["route"],"liquidity":str(m["liquidity"]),
    "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
    "r1":m["r1"],"r5":m["r5"],"pressure":str(m["pressure"]),
-   "rankScore":str(m["rankScore"]),"signal":"BUILD" if m["upward"] else "WATCH"
-  } for m in ranked]
+   "rankScore":str(m["rankScore"]),"autoEligible":m["autoEligible"],
+   "signal":"BUILD" if m["upward"] else "WATCH"
+  } for m in rows]
   self.market_board_at=time.time()
   return ranked
  def quote(self,token_in,token_out,amount,fee):
