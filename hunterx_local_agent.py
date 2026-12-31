@@ -155,6 +155,8 @@ class Engine:
   self.history={}
   self.decimals={}
   self.adaptive_market_cache={"at":0,"target":None,"metrics":None}
+  self.market_board=[]
+  self.market_board_at=0
   self.active_take_profit_bps=TP_BPS
   self.adaptive_target_reason="Waiting for live market metrics."
   self.session=requests.Session()
@@ -458,6 +460,14 @@ class Engine:
    m["upward"]=(m["r1"] is not None and m["r1"]>0) or (m["r5"] is not None and m["r5"]>0)
    if score*100>=MIN_SCORE and (m["volumeLeader"] or m["upward"]): ranked.append(m)
   ranked.sort(key=lambda x:x["rankScore"],reverse=True)
+  self.market_board=[{
+   "target":m["target"],"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
+   "pairAddress":m["pairAddress"],"route":m["route"],"liquidity":str(m["liquidity"]),
+   "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
+   "r1":m["r1"],"r5":m["r5"],"pressure":str(m["pressure"]),
+   "rankScore":str(m["rankScore"]),"signal":"BUILD" if m["upward"] else "WATCH"
+  } for m in ranked]
+  self.market_board_at=time.time()
   return ranked
  def quote(self,token_in,token_out,amount,fee):
   if not self.router_ok: raise RuntimeError("Liberty V3 route not verified.")
@@ -901,9 +911,25 @@ class Engine:
     self.last_update=time.time()
 
  def snapshot(self):
+  scan_market_board=False
+  with self.lock:
+   if (not self.position and not self.busy and not self.tx_outcome_uncertain and self.router_ok and
+       time.time()-self.market_board_at>=12):
+    self.busy=True
+    scan_market_board=True
+  if scan_market_board:
+   try:
+    self.markets()
+   except Exception as exc:
+    self.last_error=("Market scan: "+str(exc))[:220]
+    self.market_board=[]
+   finally:
+    with self.lock:
+     self.busy=False
+     self.last_update=time.time()
   try:
    self.chain_check()
-   balances={s:units(self.balance(s),self.decimals_for(s)) for s in ("PCOCK",*TRADE_TARGETS)}
+   balances={symbol:units(self.balance(symbol),self.decimals_for(symbol)) for symbol in ("PCOCK",*TRADE_TARGETS)}
    pls=units(self.pls(),18); chain=CHAIN_ID
   except Exception as exc:
    balances={}; pls=None; chain=None; self.last_error=str(exc)[:220]
@@ -928,14 +954,18 @@ class Engine:
     self.busy=True
   if valuation_position:
    try:
-    q=self.quote(valuation_position["target"],"PCOCK",int(valuation_position["amount_raw"]),int(valuation_position["fee"]))
+    route,quote,route_name=self.best_exit_route(valuation_position["target"],int(valuation_position["amount_raw"]),valuation_position)
     with self.lock:
      current=self.position
      if current and current.get("amount_raw")==valuation_position.get("amount_raw") and current.get("cost_raw")==valuation_position.get("cost_raw"):
-      self.record_exit_check(valuation_position["target"],q,int(valuation_position["cost_raw"]))
+      self.record_exit_check(valuation_position["target"],quote,int(valuation_position["cost_raw"]))
+      if self.exit_status:
+       self.exit_status["route"]=route
+       self.exit_status["route_name"]=route_name
       self.valuation_error=None
    except Exception as exc:
     with self.lock:
+     self.exit_status=None
      self.valuation_error=str(exc)[:180]
    finally:
     with self.lock:
@@ -949,12 +979,13 @@ class Engine:
     "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":ENTRY_PCT,"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,"slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,"txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
-    "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),"positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
+    "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),
+    "positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
     "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"PCOCK","routeQuoteAssets":["PCOCK","WPLS"],
-    "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,"routeQuoteAssets":["PCOCK","WPLS"],
     "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,
+    "marketCandidates":self.market_board,"marketScanAt":self.market_board_at,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
