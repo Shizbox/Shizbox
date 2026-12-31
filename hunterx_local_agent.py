@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.7.0"
+AGENT_VERSION="1.8.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -27,8 +27,13 @@ TOKENS={
  "DEX":Web3.to_checksum_address("0x4570ec29744701ec3d09fd54fa7538c7a27df30c"),
  "LEND":Web3.to_checksum_address("0xF49f8d574663B04b9510876E82c15eB10e8eE078"),
  "HEX":Web3.to_checksum_address("0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39"),
+ "WPLS":Web3.to_checksum_address("0xA1077a294dDE1B09bB078844df40758a5D0f9a27"),
 }
 TRADE_TARGETS=("PNS","DEX","LEND","HEX")
+TP_ADAPTIVE_FLOOR_BPS=10200
+TP_ADAPTIVE_MID_BPS=10300
+TP_ADAPTIVE_STRONG_BPS=50000
+ADAPTIVE_MARKET_CACHE_SECONDS=15
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
 FEES=(100,500,2500,10000)
@@ -39,7 +44,7 @@ SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
 GAS_PRICE_PREMIUM_BPS=1000
-HOLD_MAX_SECONDS=3600
+HOLD_MAX_SECONDS=1800
 RECOVERY_PROFIT_BPS=10050
 TP_BPS=10500
 TP_MIN_BPS=10050
@@ -150,6 +155,9 @@ class Engine:
   self.events=[]
   self.history={}
   self.decimals={}
+  self.adaptive_market_cache={"at":0,"target":None,"metrics":None}
+  self.active_take_profit_bps=TP_BPS
+  self.adaptive_target_reason="Waiting for live market metrics."
   self.session=requests.Session()
   self.load_position()
   self.take_profit_bps=TP_BPS
@@ -280,7 +288,7 @@ class Engine:
   return int(self.token(symbol).functions.balanceOf(self.address).call())
  def pls(self):
   return int(self.w3.eth.get_balance(self.address))
- def verify_pool(self,pair,target):
+ def verify_pool(self,pair,token_a,token_b="PCOCK"):
   pair=Web3.to_checksum_address(pair)
   if not self.w3.eth.get_code(pair): raise RuntimeError("Pool has no bytecode.")
   t0=address_word(self.call(pair,"0x0dfe1681"))
@@ -288,7 +296,7 @@ class Engine:
   factory=address_word(self.call(pair,"0xc45a0155"))
   fee=uint_word(self.call(pair,"0xddca3f43"))
   liquidity=uint_word(self.call(pair,"0x1a686502"))
-  expected=sorted([TOKENS[target].lower(),TOKENS["PCOCK"].lower()])
+  expected=sorted([TOKENS[token_a].lower(),TOKENS[token_b].lower()])
   if sorted([t0.lower(),t1.lower()])!=expected: raise RuntimeError("Pool token composition mismatch.")
   if factory.lower()!=FACTORY.lower(): raise RuntimeError("Pool factory mismatch.")
   if fee not in FEES or liquidity<=0: raise RuntimeError("Pool fee tier or active liquidity invalid.")
@@ -296,6 +304,9 @@ class Engine:
   canonical=address_word(self.call(FACTORY,query))
   if canonical.lower()!=pair.lower(): raise RuntimeError("Pool is not factory.getPool canonical address.")
   return fee
+ def market_pool_eligible(self,m):
+  return (m["liquidity"]>=MIN_LIQ and m["volume5m"]>0 and m["txns"]>0 and
+   m["turnover"]*100>=MIN_TURNOVER_PCT)
  def pair_rows(self,target):
   response=self.session.get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
   response.raise_for_status()
@@ -305,8 +316,15 @@ class Engine:
    if str(p.get("chainId","")).lower()!="pulsechain" or not p.get("pairAddress"): continue
    b=str((p.get("baseToken") or {}).get("address","")).lower()
    q=str((p.get("quoteToken") or {}).get("address","")).lower()
-   tok=TOKENS[target].lower(); pc=TOKENS["PCOCK"].lower()
-   if not ((b==tok and q==pc) or (b==pc and q==tok)): continue
+   tok=TOKENS[target].lower()
+   if target=="WPLS":
+    if not ((b==tok and q==TOKENS["PCOCK"].lower()) or (b==TOKENS["PCOCK"].lower() and q==tok)): continue
+    quote_symbol="PCOCK"
+   elif b==tok and q in (TOKENS["PCOCK"].lower(),TOKENS["WPLS"].lower()):
+    quote_symbol="PCOCK" if q==TOKENS["PCOCK"].lower() else "WPLS"
+   elif q==tok and b in (TOKENS["PCOCK"].lower(),TOKENS["WPLS"].lower()):
+    quote_symbol="PCOCK" if b==TOKENS["PCOCK"].lower() else "WPLS"
+   else: continue
    px=Decimal(str(p.get("priceUsd") or "0"))
    native=Decimal(str(p.get("priceNative") or "0"))
    if px<=0: continue
@@ -324,29 +342,112 @@ class Engine:
    changes=p.get("priceChange") or {}
    r5=float(changes["m5"]) if changes.get("m5") is not None else None
    turnover=vol/liq if liq>0 else Decimal("0")
-   rows.append({"target":target,"pairAddress":Web3.to_checksum_address(p["pairAddress"]),
+   rows.append({"target":target,"quoteSymbol":quote_symbol,"pairAddress":Web3.to_checksum_address(p["pairAddress"]),
     "priceUsd":str(target_usd),"liquidity":liq,"volume5m":vol,"buys":buys,"sells":sells,
     "txns":total,"pressure":pressure,"turnover":turnover,"r1":r1,"r5":r5})
   return rows
+ def encode_route_path(self,route):
+  symbols=list(route.get("tokens") or [])
+  fees=list(route.get("fees") or [])
+  if len(symbols)<2 or len(fees)!=len(symbols)-1:
+   raise RuntimeError("Invalid V3 route path.")
+  out=bytearray.fromhex(TOKENS[symbols[0]][2:])
+  for fee,symbol in zip(fees,symbols[1:]):
+   fee=int(fee)
+   if fee not in FEES: raise RuntimeError("Route contains an unsupported fee tier.")
+   out.extend(fee.to_bytes(3,"big"))
+   out.extend(bytes.fromhex(TOKENS[symbol][2:]))
+  return bytes(out)
+ def route_for_position(self,position):
+  route=position.get("route")
+  if isinstance(route,dict) and isinstance(route.get("tokens"),list) and isinstance(route.get("fees"),list):
+   return {"tokens":list(route["tokens"]),"fees":[int(x) for x in route["fees"]],
+    "pairs":list(route.get("pairs") or [])}
+  return {"tokens":["PCOCK",position["target"]],"fees":[int(position["fee"])],
+   "pairs":[position.get("pair")]}
+ def reverse_route(self,route):
+  return {"tokens":list(reversed(route["tokens"])),"fees":list(reversed(route["fees"])),
+   "pairs":list(reversed(route.get("pairs") or []))}
+ def verify_route(self,route):
+  if len(route["tokens"])<2 or len(route["fees"])!=len(route["tokens"])-1 or len(route.get("pairs") or [])!=len(route["fees"]):
+   raise RuntimeError("Stored V3 route is incomplete.")
+  for pair,token_a,token_b,fee in zip(route["pairs"],route["tokens"][:-1],route["tokens"][1:],route["fees"]):
+   verified_fee=self.verify_pool(pair,token_a,token_b)
+   if verified_fee!=int(fee): raise RuntimeError("Stored route fee does not match the verified pool.")
+  return True
+ def quote_route(self,route,amount):
+  if not self.router_ok: raise RuntimeError("Liberty V3 route not verified.")
+  amount=int(amount)
+  if amount<=0: raise RuntimeError("Quote input amount must be positive.")
+  if len(route["tokens"])==2:
+   data=sel("0xc6a5026a",["(address,address,uint256,uint24,uint160)"],
+    [(TOKENS[route["tokens"][0]],TOKENS[route["tokens"][1]],amount,int(route["fees"][0]),0)])
+  else:
+   data=sel("0xcdca1753",["bytes","uint256"],[self.encode_route_path(route),amount])
+  raw=self.call(QUOTER,data)
+  amount_out=uint_word(raw,0)
+  gas_estimate=uint_word(raw,3) if len(raw)>=128 else 0
+  if amount_out<=0: raise RuntimeError("Quoter returned zero output for the complete route.")
+  return amount_out,gas_estimate
+ def swap_route(self,route,amount,min_out,label):
+  if len(route["tokens"])==2:
+   return self.swap(route["tokens"][0],route["tokens"][1],amount,min_out,int(route["fees"][0]),label)
+  path=self.encode_route_path(route)
+  params=(path,self.address,int(time.time())+180,int(amount),int(min_out))
+  data=sel("0xc04b8d59",["(bytes,address,uint256,uint256,uint256)"],[params])
+  self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
+  return self.send(ROUTER,data,label)
  def verified_market_rows(self,target=None):
   if target is not None and target not in TRADE_TARGETS:
    raise RuntimeError("Unsupported trade target. PCOCK is the quote asset, not a buy target.")
   targets=[target] if target else list(TRADE_TARGETS)
-  all_rows=[]
-  for symbol in targets: all_rows.extend(self.pair_rows(symbol))
-  verified=[]
-  for m in sorted(all_rows,key=lambda x:x["liquidity"],reverse=True):
-   if m["liquidity"]<MIN_LIQ or m["volume5m"]<=0 or m["txns"]<1: continue
-   if m["turnover"]*100<MIN_TURNOVER_PCT: continue
-   try: m["fee"]=self.verify_pool(m["pairAddress"],m["target"]); verified.append(m)
-   except Exception as exc: self.log("Rejected {} pool: {}".format(m["target"],exc),"warn")
-  return verified
+  amount=self.balance("PCOCK")*ENTRY_PCT//100
+  if amount<=0: return []
+  bridge_rows=[m for m in self.pair_rows("WPLS") if self.market_pool_eligible(m)]
+  verified_bridges=[]
+  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:5]:
+   try:
+    fee=self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")
+    verified_bridges.append((bridge,fee))
+   except Exception as exc:self.log("Rejected WPLS/PCOCK bridge pool: "+str(exc)[:110],"warn")
+  candidates=[]
+  for symbol in targets:
+   target_rows=[m for m in self.pair_rows(symbol) if self.market_pool_eligible(m)]
+   target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]
+   for market in target_rows:
+    quote_symbol=market["quoteSymbol"]
+    try:
+     if quote_symbol=="PCOCK":
+      fee=self.verify_pool(market["pairAddress"],symbol,"PCOCK")
+      route={"tokens":["PCOCK",symbol],"fees":[fee],"pairs":[market["pairAddress"]]}
+      quote_out,gas_estimate=self.quote_route(route,amount)
+      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
+       "gasEstimate":gas_estimate,"routeName":"PCOCK → "+symbol})
+      candidates.append(item)
+     elif quote_symbol=="WPLS":
+      target_fee=self.verify_pool(market["pairAddress"],symbol,"WPLS")
+      for bridge,bridge_fee in verified_bridges:
+       route={"tokens":["PCOCK","WPLS",symbol],"fees":[bridge_fee,target_fee],
+        "pairs":[bridge["pairAddress"],market["pairAddress"]]}
+       quote_out,gas_estimate=self.quote_route(route,amount)
+       item=dict(market);item.update({"fee":target_fee,"route":route,"quoteOut":quote_out,
+        "gasEstimate":gas_estimate,"routeName":"PCOCK → WPLS → "+symbol})
+       candidates.append(item)
+    except Exception as exc:
+     self.log("Rejected {} via {} route: {}".format(symbol,quote_symbol,str(exc)[:100]),"warn")
+  return candidates
  def markets(self):
   verified=self.verified_market_rows()
-  if not verified: return []
-  max_vol=max(m["volume5m"] for m in verified)
+  best_by_target={}
+  for market in verified:
+   previous=best_by_target.get(market["target"])
+   if previous is None or int(market["quoteOut"])>int(previous["quoteOut"]):
+    best_by_target[market["target"]]=market
+  rows=list(best_by_target.values())
+  if not rows: return []
+  max_vol=max(m["volume5m"] for m in rows)
   ranked=[]
-  for m in verified:
+  for m in rows:
    vol=m["volume5m"]/max_vol if max_vol>0 else Decimal("0")
    trend=max(Decimal("0"),min(Decimal("1"),
     Decimal(str(max(0,m["r1"] or 0)))*Decimal("0.18")+
