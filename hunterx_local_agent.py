@@ -157,18 +157,18 @@ def gas_price_with_premium(base_gas_price):
  if base<0: raise ValueError("Base gas price cannot be negative.")
  return (base*(10000+GAS_PRICE_PREMIUM_BPS)+9999)//10000
 
-def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,recovery_mode=False):
- cost=int(cost_raw); net_quote=int(net_quote_raw)
+def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,recovery_mode=False,gas_cost_raw=0):
+ cost=int(cost_raw); net_quote=int(net_quote_raw); gas=max(0,int(gas_cost_raw or 0))
  if cost<=0: raise ValueError("Position cost must be positive.")
  try: hold_seconds=max(0,int(float(now)-float(opened_at))) if opened_at is not None else None
  except (TypeError,ValueError,OverflowError): hold_seconds=None
  if hold_seconds is not None and hold_seconds>=HOLD_MAX_SECONDS:
   if recovery_mode:
-   return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_30M",hold_seconds
-  if net_quote>=cost:
-   return cost,"MAX_HOLD_30M_BREAKEVEN_EXIT",hold_seconds
-  return cost*RECOVERY_PROFIT_BPS//10000,"RECOVERY_PLUS_0_50_AFTER_30M",hold_seconds
- return cost*int(take_profit_bps)//10000,"STANDARD_TAKE_PROFIT",hold_seconds
+   return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS",hold_seconds
+  if net_quote>=cost+gas:
+   return cost+gas,"MAX_HOLD_30M_BREAKEVEN_AFTER_GAS",hold_seconds
+  return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS",hold_seconds
+ return cost*int(take_profit_bps)//10000+gas,"STANDARD_TAKE_PROFIT_NET_OF_ESTIMATED_GAS",hold_seconds
 
 def setup_wallet():
  print("\nHUNTER X local signer setup")
@@ -302,7 +302,15 @@ class Engine:
   self.events=[]
   self.history={}
   self.history_saved_at=0
+  self.regime_history=[]
+  self.market_regime={"mode":"CALIBRATING","confidence":0.0,"sampleCount":0,
+   "updatedAt":0,"reason":"Collecting rolling market observations."}
+  self.regime_candidate_streak=0
+  self.low_volume_round_trips=0
+  self.current_exit_gas_estimate=0
+  self.operation_gas_cost_pls_raw=0
   self.load_market_history()
+  self.load_market_regime()
   self.decimals={}
   self.adaptive_market_cache={"at":0,"target":None,"metrics":None}
   self.market_board=[]
@@ -434,6 +442,89 @@ class Engine:
    self.history_saved_at=now
   except Exception as exc:
    self.log("Could not persist rolling market history · "+str(exc)[:100],"warn")
+ def load_market_regime(self):
+  try:
+   if not REGIME_HISTORY_PATH.exists(): return
+   saved=json.loads(REGIME_HISTORY_PATH.read_text(encoding="utf-8"))
+   if not isinstance(saved,dict): return
+   cutoff=time.time()-LOW_VOLUME_HISTORY_SECONDS
+   self.regime_history=[row for row in saved.get("samples",[]) if isinstance(row,dict) and
+    cutoff<=float(row.get("at",0))<=time.time()+5][-1440:]
+   self.low_volume_round_trips=max(0,int(saved.get("lowVolumeRoundTrips",0)))
+   self.log("Adaptive market regime restored · "+str(len(self.regime_history))+" retained samples.","info")
+  except Exception as exc:
+   self.log("Saved regime history ignored · "+str(exc)[:100],"warn")
+ def persist_market_regime(self):
+  try:
+   APP_DIR.mkdir(parents=True,exist_ok=True)
+   data={"version":1,"samples":self.regime_history[-1440:],
+    "lowVolumeRoundTrips":self.low_volume_round_trips}
+   tmp=REGIME_HISTORY_PATH.with_suffix(".tmp")
+   tmp.write_text(json.dumps(data,separators=(",",":")),encoding="utf-8")
+   tmp.replace(REGIME_HISTORY_PATH)
+  except Exception as exc:
+   self.log("Could not persist adaptive regime history · "+str(exc)[:100],"warn")
+ def update_market_regime(self,rows):
+  now=time.time()
+  unique={}
+  for m in rows:
+   key=str(m.get("pairAddress","")).lower()
+   if key: unique[key]=m
+  volume=sum(float(m.get("volume5m",0) or 0) for m in unique.values())
+  liquidity=sum(float(m.get("liquidity",0) or 0) for m in unique.values())
+  turnover=(volume/liquidity*100) if liquidity>0 else 0.0
+  txns=sum(int(m.get("txns",0) or 0) for m in unique.values())
+  sample={"at":now,"volume5mUsd":volume,"turnoverPct":turnover,"txns":txns,"poolCount":len(unique)}
+  if not self.regime_history or now-float(self.regime_history[-1].get("at",0))>=10:
+   self.regime_history.append(sample)
+  cutoff=now-LOW_VOLUME_HISTORY_SECONDS
+  self.regime_history=[x for x in self.regime_history if cutoff<=float(x.get("at",0))<=now+5][-1440:]
+  history=[x for x in self.regime_history if now-float(x.get("at",0))>=10]
+  count=len(history)
+  previous=self.market_regime.get("mode","CALIBRATING")
+  volume_values=[float(x.get("volume5mUsd",0)) for x in history]
+  turnover_values=[float(x.get("turnoverPct",0)) for x in history]
+  volume_rank=percentile_rank(volume,volume_values)
+  turnover_rank=percentile_rank(turnover,turnover_values)
+  low_candidate=bool(count>=LOW_VOLUME_MIN_SAMPLES and volume_rank is not None and turnover_rank is not None and
+   volume_rank<=LOW_VOLUME_LOW_PERCENTILE and turnover_rank<=LOW_VOLUME_LOW_PERCENTILE)
+  normal_candidate=bool(count>=LOW_VOLUME_MIN_SAMPLES and (
+   (volume_rank is not None and volume_rank>=LOW_VOLUME_RECOVERY_PERCENTILE) or
+   (turnover_rank is not None and turnover_rank>=LOW_VOLUME_RECOVERY_PERCENTILE)))
+  candidate="LOW_VOLUME" if low_candidate else ("NORMAL" if normal_candidate else previous)
+  if count<LOW_VOLUME_MIN_SAMPLES:
+   mode="CALIBRATING"; self.regime_candidate_streak=0
+   reason="Building rolling baseline · "+str(count)+"/"+str(LOW_VOLUME_MIN_SAMPLES)+" samples."
+  else:
+   if candidate==previous:
+    self.regime_candidate_streak=0
+   else:
+    self.regime_candidate_streak+=1
+   if previous=="CALIBRATING" and low_candidate and self.regime_candidate_streak>=LOW_VOLUME_SWITCH_STREAK:
+    mode="LOW_VOLUME"; self.regime_candidate_streak=0
+   elif previous=="CALIBRATING" and not low_candidate:
+    mode="NORMAL"
+   elif self.regime_candidate_streak>=LOW_VOLUME_SWITCH_STREAK:
+    mode=candidate; self.regime_candidate_streak=0
+   else: mode=previous
+   reason=("Low-volume percentile confirmed" if mode=="LOW_VOLUME" else
+    "Normal-volume conditions" if mode=="NORMAL" else
+    "Regime transition hysteresis · "+str(self.regime_candidate_streak)+"/"+str(LOW_VOLUME_SWITCH_STREAK))
+  confidence=round(min(1.0,count/60)*100,1)
+  self.market_regime={"mode":mode,"confidence":confidence,"sampleCount":count,
+   "updatedAt":now,"volume5mUsd":round(volume,2),"turnoverPct":round(turnover,5),
+   "volumePercentile":round(volume_rank*100,1) if volume_rank is not None else None,
+   "turnoverPercentile":round(turnover_rank*100,1) if turnover_rank is not None else None,
+   "candidate":candidate,"candidateStreak":self.regime_candidate_streak,
+   "lowVolumeEntryPct":LOW_VOLUME_ENTRY_PCT,"lowVolumeTicket":(self.low_volume_round_trips%5)+1,
+   "reason":reason+" · "+str(len(unique))+" unique pools · 5m volume $"+format(volume,",.2f")+
+    " · turnover "+format(turnover,".4f")+"%."}
+  self.persist_market_regime()
+  return dict(self.market_regime)
+ def current_entry_pct(self):
+  if self.market_regime.get("mode")=="LOW_VOLUME":
+   return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
+  return min(self.entry_pct,self.max_deployment_pct)
  def persist_settings(self):
   APP_DIR.mkdir(parents=True,exist_ok=True)
   data={"schema_version":SETTINGS_SCHEMA_VERSION,"take_profit_bps":self.take_profit_bps,
