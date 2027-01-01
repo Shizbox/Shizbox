@@ -1294,15 +1294,16 @@ class Engine:
    if self.tx_outcome_uncertain:
     self.log("TRANSACTION STATUS UNCERTAIN · "+str(self.pending_tx_hash)+" · inspect this hash before re-arming; do not submit a replacement.","bad")
    raise
- def approve_exact(self,symbol,amount):
+ def approve_exact(self,symbol,amount,spender=None):
+  spender=Web3.to_checksum_address(spender or ROUTER)
   c=self.token(symbol)
-  current=int(c.functions.allowance(self.address,ROUTER).call())
-  if current>=amount: return
+  current=int(c.functions.allowance(self.address,spender).call())
+  if current>=amount:return
   if current>0:
-   self.send(TOKENS[symbol],sel("0x095ea7b3",["address","uint256"],[ROUTER,0]),"Reset "+symbol+" allowance")
-  self.send(TOKENS[symbol],sel("0x095ea7b3",["address","uint256"],[ROUTER,amount]),"Approve exact "+symbol+" amount")
-  if int(c.functions.allowance(self.address,ROUTER).call())<amount:
-   raise RuntimeError(symbol+" exact allowance was not confirmed.")
+   self.send(TOKENS[symbol],sel("0x095ea7b3",["address","uint256"],[spender,0]),"Reset "+symbol+" allowance")
+  self.send(TOKENS[symbol],sel("0x095ea7b3",["address","uint256"],[spender,amount]),"Approve exact "+symbol+" amount")
+  if int(c.functions.allowance(self.address,spender).call())<amount:
+   raise RuntimeError(symbol+" exact allowance was not confirmed for selected router.")
  def swap(self,token_in,token_out,amount,min_out,fee,label):
   t="(address,address,uint24,address,uint256,uint256,uint256,uint160)"
   params=(TOKENS[token_in],TOKENS[token_out],int(fee),self.address,int(time.time())+180,int(amount),int(min_out),0)
@@ -1332,25 +1333,28 @@ class Engine:
   tmp.write_text(json.dumps(self.position,indent=2),encoding="utf-8")
   tmp.replace(POSITION_PATH)
  def preflight(self):
-  if not self.verify_deployments(): raise RuntimeError("Router / Quoter verification failed: "+self.router_error)
+  liberty_ok=self.verify_deployments()
+  umbra_ok=self.verify_umbra_deployment()
+  if not (liberty_ok or umbra_ok):
+   raise RuntimeError("No verified PulseChain router is available · Liberty: "+self.router_error+" · Umbra: "+self.umbra_error)
   self.chain_check()
-  if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("Fund the protected PLS gas reserve before arming.")
+  reserve=int(GAS_RESERVE*(Decimal(10)**18))
+  if self.pls()<reserve:raise RuntimeError("Fund the protected PLS gas reserve before arming.")
   if self.position:
    quote_asset=self.position.get("quote_asset","PCOCK")
    if self.balance(self.position["target"])<int(self.position["amount_raw"]):
     raise RuntimeError("Saved position quantity is not present in the wallet.")
-   route=self.route_for_position(self.position)
-   self.verify_route(route)
+   route=self.route_for_position(self.position);self.verify_route(route)
    self.quote_route(self.reverse_route(route),int(self.position["amount_raw"]))
-   if quote_asset not in ("PCOCK","WPLS"): raise RuntimeError("Saved position quote asset is unsupported.")
+   if quote_asset not in ("PCOCK","WPLS"):raise RuntimeError("Saved position quote asset is unsupported.")
   else:
    markets=self.markets()
-   if not markets: raise RuntimeError("No eligible verified route passed the active regime, liquidity, buy-flow and quote-inventory checks.")
+   if not markets:raise RuntimeError("No eligible route passed the active regime, liquidity, buy-flow, inventory and round-trip checks.")
    market=markets[0]
-   quote_asset=market.get("quoteAsset",quote_asset_for_target(market["target"]))
-   amount=self.quote_inventory_balance(quote_asset)*self.current_entry_pct()//100
-   if amount<=0: raise RuntimeError("The wallet has no available "+quote_asset+" trading inventory.")
-   self.estimate_round_trip_cost(market,amount,quote_asset)
+   amount=int(market.get("inputAmountRaw") or
+    self.quote_inventory_balance(market.get("quoteAsset","WPLS"))*self.current_entry_pct()//100)
+   if amount<=0:raise RuntimeError("The wallet has no available quote inventory.")
+   self.estimate_round_trip_cost(market,amount,market.get("quoteAsset","WPLS"))
  def arm(self):
   with self.lock:
    if self.armed: return
@@ -1402,30 +1406,39 @@ class Engine:
    self.last_update=time.time()
  def enter(self):
   markets=self.markets()
-  if not markets: return
+  if not markets:return
   m=markets[0]
   quote_asset=m.get("quoteAsset",quote_asset_for_target(m["target"]))
   pct=self.current_entry_pct()
-  amount=self.quote_inventory_balance(quote_asset)*pct//100
-  if amount<=0: raise RuntimeError(quote_asset+" balance too small for the selected route.")
+  amount=int(m.get("inputAmountRaw") or self.quote_inventory_balance(quote_asset)*pct//100)
+  if amount<=0:raise RuntimeError(quote_asset+" balance too small for selected route.")
   route=m["route"]
+  native_input=route.get("kind")=="umbra" and route["tokens"][0]=="PLS"
   cost_model=self.estimate_round_trip_cost(m,amount,quote_asset)
   quote,_=self.quote_route(route,amount)
   min_out=quote*(10000-self.slippage_bps)//10000
   self.operation_gas_cost_pls_raw=0
-  self.ensure_quote_inventory(quote_asset,amount)
-  self.approve_exact(quote_asset,amount)
-  if not self.armed: return
+  if native_input:
+   reserve=int(GAS_RESERVE*(Decimal(10)**18))
+   if self.pls()<reserve+amount:
+    raise RuntimeError("Native PLS entry would cross protected 250,000 PLS reserve.")
+  else:
+   self.ensure_quote_inventory(quote_asset,amount)
+   self.approve_exact(quote_asset,amount,ROUTER)
+  if not self.armed:return
   fresh,entry_gas=self.quote_route(route,amount)
   min_out=fresh*(10000-self.slippage_bps)//10000
-  before_quote=self.balance(quote_asset); before_target=self.balance(m["target"])
+  before_quote=self.pls() if native_input else self.balance(quote_asset)
+  before_target=self.balance(m["target"])
   tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
-  spent=before_quote-self.balance(quote_asset); bought=self.balance(m["target"])-before_target
-  if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
+  spent=(before_quote-self.pls()-int(self.operation_gas_cost_pls_raw)
+   if native_input else before_quote-self.balance(quote_asset))
+  bought=self.balance(m["target"])-before_target
+  if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
-  self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,"entry_regime":self.market_regime.get("mode","NORMAL"),
-   "amount_raw":str(bought),"cost_raw":str(spent),
-   "baseline_target_balance_raw":str(before_target),"pair":m["pairAddress"],"fee":m["fee"],
+  self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
+   "entry_regime":self.market_regime.get("mode","NORMAL"),"amount_raw":str(bought),"cost_raw":str(spent),
+   "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
    "entry_gas_quote_raw":str(entry_gas_quote) if entry_gas_quote is not None else None,
@@ -1433,81 +1446,95 @@ class Engine:
    "entry_gas_estimate_units":int(entry_gas),
    "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
    "flat_roundtrip_loss_bps":int(cost_model["flat_roundtrip_loss_bps"])}
-  self.exit_status=None; self.valuation_error=None
-  self.save_position()
+  self.exit_status=None;self.valuation_error=None;self.save_position()
   self.last_trade={"side":"BUY","target":m["target"],"quote_asset":quote_asset,"tx":tx,"route":route,
-   "spent_quote":units(spent,self.decimals_for(quote_asset)),"entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw)}
+   "spent_quote":units(spent,self.decimals_for(quote_asset)),
+   "settlement_asset":"PLS" if native_input else quote_asset,
+   "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw)}
   self.last_trade_at=time.time()
   if self.market_regime.get("mode")=="LOW_VOLUME":
    self.log("LOW-VOLUME TICKET "+str((self.low_volume_round_trips%5)+1)+"/5 opened · "+m["target"]+
-    " · "+str(pct)+"% "+quote_asset+" allocation · gas-aware reverse quote verified.","good")
+    " · "+str(pct)+"% allocation · native-PLS multi-DEX reverse quote verified.","good")
   else:
    self.log("Bought "+m["target"]+" via "+m["routeName"]+" · actual cost "+
     units(spent,self.decimals_for(quote_asset))+" "+quote_asset+" · "+str(pct)+"% entry allocation.","good")
  def force_buy(self,target):
   target=str(target or "").upper()
-  if target not in TRADE_TARGETS:
-   raise RuntimeError("Force Buy target must be PCOCK, PNS, DEX, LEND or HEX.")
+  if target not in TRADE_TARGETS:raise RuntimeError("Force Buy target must be PCOCK, PNS, DEX, LEND or HEX.")
   with self.lock:
-   if self.tx_outcome_uncertain:
-    raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
-   if self.busy: raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
-   if self.position: raise RuntimeError("Force Buy blocked: a tracked position is already open.")
-   was_armed=self.armed
-   self.armed=False; self.stop_event.set(); self.busy=True; old_thread=self.thread
+   if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
+   if self.busy:raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
+   if self.position:raise RuntimeError("Force Buy blocked: a tracked position is already open.")
+   was_armed=self.armed;self.armed=False;self.stop_event.set();self.busy=True;old_thread=self.thread
   restarted=False
   try:
    if old_thread and old_thread.is_alive() and old_thread is not threading.current_thread():
     old_thread.join(timeout=3)
-    if old_thread.is_alive(): raise RuntimeError("Autopilot is still stopping. Retry Force Buy after the loop has stopped.")
-   if not self.verify_deployments(): raise RuntimeError("Force Buy blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
-   self.chain_check()
-   if self.pls()<int(GAS_RESERVE*(Decimal("10")**18)): raise RuntimeError("Force Buy blocked: protected PLS gas reserve is not available.")
+    if old_thread.is_alive():raise RuntimeError("Autopilot is still stopping. Retry Force Buy after the loop has stopped.")
+   liberty_ok=self.verify_deployments();umbra_ok=self.verify_umbra_deployment()
+   if not (liberty_ok or umbra_ok):raise RuntimeError("Force Buy blocked: no verified direct or Umbra router is available.")
+   self.chain_check();reserve=int(GAS_RESERVE*(Decimal("10")**18))
+   if self.pls()<reserve:raise RuntimeError("Force Buy blocked: protected PLS gas reserve is not available.")
    rows=self.verified_market_rows(target)
-   if not rows: raise RuntimeError("Force Buy blocked: no "+target+" route passed current regime filters and canonical Liberty V3 verification.")
-   market=max(rows,key=lambda x:int(x["quoteOut"]))
-   quote_asset=market.get("quoteAsset",quote_asset_for_target(target))
-   pct=self.current_entry_pct()
-   amount=self.quote_inventory_balance(quote_asset)*pct//100
-   if amount<=0: raise RuntimeError("Force Buy blocked: no "+quote_asset+" trading inventory is available.")
-   cost_model=self.estimate_round_trip_cost(market,amount,quote_asset)
-   route=market["route"]
+   if not rows:raise RuntimeError("Force Buy blocked: no "+target+" route passed current regime filters and route simulation.")
+   costed=[]
+   for candidate in rows:
+    amount=int(candidate.get("inputAmountRaw") or
+     self.quote_inventory_balance("WPLS")*self.current_entry_pct()//100)
+    try:
+     model=self.estimate_round_trip_cost(candidate,amount,"WPLS")
+     candidate["costModel"]=model;candidate["inputAmountRaw"]=amount
+     candidate["netRoundtripRaw"]=int(model["flat_roundtrip_net_quote_raw"])
+     costed.append(candidate)
+    except Exception as exc:
+     self.log_rejection_once("FORCE:"+target+":"+str(candidate.get("routeName")),
+      "Force Buy route rejected · "+str(exc)[:120])
+   market=choose_route_candidate(costed,self.pls_usd_price,net_field="netRoundtripRaw")
+   if market is None:raise RuntimeError("Force Buy blocked: no route passed the full round-trip gas and friction model.")
+   quote_asset=market.get("quoteAsset","WPLS");pct=self.current_entry_pct()
+   amount=int(market["inputAmountRaw"]);route=market["route"];cost_model=market["costModel"]
+   native_input=route.get("kind")=="umbra" and route["tokens"][0]=="PLS"
+   if amount<=0:raise RuntimeError("Force Buy blocked: no "+quote_asset+" trading inventory is available.")
    initial_quote,_=self.quote_route(route,amount)
    min_out=initial_quote*(10000-self.slippage_bps)//10000
    self.operation_gas_cost_pls_raw=0
-   self.ensure_quote_inventory(quote_asset,amount)
-   self.approve_exact(quote_asset,amount)
+   if native_input:
+    if self.pls()<reserve+amount:raise RuntimeError("Force Buy blocked: native PLS amount would cross the protected gas reserve.")
+   else:
+    self.ensure_quote_inventory(quote_asset,amount);self.approve_exact(quote_asset,amount,ROUTER)
    fresh_quote,entry_gas=self.quote_route(route,amount)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
-   if min_out<=0: raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
-   before_quote=self.balance(quote_asset); before_target=self.balance(target)
+   if min_out<=0:raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
+   before_quote=self.pls() if native_input else self.balance(quote_asset)
+   before_target=self.balance(target)
    tx=self.swap_route(route,amount,min_out,"FORCE BUY "+target+" via "+market["routeName"])
-   spent=before_quote-self.balance(quote_asset); bought=self.balance(target)-before_target
-   if spent<=0 or bought<=0: raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
+   spent=(before_quote-self.pls()-int(self.operation_gas_cost_pls_raw)
+    if native_input else before_quote-self.balance(quote_asset))
+   bought=self.balance(target)-before_target
+   if spent<=0 or bought<=0:raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
    entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
-   self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,"entry_regime":self.market_regime.get("mode","NORMAL"),
-    "amount_raw":str(bought),"cost_raw":str(spent),"baseline_target_balance_raw":str(before_target),
-    "pair":market["pairAddress"],"fee":market["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time()),
+   self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
+    "entry_regime":self.market_regime.get("mode","NORMAL"),"amount_raw":str(bought),"cost_raw":str(spent),
+    "baseline_target_balance_raw":str(before_target),"pair":market.get("pairAddress"),"fee":market.get("fee",0),
+    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
     "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
     "entry_gas_quote_raw":str(entry_gas_quote) if entry_gas_quote is not None else None,
     "entry_gas_quote_basis":"ENTRY_TIME_QUOTE_CONVERSION" if entry_gas_quote is not None else "PENDING_CONVERSION",
-    "entry_gas_estimate_units":int(entry_gas),
-    "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
+    "entry_gas_estimate_units":int(entry_gas),"round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
     "flat_roundtrip_loss_bps":int(cost_model["flat_roundtrip_loss_bps"])}
-   self.exit_status=None; self.valuation_error=None; self.save_position()
-   self.last_trade={"side":"FORCE_BUY","target":target,"quote_asset":quote_asset,"tx":tx,"route":route}
+   self.exit_status=None;self.valuation_error=None;self.save_position()
+   self.last_trade={"side":"FORCE_BUY","target":target,"quote_asset":quote_asset,"tx":tx,
+    "route":route,"settlement_asset":"PLS" if native_input else quote_asset}
    self.last_trade_at=time.time()
    self.log("FORCE BUY confirmed · "+target+" · spent "+units(spent,self.decimals_for(quote_asset))+
-    " "+quote_asset+" · "+str(pct)+"% ticket · route and reverse-quote gas model verified.","good")
-   restarted=True
-   return tx
+    " "+quote_asset+" · "+str(pct)+"% ticket · route and reverse-quote simulation verified.","good")
+   restarted=True;return tx
   finally:
-   with self.lock:
-    self.busy=False; self.last_update=time.time()
+   with self.lock:self.busy=False;self.last_update=time.time()
    if restarted or (was_armed and not self.tx_outcome_uncertain):
     with self.lock:
-     self.armed=True; self.stop_event.clear()
-     self.thread=threading.Thread(target=self.loop,daemon=True); thread=self.thread
+     self.armed=True;self.stop_event.clear()
+     self.thread=threading.Thread(target=self.loop,daemon=True);thread=self.thread
     thread.start()
  def best_exit_route(self,target,amount,fallback_position=None):
   quote_asset=(fallback_position or self.position or {}).get("quote_asset",quote_asset_for_target(target))
