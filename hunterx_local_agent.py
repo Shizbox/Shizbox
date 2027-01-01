@@ -4,7 +4,7 @@ HUNTER X local signer. The encrypted keystore and signing key stay on this PC.
 Trade targets are dynamically ranked on verified direct Liberty V3 WPLS routes.
 """
 from __future__ import annotations
-import getpass, json, math, os, secrets, threading, time, webbrowser
+import getpass, json, math, os, secrets, socket, threading, time, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,13 +12,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 import requests
-from eth_abi import encode
+from eth_abi import encode, decode
 from eth_account import Account
 from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="1.12.0"
+AGENT_VERSION="2.1.1"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -34,6 +34,13 @@ DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
 FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
 ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")
 QUOTER=Web3.to_checksum_address("0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95")
+# PulseX v1/v2 Router02 + Factory02. Both generations are independently verified.
+PULSEX_V1_ROUTER=Web3.to_checksum_address("0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
+PULSEX_V1_FACTORY=Web3.to_checksum_address("0x1715a3E4A142d8b698131108995174F37aEBA10D")
+PULSEX_V2_ROUTER=Web3.to_checksum_address("0x165C3410fC91EF562C50559f7d2289fEbed552d9")
+PULSEX_V2_FACTORY=Web3.to_checksum_address("0x29eA7545DEf87022BAdc76323F373EA1e707C523")
+PULSEX_V2_MINOUT_SIM_STEPS=32
+POSITION_EXIT_REFRESH_SECONDS=8
 TOKENS={
  "PCOCK":Web3.to_checksum_address("0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f"),
  "PNS":Web3.to_checksum_address("0x1e0bbbd12207279fa8e6919ef27139849022032e"),
@@ -62,12 +69,15 @@ LOW_VOLUME_MODE_MAX_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_MAX_TURNOVER_PCT=Decimal("0.05")
 LOW_VOLUME_MODE_NORMAL_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_NORMAL_TURNOVER_PCT=Decimal("0.05")
-LOW_VOLUME_TARGET_WEAK_BPS=10050
-LOW_VOLUME_TARGET_STRONG_BPS=10100
+LOW_VOLUME_TARGET_WEAK_BPS=10100
+LOW_VOLUME_TARGET_STRONG_BPS=10150
 LOW_VOLUME_MAX_FLAT_ROUNDTRIP_LOSS_BPS=100
 NORMAL_MAX_FLAT_ROUNDTRIP_LOSS_BPS=250
-TP_ADAPTIVE_FLOOR_BPS=10200
-TP_ADAPTIVE_MID_BPS=10300
+TP_ADAPTIVE_FLOOR_BPS=10150
+TP_ADAPTIVE_MID_BPS=10250
+TRAIL_START_PROFIT_BPS=300
+TRAIL_GIVEBACK_BPS=100
+TRAIL_LOCK_PROFIT_BPS=150
 ADAPTIVE_MARKET_CACHE_SECONDS=15
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
@@ -78,11 +88,11 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=2
+SETTINGS_SCHEMA_VERSION=3
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 RECOVERY_PROFIT_BPS=10050
-TP_BPS=10500
+TP_BPS=10300
 TP_MIN_BPS=10050
 TP_MAX_BPS=11500
 TP_STEP_BPS=50
@@ -333,10 +343,25 @@ class Engine:
   self.market_board=[]
   self.market_board_at=0
   self.busy_reason=None
+  self.cashout_requested=False
+  self.cashout_requested_entry_tx=None
+  self.cashout_thread=None
+  self.cashout_status="IDLE"
+  self.cashout_stage="IDLE"
+  self.cashout_error=None
+  self.cashout_updated_at=0
+  self.position_valuation_active=False
+  self.position_valuation_last_started=0
+  self.position_valuation_thread=None
+  self.pulsex_v1_ok=False
+  self.pulsex_v1_error="Not checked"
+  self.pulsex_v2_ok=False
+  self.pulsex_v2_error="Not checked"
   self.market_scan_active=False
   self.market_scan_started_at=0
   self.market_scan_completed_at=0
   self.market_scan_duration_ms=0
+  self.market_feed_duration_ms=0
   self.market_scan_error=None
   self.market_scan_thread=None
   self.active_take_profit_bps=TP_BPS
@@ -604,31 +629,38 @@ class Engine:
    if not isinstance(data,dict): return
    try: schema=int(data.get("schema_version",0))
    except (TypeError,ValueError): schema=0
+   migrated=False;tp_migrated=False
    value=data.get("take_profit_bps",TP_BPS)
-   if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0: self.take_profit_bps=value
-   slip=data.get("slippage_bps",SLIPPAGE_BPS); migrated=False
+   if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
+    # The user explicitly requested a more aggressive profit ceiling. Upgrade
+    # legacy +0.50%/+1.00% ceilings to +3.00%; keep higher custom ceilings.
+    if schema<SETTINGS_SCHEMA_VERSION and value<=10100:
+     self.take_profit_bps=TP_BPS;tp_migrated=True;migrated=True
+    else:self.take_profit_bps=value
+   slip=data.get("slippage_bps",SLIPPAGE_BPS)
    if isinstance(slip,int) and not isinstance(slip,bool) and SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS:
-    if schema<SETTINGS_SCHEMA_VERSION and slip==9: self.slippage_bps=SLIPPAGE_BPS; migrated=True
-    else: self.slippage_bps=slip
+    if schema<SETTINGS_SCHEMA_VERSION and slip==9:self.slippage_bps=SLIPPAGE_BPS;migrated=True
+    else:self.slippage_bps=slip
    entry=data.get("entry_pct",ENTRY_PCT)
-   if isinstance(entry,int) and not isinstance(entry,bool) and 1<=entry<=90: self.entry_pct=entry
+   if isinstance(entry,int) and not isinstance(entry,bool) and 1<=entry<=90:self.entry_pct=entry
    deployment=data.get("max_deployment_pct",self.entry_pct)
-   if isinstance(deployment,int) and not isinstance(deployment,bool) and self.entry_pct<=deployment<=90: self.max_deployment_pct=deployment
+   if isinstance(deployment,int) and not isinstance(deployment,bool) and self.entry_pct<=deployment<=90:self.max_deployment_pct=deployment
    try:
     liq=Decimal(str(data.get("min_liquidity_usd",MIN_LIQ)))
-    if liq.is_finite() and Decimal("1000")<=liq<=Decimal("10000000"): self.min_liquidity_usd=liq
-   except Exception: pass
+    if liq.is_finite() and Decimal("1000")<=liq<=Decimal("10000000"):self.min_liquidity_usd=liq
+   except Exception:pass
    try:
     turnover=Decimal(str(data.get("min_5m_turnover_pct",MIN_TURNOVER_PCT)))
-    if turnover.is_finite() and Decimal("0")<=turnover<=Decimal("25"): self.min_5m_turnover_pct=turnover
-   except Exception: pass
+    if turnover.is_finite() and Decimal("0")<=turnover<=Decimal("25"):self.min_5m_turnover_pct=turnover
+   except Exception:pass
    try:
     score=Decimal(str(data.get("min_score",MIN_SCORE)))
-    if score.is_finite() and Decimal("40")<=score<=Decimal("95"): self.min_score=score
-   except Exception: pass
+    if score.is_finite() and Decimal("40")<=score<=Decimal("95"):self.min_score=score
+   except Exception:pass
    if migrated:
     self.persist_settings()
-    self.log("Legacy slippage setting migrated from 0.09% to the requested 0.04%; saved settings upgraded safely.","warn")
+    if tp_migrated:self.log("Legacy take-profit ceiling raised to +3.00% per the aggressive profit-chasing update; higher custom ceilings retained.","warn")
+    if slip==9:self.log("Legacy slippage setting migrated to the requested 0.04%; saved settings upgraded safely.","warn")
   except Exception as exc:
    self.log("Saved settings could not be read; using default trade controls: "+str(exc)[:100],"warn")
  def set_take_profit_bps(self,value):
@@ -888,10 +920,10 @@ class Engine:
    if m["turnover"]*100<self.min_5m_turnover_pct: reasons.append("TURNOVER_BELOW_MIN")
   for reason in reasons: self.record_no_trade_reason(m.get("target","UNKNOWN"),reason)
   return not reasons
- def pair_rows(self,target):
+ def pair_rows(self,target,session=None):
   if target not in TOKENS:
    raise RuntimeError("Unknown market token "+str(target)+".")
-  response=self.session.get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
+  response=(session or self.session).get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
   response.raise_for_status()
   raw=response.json()
   rows=[]
@@ -1035,6 +1067,9 @@ class Engine:
   return {"kind":route.get("kind"),"tokens":list(reversed(route["tokens"])),
    "fees":list(reversed(route.get("fees") or [])),"pairs":list(reversed(route.get("pairs") or []))}
  def verify_route(self,route):
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   self.verify_pulsex_route(route)
+   return True
   if route.get("kind")=="umbra":
    allowed=set(TRADE_TARGETS)|{"PLS","WPLS","PCOCK","PDAI"}
    if len(route.get("tokens") or [])!=2 or any(x not in allowed for x in route["tokens"]):
@@ -1052,6 +1087,13 @@ class Engine:
  def quote_route(self,route,amount):
   amount=int(amount)
   if amount<=0: raise RuntimeError("Quote input amount must be positive.")
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   self.verify_pulsex_route(route);router=self.exit_route_spender(route)
+   path=[self.route_token_address(x) for x in route["tokens"]]
+   data=sel("0x1f00ca74",["uint256","address[]"],[amount,path])
+   amounts=decode(["uint256[]"],self.call(router,data))[0]
+   if len(amounts)!=len(path) or int(amounts[-1])<=0:raise RuntimeError("PulseX getAmountsOut returned no usable exit quote.")
+   return int(amounts[-1]),250000
   if route.get("kind")=="umbra":
    if not self.umbra_ok and not self.verify_umbra_deployment():
     raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
@@ -1075,6 +1117,14 @@ class Engine:
   return amount_out,gas_estimate
  def swap_route(self,route,amount,min_out,label):
   amount=int(amount)
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   self.verify_pulsex_route(route)
+   if int(min_out)<=0:raise RuntimeError("PulseX fee-on-transfer minimum output must be positive.")
+   router=self.exit_route_spender(route);path=[self.route_token_address(x) for x in route["tokens"]]
+   data=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],[amount,int(min_out),path,self.address,int(time.time())+180])
+   self.w3.eth.call({"from":self.address,"to":router,"data":data})
+   version="v1" if route.get("kind")=="pulsex_v1" else "v2"
+   return self.send(router,data,label+" · PulseX "+version+" fee-on-transfer-safe")
   if route.get("kind")=="umbra":
    if not self.umbra_ok and not self.verify_umbra_deployment():
     raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
@@ -1100,6 +1150,127 @@ class Engine:
   data=sel("0xc04b8d59",["(bytes,address,uint256,uint256,uint256)"],[params])
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
+ def verify_pulsex_v1_deployment(self):
+  try:
+   if not self.w3.eth.get_code(PULSEX_V1_ROUTER):raise RuntimeError("PulseX v1 Router02 has no bytecode.")
+   if not self.w3.eth.get_code(PULSEX_V1_FACTORY):raise RuntimeError("PulseX v1 Factory has no bytecode.")
+   factory=address_word(self.call(PULSEX_V1_ROUTER,"0xc45a0155"))
+   if factory.lower()!=PULSEX_V1_FACTORY.lower():raise RuntimeError("PulseX v1 Router02 factory() mismatch.")
+   self.pulsex_v1_ok=True;self.pulsex_v1_error="";return True
+  except Exception as exc:
+   self.pulsex_v1_ok=False;self.pulsex_v1_error=str(exc)[:180];return False
+
+ def verify_pulsex_v1_pair(self,pair,token_a,token_b):
+  if not self.verify_pulsex_v1_deployment():raise RuntimeError("PulseX v1 unavailable: "+self.pulsex_v1_error)
+  pair=Web3.to_checksum_address(pair)
+  if not self.w3.eth.get_code(pair):raise RuntimeError("PulseX v1 candidate pair has no bytecode.")
+  expected=address_word(self.call(PULSEX_V1_FACTORY,sel("0xe6a43905",["address","address"],[self.route_token_address(token_a),self.route_token_address(token_b)])))
+  if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():raise RuntimeError("Candidate pair is not the canonical PulseX v1 Factory pair.")
+  t0=address_word(self.call(pair,"0x0dfe1681"));t1=address_word(self.call(pair,"0xd21220a7"))
+  factory=address_word(self.call(pair,"0xc45a0155"))
+  if factory.lower()!=PULSEX_V1_FACTORY.lower():raise RuntimeError("PulseX v1 pair factory() mismatch.")
+  if sorted([t0.lower(),t1.lower()])!=sorted([self.route_token_address(token_a).lower(),self.route_token_address(token_b).lower()]):raise RuntimeError("PulseX v1 pair token composition mismatch.")
+  return True
+
+ def verify_pulsex_v1_route(self,route):
+  tokens=list(route.get("tokens") or []);pairs=list(route.get("pairs") or [])
+  if len(tokens)<2 or len(pairs)!=len(tokens)-1:raise RuntimeError("PulseX v1 route path/pair count mismatch.")
+  if any(token not in TOKENS for token in tokens):raise RuntimeError("PulseX v1 route contains unsupported token.")
+  for pair,a,b in zip(pairs,tokens[:-1],tokens[1:]):self.verify_pulsex_v1_pair(pair,a,b)
+  return True
+
+ def verify_pulsex_v2_deployment(self):
+  try:
+   if not self.w3.eth.get_code(PULSEX_V2_ROUTER):
+    raise RuntimeError("PulseX v2 Router02 has no bytecode on PulseChain 369.")
+   if not self.w3.eth.get_code(PULSEX_V2_FACTORY):
+    raise RuntimeError("PulseX v2 Factory02 has no bytecode on PulseChain 369.")
+   router_factory=address_word(self.call(PULSEX_V2_ROUTER,"0xc45a0155"))
+   if router_factory.lower()!=PULSEX_V2_FACTORY.lower():
+    raise RuntimeError("PulseX v2 Router02 factory() does not match the configured Factory02.")
+   self.pulsex_v2_ok=True;self.pulsex_v2_error=""
+   return True
+  except Exception as exc:
+   self.pulsex_v2_ok=False;self.pulsex_v2_error=str(exc)[:180]
+   return False
+
+ def verify_pulsex_v2_pair(self,pair,token_a,token_b):
+  if not self.verify_pulsex_v2_deployment():
+   raise RuntimeError("PulseX v2 unavailable: "+self.pulsex_v2_error)
+  pair=Web3.to_checksum_address(pair)
+  if not self.w3.eth.get_code(pair):
+   raise RuntimeError("PulseX v2 candidate pair has no bytecode.")
+  expected=address_word(self.call(PULSEX_V2_FACTORY,
+   sel("0xe6a43905",["address","address"],[self.route_token_address(token_a),self.route_token_address(token_b)])))
+  if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():
+   raise RuntimeError("Candidate pair is not the canonical PulseX v2 Factory02 pair.")
+  t0=address_word(self.call(pair,"0x0dfe1681"))
+  t1=address_word(self.call(pair,"0xd21220a7"))
+  factory=address_word(self.call(pair,"0xc45a0155"))
+  if factory.lower()!=PULSEX_V2_FACTORY.lower():
+   raise RuntimeError("PulseX v2 pair factory() mismatch.")
+  if sorted([t0.lower(),t1.lower()])!=sorted([self.route_token_address(token_a).lower(),self.route_token_address(token_b).lower()]):
+   raise RuntimeError("PulseX v2 pair token composition mismatch.")
+  return True
+
+ def verify_pulsex_route(self,route):
+  if route.get("kind")=="pulsex_v1":return self.verify_pulsex_v1_route(route)
+  if route.get("kind")=="pulsex_v2":return self.verify_pulsex_v2_route(route)
+  raise RuntimeError("Unknown PulseX router generation.")
+
+ def verify_pulsex_v2_route(self,route):
+  tokens=list(route.get("tokens") or [])
+  pairs=list(route.get("pairs") or [])
+  if len(tokens)<2 or len(pairs)!=len(tokens)-1:
+   raise RuntimeError("PulseX v2 route path/pair count mismatch.")
+  if any(token not in TOKENS for token in tokens):
+   raise RuntimeError("PulseX v2 route contains an unsupported token.")
+  for pair,a,b in zip(pairs,tokens[:-1],tokens[1:]):
+   self.verify_pulsex_v2_pair(pair,a,b)
+  return True
+
+ def simulate_pulsex_v2_output(self,route,amount):
+  return self.simulate_pulsex_tax_output(route,amount)
+
+ def simulate_pulsex_v1_output(self,route,amount):
+  return self.simulate_pulsex_tax_output(route,amount)
+
+ def simulate_pulsex_tax_output(self,route,amount):
+  """Find conservative receiver output for either PulseX Router02 using read-only eth_call."""
+  amount=int(amount)
+  if amount<=0:raise RuntimeError("PulseX simulation amount must be positive.")
+  self.verify_pulsex_route(route)
+  token_in=route["tokens"][0];router=self.exit_route_spender(route)
+  allowance=int(self.token(token_in).functions.allowance(self.address,router).call())
+  if allowance<amount:raise RuntimeError("PulseX transfer-tax simulation requires a confirmed exact allowance.")
+  path=[self.route_token_address(x) for x in route["tokens"]]
+  raw=self.call(router,sel("0x1f00ca74",["uint256","address[]"],[amount,path]))
+  amounts=decode(["uint256[]"],raw)[0];high=int(amounts[-1]) if amounts else 0
+  if high<=0:raise RuntimeError("PulseX returned zero gross output.")
+  low=0;best=0
+  for _ in range(PULSEX_V2_MINOUT_SIM_STEPS):
+   if low>=high:break
+   mid=(low+high+1)//2
+   calldata=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],[amount,mid,path,self.address,int(time.time())+180])
+   try:
+    self.w3.eth.call({"from":self.address,"to":router,"data":calldata});best=mid;low=mid
+   except Exception as exc:
+    if self.is_transport_error(exc):raise
+    high=mid-1
+  if best<=0:
+   version="v1" if route.get("kind")=="pulsex_v1" else "v2"
+   raise RuntimeError("PulseX "+version+" could not prove fee-on-transfer sale at this amount. No sell was broadcast.")
+  return int(best)
+ def exit_route_spender(self,route):
+  if route.get("kind")=="umbra":return UMBRA_ROUTER
+  if route.get("kind")=="pulsex_v1":return PULSEX_V1_ROUTER
+  if route.get("kind")=="pulsex_v2":return PULSEX_V2_ROUTER
+  return ROUTER
+
+ def is_pulsex_v2_market(self,market):
+  dex=str(market.get("dexId") or "").strip().lower().replace("-","").replace("_","").replace(" ","")
+  return dex in ("pulsex","pulsexv2","pulsexrouter02")
+
  def is_liberty_v3_market(self,market):
   dex=str(market.get("dexId") or "").strip().lower().replace("-","").replace("_","").replace(" ","")
   return dex in ("libertyswap","libertyswapv3")
@@ -1138,13 +1309,28 @@ class Engine:
      self.busy=False
      self.busy_reason=None
     self.last_update=time.time()
+ def fetch_market_feeds(self,targets):
+  """Fetch the WPLS bridge feed and configured target feeds concurrently.
+
+  Each worker owns its requests.Session so concurrent HTTP reads never share
+  mutable session state. The number of workers is bounded to six feeds.
+  """
+  symbols=["WPLS",*list(targets)]
+  started=time.monotonic()
+  def fetch_one(symbol):
+   with requests.Session() as session:
+    return self.pair_rows(symbol,session=session)
+  with ThreadPoolExecutor(max_workers=min(6,len(symbols))) as pool:
+   futures={symbol:pool.submit(fetch_one,symbol) for symbol in symbols}
+   results={symbol:futures[symbol].result(timeout=12) for symbol in symbols}
+  self.market_feed_duration_ms=max(0,int((time.monotonic()-started)*1000))
+  return results["WPLS"],{symbol:results[symbol] for symbol in targets}
  def verified_market_rows(self,target=None):
   self.reset_no_trade_reasons()
   if target is not None and target not in TRADE_TARGETS:
    raise RuntimeError("Unsupported trade target.")
   targets=[target] if target else list(TRADE_TARGETS)
-  bridge_feed=self.pair_rows("WPLS")
-  target_feed={symbol:self.pair_rows(symbol) for symbol in targets}
+  bridge_feed,target_feed=self.fetch_market_feeds(targets)
   if target is None:
    # Regime percentiles measure target-token market activity only.
    raw_rows=[]
@@ -1411,6 +1597,8 @@ class Engine:
    if self.armed:return
    if self.busy:
     raise RuntimeError("Cannot arm while a quote, route scan or transaction is in progress.")
+   if self.cashout_requested:
+    raise RuntimeError("Cannot arm while a requested Cash Out is queued.")
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
    self.busy=True;self.busy_reason="ARM_PREFLIGHT"
@@ -1455,6 +1643,8 @@ class Engine:
    if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
    if self.position:
     self.manage_exit()
+    # A queued manual Cash Out takes priority over non-essential market refresh work.
+    if self.cashout_requested:return
     # Keep all five quote-aware trade routes fresh while a position is open.
     try: self.markets()
     except Exception as exc: self.log("Background market-board refresh skipped · "+str(exc)[:120],"warn")
@@ -1496,7 +1686,7 @@ class Engine:
   if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
   self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
-   "entry_regime":self.market_regime.get("mode","NORMAL"),"amount_raw":str(bought),"cost_raw":str(spent),
+   "entry_regime":self.market_regime.get("mode","NORMAL"),"entry_pct":pct,"amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
@@ -1521,6 +1711,7 @@ class Engine:
   target=str(target or "").upper()
   if target not in TRADE_TARGETS:raise RuntimeError("Force Buy target must be PCOCK, PNS, DEX, LEND or HEX.")
   with self.lock:
+   if self.cashout_requested:raise RuntimeError("Force Buy blocked: a manual Cash Out is queued.")
    if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
    if self.busy:raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
    if self.position:raise RuntimeError("Force Buy blocked: a tracked position is already open.")
@@ -1573,7 +1764,7 @@ class Engine:
    if spent<=0 or bought<=0:raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
    entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
    self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
-    "entry_regime":self.market_regime.get("mode","NORMAL"),"amount_raw":str(bought),"cost_raw":str(spent),
+    "entry_regime":self.market_regime.get("mode","NORMAL"),"entry_pct":pct,"amount_raw":str(bought),"cost_raw":str(spent),
     "baseline_target_balance_raw":str(before_target),"pair":market.get("pairAddress"),"fee":market.get("fee",0),
     "route":route,"entry_tx":tx,"opened_at":int(time.time()),
     "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
@@ -1601,7 +1792,7 @@ class Engine:
   quote_asset=position.get("quote_asset",quote_asset_for_target(target))
   feed_errors=[];candidates=[]
   if quote_asset=="WPLS":
-   try:rows=[m for m in self.pair_rows(target) if self.is_liberty_v3_market(m)]
+   try:rows=list(self.pair_rows(target))
    except Exception as exc:rows=[];feed_errors.append("target pools: "+str(exc)[:100])
    try:bridge_rows=[m for m in self.pair_rows("WPLS") if self.is_liberty_v3_market(m)]
    except Exception as exc:bridge_rows=[];feed_errors.append("WPLS hub pools: "+str(exc)[:100])
@@ -1614,6 +1805,22 @@ class Engine:
    for market in rows:
     try:
      hub=market.get("quoteSymbol")
+     if self.is_pulsex_v2_market(market) and hub=="WPLS":
+      # Dex feeds may label both router generations "pulsex"; verified factory/pair identity determines the real version.
+      for kind,spender in (("pulsex_v2",PULSEX_V2_ROUTER),("pulsex_v1",PULSEX_V1_ROUTER)):
+       route={"kind":kind,"tokens":[target,"WPLS"],"fees":[],"pairs":[market["pairAddress"]]}
+       try:
+        self.verify_pulsex_route(route);out,gas=self.quote_route(route,amount)
+        approval_gas=self.approval_gas_estimate(target,amount,spender)
+        gas_quote=self.gas_cost_in_quote("WPLS",int(gas)+int(approval_gas))
+        if gas_quote:
+         version="v1" if kind=="pulsex_v1" else "v2"
+         candidates.append({"route":route,"out":int(out),"gas":int(gas),
+          "name":target+" → WPLS · PulseX "+version+" tax-aware","netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+       except Exception as route_exc:
+        self.record_route_rejection(target,"WPLS "+kind,market["pairAddress"],route_exc)
+      continue
+     if not self.is_liberty_v3_market(market):continue
      if hub=="WPLS":
       fee=self.verify_pool(market["pairAddress"],target,"WPLS")
       route={"tokens":[target,"WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
@@ -1654,7 +1861,7 @@ class Engine:
    chosen=choose_route_candidate(candidates,self.pls_usd_price,net_field="netOutRaw")
    if chosen is not None:
     self.current_exit_gas_estimate=int(chosen["gas"])
-    self.current_exit_spender=UMBRA_ROUTER if chosen["route"].get("kind")=="umbra" else ROUTER
+    self.current_exit_spender=self.exit_route_spender(chosen["route"])
     return chosen["route"],int(chosen["out"]),chosen["name"]
   else:
    # Preserve original PCOCK-denominated positions without silently re-denominating them.
@@ -1693,7 +1900,7 @@ class Engine:
    self.verify_route(saved)
    out,gas=self.quote_route(saved,amount)
    self.current_exit_gas_estimate=int(gas)
-   self.current_exit_spender=UMBRA_ROUTER if saved.get("kind")=="umbra" else ROUTER
+   self.current_exit_spender=self.exit_route_spender(saved)
    self.log("No new alternative exit route qualified for "+target+"; using saved reverse route after fresh verification and quote. "+
     ("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
@@ -1702,41 +1909,54 @@ class Engine:
   now=time.time()
   cached=self.adaptive_market_cache
   if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
-   return int(cached.get("bps",TP_ADAPTIVE_FLOOR_BPS)),cached.get("reason","Cached live market metrics.")
-  reason=""; market=None
+   return int(cached.get("bps",self.take_profit_bps)),cached.get("reason","Cached live exit-market metrics.")
+  market=None;reason=""
   try:
    position=self.position or {}
    saved_route=self.route_for_position(position) if position else None
    saved_target_pool=(saved_route.get("pairs") or [None])[-1] if saved_route else None
    rows=self.pair_rows(target)
-   eligible=[m for m in rows if self.market_pool_eligible(m)]
-   market=next((m for m in eligible if saved_target_pool and m["pairAddress"].lower()==str(saved_target_pool).lower()),None)
-   if market is None and eligible: market=max(eligible,key=lambda m:(m["volume5m"],m["liquidity"]))
-  except Exception as exc: reason="Market feed unavailable; conservative minimum target used: "+str(exc)[:100]
+   # Exit analysis must not inherit entry buy-flow / turnover gates. A liquid
+   # sell-only pool is still valid evidence about the market we're trying to exit.
+   exit_rows=[m for m in rows if m.get("liquidity",Decimal("0"))>=self.min_liquidity_usd and
+    Decimal(str(m.get("priceUsd") or "0"))>0]
+   market=next((m for m in exit_rows if saved_target_pool and
+    m["pairAddress"].lower()==str(saved_target_pool).lower()),None)
+   if market is None and exit_rows:
+    market=max(exit_rows,key=lambda m:(m.get("volume5m",Decimal("0")),m.get("liquidity",Decimal("0")),
+     m.get("txns",0),m.get("pressure",Decimal("0.5"))))
+  except Exception as exc:
+   reason="Exit market feed unavailable; retaining configured profit ceiling: "+str(exc)[:90]
   if market:
-   turnover_pct=float(market["turnover"]*100)
+   turnover_pct=max(0.0,float(market["turnover"]*100))
    volume_strength=max(0.0,min(1.0,turnover_pct/0.50))
-   trend_strength=max(0.0,min(1.0,max(0.0,float(market["r1"] or 0))*0.18+
-    max(0.0,float(market["r5"] or 0))*0.045))
-   pressure=float(market["pressure"])
-   score=volume_strength*0.60+trend_strength*0.25+pressure*0.15
-   rising=(market["r1"] is not None and market["r1"]>0) and (market["r5"] is not None and market["r5"]>0)
-   some_up=(market["r1"] is not None and market["r1"]>0) or (market["r5"] is not None and market["r5"]>0)
+   r1=float(market.get("r1") or 0);r5=float(market.get("r5") or 0)
+   r15=float(market.get("r15") or 0);accel=float(market.get("acceleration") or 0)
+   trend_strength=max(0.0,min(1.0,max(0.0,r1)*0.18+max(0.0,r5)*0.045+
+    max(0.0,r15)*0.012+max(0.0,accel)*0.08))
+   pressure=float(market.get("pressure",Decimal("0.5")))
+   score=volume_strength*0.55+trend_strength*0.30+max(0.0,min(1.0,pressure))*0.15
+   rising=(r1>0 and r5>0) or (r5>0 and r15>0)
+   some_up=r1>0 or r5>0 or r15>0
    if self.market_regime.get("mode")=="LOW_VOLUME":
-    bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.72 and rising and pressure>=0.60 else LOW_VOLUME_TARGET_WEAK_BPS
-    band="LOW-VOLUME HIGH-CONVICTION · +1.00%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE TARGET · +0.50%"
-   elif score>=0.72 and rising and pressure>=0.60:
-    bps=self.take_profit_bps; band="STRONG FLOW · configured goal retained"
-   elif score>=0.55 and some_up:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS); band="BUILDING FLOW · +3.00% efficiency target"
+    bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.68 and rising and pressure>=0.55 else LOW_VOLUME_TARGET_WEAK_BPS
+    band="LOW-VOLUME FLOW CHASE · +1.50%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE · +1.00%"
+   elif score>=0.68 and rising and pressure>=0.52:
+    bps=self.take_profit_bps;band="STRONG FLOW · full configured ceiling"
+   elif score>=0.42 and some_up:
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS);band="BUILDING FLOW · +2.50% target"
    else:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS); band="WEAK/MIXED FLOW · +2.00% efficiency target"
-   reason=(band+" · score "+format(score*100,".1f")+
-    "/100 · 5m turnover "+format(turnover_pct,".3f")+"% · 1m "+str(market["r1"])+
-    "% · 5m "+str(market["r5"])+"% · buy pressure "+format(pressure*100,".1f")+"%.")
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS);band="MIXED FLOW · +1.50% target"
+   reason=(band+" · score "+format(score*100,".1f")+"/100 · 5m turnover "+
+    format(turnover_pct,".3f")+"% · 1m "+str(market.get("r1"))+"% · 5m "+
+    str(market.get("r5"))+"% · 15m "+str(market.get("r15"))+
+    "% · buy pressure "+format(pressure*100,".1f")+"% · pool "+str(market.get("pairAddress",""))[:12]+".")
   else:
-   bps=LOW_VOLUME_TARGET_WEAK_BPS if self.market_regime.get("mode")=="LOW_VOLUME" else min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
-   if not reason: reason="No fresh eligible pool metrics; conservative minimum target used."
+   # Missing/unavailable exit-market data is not a signal to silently lower
+   # the user's target. Retain the configured ceiling until fresh data returns.
+   bps=self.take_profit_bps
+   if not reason:
+    reason="No qualifying depth row; keeping the configured profit ceiling until fresh exit-market data returns."
   active=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
   with self.lock:
    self.active_take_profit_bps=active
@@ -1773,37 +1993,53 @@ class Engine:
      "entry_gas_quote_basis":position["entry_gas_quote_basis"]})
     self.save_position()
   return int(quote_raw)
- def record_exit_check(self,target,quote,cost):
+ def record_exit_check(self,target,quote,cost,quote_is_measured=True):
   position=self.position or {}
   quote_asset=position.get("quote_asset","PCOCK")
   slip_net=int(quote)*(10000-self.slippage_bps)//10000
   amount=int(position.get("amount_raw",0))
   entry_gas_quote=self.ensure_entry_gas_basis(position)
-  try: approval_gas=self.approval_gas_estimate(target,amount,getattr(self,"current_exit_spender",ROUTER))
-  except Exception: approval_gas=0
-  try:
-   prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
-  except Exception: prep_gas_quote=None
+  try:approval_gas=self.approval_gas_estimate(target,amount,getattr(self,"current_exit_spender",ROUTER))
+  except Exception:approval_gas=0
+  try:prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
+  except Exception:prep_gas_quote=None
   exit_gas=self.gas_cost_in_quote(quote_asset,int(self.current_exit_gas_estimate)+int(approval_gas))
-  gas_ready=bool(exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None and prep_gas_quote is not None)
+  gas_ready=bool(quote_is_measured and exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None and prep_gas_quote is not None)
   estimated_exit_cost=(int(exit_gas["quote_raw"])+int(prep_gas_quote or 0)) if gas_ready else 0
   net_after_exit_gas=slip_net-estimated_exit_cost if gas_ready else 0
   economic_cost=int(cost)+int(entry_gas_quote or 0)
   opened_at=position.get("opened_at") if position.get("target")==target else None
   recovery_mode=bool(position.get("hold_recovery_mode"))
-  try: age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
-  except (TypeError,ValueError,OverflowError): age=None
+  try:age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
+  except (TypeError,ValueError,OverflowError):age=None
   if age is not None and age>=HOLD_MAX_SECONDS and net_after_exit_gas<economic_cost and position and not recovery_mode:
    with self.lock:
     if self.position and self.position.get("target")==target:
-     self.position["hold_recovery_mode"]=True; self.save_position()
+     self.position["hold_recovery_mode"]=True;self.save_position()
      recovery_mode=True
      self.log("MAX HOLD 30 MIN reached underwater after estimated gas · recovery mode latched.","warn")
   active_target,adaptive_reason=self.adaptive_exit_target(target)
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode)
+  trailing_triggered=False;peak_net=0;peak_return_bps=0;trailing_floor=economic_cost*(10000+TRAIL_LOCK_PROFIT_BPS)//10000
+  if gas_ready and economic_cost>0 and position:
+   previous_peak=max(economic_cost,int(position.get("peak_net_quote_raw") or economic_cost))
+   peak_net=max(previous_peak,net_after_exit_gas)
+   peak_return_bps=max(0,peak_net*10000//economic_cost-10000)
+   if peak_net>previous_peak:
+    with self.lock:
+     if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
+      self.position["peak_net_quote_raw"]=str(peak_net)
+      self.position["peak_net_quote_at"]=int(time.time())
+      self.save_position()
+   pullback_floor=peak_net*(10000-TRAIL_GIVEBACK_BPS)//10000
+   trailing_triggered=(peak_return_bps>=TRAIL_START_PROFIT_BPS and
+    net_after_exit_gas<=pullback_floor and net_after_exit_gas>=trailing_floor)
+   if trailing_triggered:
+    threshold=trailing_floor
+    exit_reason="TRAILING_PROFIT_LOCK_AFTER_3PCT_PEAK"
   pct=(Decimal(net_after_exit_gas)/Decimal(economic_cost)-Decimal(1))*Decimal(100) if gas_ready and economic_cost>0 else Decimal(0)
-  eligible=bool(gas_ready and net_after_exit_gas>=threshold)
+  eligible=bool(gas_ready and (net_after_exit_gas>=threshold or trailing_triggered))
   profit=net_after_exit_gas-economic_cost if gas_ready else None
   self.exit_status={"target":target,"quote_asset":quote_asset,
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
@@ -1822,7 +2058,11 @@ class Engine:
    "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
    "recovery_mode":recovery_mode,"active_take_profit_bps":active_target,
    "adaptive_target_reason":adaptive_reason,
-   "quote_type":"slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost",
+   "peak_net_after_gas_quote":units(peak_net,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
+   "peak_net_return_bps":peak_return_bps if gas_ready else None,
+   "trailing_profit_triggered":trailing_triggered,
+   "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,
+   "quote_type":("PulseX v1/v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and (self.position or {}).get("exit_quote_kind") in ("pulsex_v1","pulsex_v2") else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
    self.exit_status.update({"quoted_pcock":self.exit_status["quoted_quote"],
@@ -1831,13 +2071,16 @@ class Engine:
     "estimated_profit_pcock":self.exit_status["estimated_profit_quote"]})
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state_msg=("EXIT THRESHOLD MET" if eligible else
+   state_msg=("TRAILING PROFIT LOCK" if trailing_triggered else
+    "EXIT THRESHOLD MET" if eligible else
     "waiting for "+exit_reason if gas_ready else "blocked · quote conversion for gas unavailable")
    self.log("EXIT CHECK "+target+" · quote "+quote_asset+" · net after gas "+
     (units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable")+
     " / floor "+units(threshold,self.decimals_for(quote_asset))+" "+quote_asset+
     " · "+(format(pct,"+.2f")+"%" if gas_ready else "n/a")+
-    " · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+"% · "+state_msg,
+    " · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+
+    "% · peak +"+format(Decimal(peak_return_bps)/Decimal(100),".2f")+
+    "% · "+adaptive_reason[:90]+" · "+state_msg,
     "good" if eligible else "info")
   return net_after_exit_gas,threshold
  def manage_exit(self):
@@ -1863,6 +2106,7 @@ class Engine:
   min_out=int(threshold)+exit_gas_quote+prep_gas_quote
   if min_out<=0:raise RuntimeError("Exit minimum output could not be calculated safely.")
   native_output=fresh_route.get("kind")=="umbra" and fresh_route["tokens"][-1]=="PLS"
+  if not self.armed or self.cashout_requested:return
   tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")))
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
   received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
@@ -1889,41 +2133,162 @@ class Engine:
    (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
    " · next sequential ticket "+str((self.low_volume_round_trips%5)+1)+"/5.","good")
  def cashout(self):
+  worker=None;p=None;queued=False
   with self.lock:
-   if self.tx_outcome_uncertain:raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
-   if self.busy:raise RuntimeError("Trading cycle is currently busy. Retry Cash out when it finishes.")
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Cash Out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
    if not self.position:raise RuntimeError("There is no tracked open position to cash out.")
-   self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT";p=dict(self.position)
+   if self.cashout_requested:
+    return {"queued":True,"message":"Cash Out is already queued; one request is active.","cashoutStatus":self.cashout_status}
+   if self.busy:
+    if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"):
+     raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current signer operation")+
+      ". Wait for that transaction/operation to finish.")
+    self.cashout_requested=True;self.cashout_requested_entry_tx=self.position.get("entry_tx");self.armed=False;self.stop_event.set()
+    self.cashout_status="QUEUED";self.cashout_stage="WAITING_FOR_SIGNER"
+    self.cashout_error=None;self.cashout_updated_at=time.time()
+    self.log("MANUAL CASH OUT QUEUED · stopping new autopilot work; waiting for current safe quote/read operation to release the signer. No sell broadcast yet.","warn")
+    worker=threading.Thread(target=self._cashout_when_idle,name="HUNTERX-manual-cashout",daemon=True)
+    self.cashout_thread=worker;queued=True
+   else:
+    self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT"
+    self.cashout_requested_entry_tx=None
+    self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
+    self.cashout_error=None;self.cashout_updated_at=time.time()
+    p=dict(self.position)
+  if queued:
+   worker.start()
+   return {"queued":True,"message":"Cash Out queued behind the active safe operation. Autopilot is OFF.",
+    "cashoutStatus":"QUEUED"}
   try:
-   liberty_ok=self.verify_deployments();umbra_ok=self.verify_umbra_deployment()
-   if not (liberty_ok or umbra_ok):raise RuntimeError("Cash out blocked: no verified direct or Umbra router is available.")
+   tx=self._cashout_execute(p)
+   return {"queued":False,"tx":tx,"cashoutStatus":"CONFIRMED"}
+  except Exception as exc:
+   message=(str(exc) or type(exc).__name__)[:240]
+   with self.lock:
+    self.cashout_status="FAILED";self.cashout_stage="FAILED"
+    self.cashout_error=message;self.cashout_updated_at=time.time()
+    self.last_error=("Cash Out failed: "+message)[:240]
+   self.log("MANUAL CASH OUT FAILED · "+message+" · tracked position retained; no sale is assumed.","bad")
+   raise
+
+ def _cashout_when_idle(self):
+  deadline=time.monotonic()+180
+  position=None
+  while time.monotonic()<deadline:
+   with self.lock:
+    if not self.cashout_requested:return
+    if self.tx_outcome_uncertain:
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
+     self.cashout_status="BLOCKED";self.cashout_stage="TRANSACTION_UNCERTAIN"
+     self.cashout_error="Queued Cash Out cancelled: reconcile "+str(self.pending_tx_hash)+" before retrying."
+     self.cashout_updated_at=time.time();self.last_error=self.cashout_error
+     self.log(self.cashout_error,"bad")
+     return
+    if not self.position:
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
+     self.cashout_status="CANCELLED";self.cashout_stage="POSITION_ALREADY_CLOSED"
+     self.cashout_error="Queued Cash Out cancelled because the tracked position is already closed."
+     self.cashout_updated_at=time.time();self.log(self.cashout_error,"warn")
+     return
+    if self.position.get("entry_tx")!=self.cashout_requested_entry_tx:
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
+     self.cashout_status="CANCELLED";self.cashout_stage="POSITION_CHANGED"
+     self.cashout_error="Queued Cash Out cancelled because the tracked position changed while the signer was busy. Review the current position before selling."
+     self.cashout_updated_at=time.time();self.last_error=self.cashout_error
+     self.log(self.cashout_error,"warn")
+     return
+    if not self.busy:
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
+     self.busy=True;self.busy_reason="CASH_OUT"
+     self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
+     self.cashout_error=None;self.cashout_updated_at=time.time()
+     position=dict(self.position)
+     break
+   time.sleep(0.1)
+  if position is None:
+   with self.lock:
+    self.cashout_requested=False;self.cashout_requested_entry_tx=None
+    self.cashout_status="FAILED";self.cashout_stage="SIGNER_RELEASE_TIMEOUT"
+    self.cashout_error="Cash Out queue expired after 180 seconds; the signer never released the current operation."
+    self.cashout_updated_at=time.time();self.last_error=self.cashout_error
+    self.log(self.cashout_error,"bad")
+   return
+  try:self._cashout_execute(position)
+  except Exception as exc:
+   message=(str(exc) or type(exc).__name__)[:240]
+   with self.lock:
+    self.cashout_status="FAILED";self.cashout_stage="FAILED"
+    self.cashout_error=message;self.cashout_updated_at=time.time()
+    self.last_error=("Queued Cash Out failed: "+message)[:240]
+   self.log("QUEUED MANUAL CASH OUT FAILED · "+message+" · position retained.","bad")
+
+ def _cashout_stage(self,stage,message=None):
+  with self.lock:
+   self.cashout_stage=str(stage);self.cashout_updated_at=time.time()
+  if message:self.log("CASH OUT · "+str(stage)+" · "+str(message),"info")
+
+ def _cashout_execute(self,p):
+  stage="VERIFY_ROUTERS"
+  try:
+   self.cashout_status="RUNNING";self.cashout_stage=stage;self.cashout_error=None
+   liberty_ok=self.verify_deployments()
+   umbra_ok=self.verify_umbra_deployment()
+   pulsex_v1_ok=self.verify_pulsex_v1_deployment();pulsex_v2_ok=self.verify_pulsex_v2_deployment()
+   if not (liberty_ok or umbra_ok or pulsex_v1_ok or pulsex_v2_ok):
+    raise RuntimeError("Cash Out blocked: no verified Liberty V3, PulseX v1/v2 or Umbra router is available.")
    self.chain_check();target=p["target"];quote_asset=p.get("quote_asset","PCOCK")
    amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
-   if self.balance(target)<amount:raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
+   if self.balance(target)<amount:
+    raise RuntimeError("Cash Out blocked: tracked "+target+" wallet balance is below the saved position amount.")
+   stage="DISCOVER_REVERSE_ROUTE";self._cashout_stage(stage,"Finding the best currently executable reverse route.")
    exit_route,initial_quote,route_name=self.best_exit_route(target,amount,p)
-   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
-   self.log("MANUAL CASH OUT · "+target+" · return accounting "+quote_asset+
-    " (PLS and WPLS are 1:1) · initial quote "+units(initial_quote,self.decimals_for(quote_asset))+" "+
-    quote_asset+" · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot paused.","warn")
+   # Recheck this exact route before approval. Do not silently switch routers
+   # after an approval has already been broadcast.
+   stage="FINAL_ROUTE_QUOTE";self._cashout_stage(stage,"Refreshing the selected route before approval.")
+   try:
+    fresh_quote,fresh_gas=self.quote_route(exit_route,amount)
+    self.current_exit_gas_estimate=int(fresh_gas)
+   except Exception as first_error:
+    stage="ROUTE_FALLBACK";self._cashout_stage(stage,"Selected route changed; testing one alternative before approval.")
+    try:
+     alternative,alternative_quote,alternative_name=self.best_exit_route(target,amount,p)
+     if alternative==exit_route:
+      raise first_error
+     exit_route=alternative;fresh_quote=int(alternative_quote);route_name=alternative_name
+    except Exception as second_error:
+     raise RuntimeError("No reverse route survived the final pre-approval re-quote. "+str(second_error)[:150]) from second_error
+   spender=self.exit_route_spender(exit_route)
+   self.current_exit_spender=spender
+   self.log("MANUAL CASH OUT · "+target+" · selected "+route_name+" · accounting "+quote_asset+
+    " · fresh quote "+units(fresh_quote,self.decimals_for(quote_asset))+" "+quote_asset+
+    " · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot OFF.","warn")
    self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
-   approved_spender=self.current_exit_spender;self.approve_exact(target,amount,approved_spender)
-   exit_route,fresh_quote,route_name=self.best_exit_route(target,amount,p)
-   if self.current_exit_spender.lower()!=approved_spender.lower():
-    self.approve_exact(target,amount,self.current_exit_spender)
-   min_out=fresh_quote*(10000-self.slippage_bps)//10000
-   if min_out<=0:raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
+   stage="EXACT_TOKEN_APPROVAL";self._cashout_stage(stage,"Checking or approving the exact tracked token amount.")
+   self.approve_exact(target,amount,spender)
+   if exit_route.get("kind") in ("pulsex_v1","pulsex_v2"):
+    version="v1" if exit_route.get("kind")=="pulsex_v1" else "v2"
+    stage="TRANSFER_TAX_SIMULATION";self._cashout_stage(stage,"Measuring actual PulseX "+version+" recipient output with read-only transaction simulations.")
+    fresh_quote=self.simulate_pulsex_tax_output(exit_route,amount)
+    self.current_exit_gas_estimate=250000
+   min_out=int(fresh_quote)*(10000-self.slippage_bps)//10000
+   if min_out<=0:raise RuntimeError("Cash Out blocked: slippage-adjusted minimum output is zero.")
    native_output=exit_route.get("kind")=="umbra" and exit_route["tokens"][-1]=="PLS"
    if native_output and self.pls()<int(GAS_RESERVE*(Decimal(10)**18)):
-    raise RuntimeError("Native PLS cash out blocked: protected reserve check failed.")
+    raise RuntimeError("Native PLS Cash Out blocked: protected gas reserve check failed.")
+   stage="LOCAL_SWAP_SIMULATION";self._cashout_stage(stage,"Simulating the exact sell calldata locally before signing.")
+   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
+   stage="BROADCAST_AND_RECEIPT";self._cashout_stage(stage,"Submitting the full-position sale through the local signer.")
    tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT "+target+" → "+quote_asset+" via "+route_name)
    actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
+   stage="VERIFY_WALLET_DELTAS";self._cashout_stage(stage,"Receipt confirmed; verifying target sold and quote received.")
    received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
     else self.balance(quote_asset)-before_quote_token)
    sold=before_target-self.balance(target)
    actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
    entry_gas_quote=self.ensure_entry_gas_basis(p)
    if received<min_out or sold<amount:
-    raise RuntimeError("Cash-out transaction confirmed but quote output / full quantity could not be verified; position retained for reconciliation.")
+    raise RuntimeError("Sell transaction confirmed but quote output/full token quantity could not be verified. Position retained for reconciliation; do not retry blindly.")
    gross_profit=received-cost
    net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
     if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
@@ -1944,14 +2309,26 @@ class Engine:
      "gas_conversion_ready":net_profit is not None,"eligible":True,"manual":True,
      "settlement_asset":"PLS" if native_output else quote_asset,"updatedAt":time.time(),
      "route":exit_route,"route_name":route_name}
+    self.cashout_status="CONFIRMED";self.cashout_stage="COMPLETE"
+    self.cashout_error=None;self.cashout_updated_at=time.time()
    self.log("MANUAL CASH OUT confirmed · "+target+" · received "+units(received,self.decimals_for(quote_asset))+
     " "+quote_asset+" equivalent · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+
     quote_asset+" · realized net after converted PLS gas "+
     (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
     " · autopilot remains OFF.","good")
    return tx
+  except Exception as exc:
+   message=(str(exc) or type(exc).__name__)[:240]
+   with self.lock:
+    self.cashout_status="FAILED";self.cashout_stage="FAILED"
+    self.cashout_error="Stage "+stage+": "+message;self.cashout_updated_at=time.time()
+   self.log("MANUAL CASH OUT FAILED AT "+stage+" · "+message+
+    (" · transaction outcome uncertain; reconcile before retrying." if self.tx_outcome_uncertain else " · no confirmed sale recorded; tracked position retained."),"bad")
+   raise RuntimeError("Cash Out failed at "+stage+": "+message) from exc
   finally:
-   with self.lock:self.busy=False;self.busy_reason=None;self.last_update=time.time()
+   with self.lock:
+    self.busy=False;self.busy_reason=None;self.cashout_requested=False;self.cashout_requested_entry_tx=None;self.last_update=time.time()
+
  def reconcile_partial_sale(self):
   """Reconcile only a user-confirmed partial disposal; sale proceeds remain unknown."""
   with self.lock:
@@ -1991,6 +2368,63 @@ class Engine:
     "saleProceedsKnown":False}
   finally:
    with self.lock: self.busy=False; self.busy_reason=None; self.last_update=time.time()
+ def start_position_valuation_if_due(self):
+  worker=None
+  with self.lock:
+   now=time.time()
+   if (not self.position or self.busy or self.cashout_requested or self.tx_outcome_uncertain or
+       not (self.router_ok or self.umbra_ok or self.pulsex_v1_ok or self.pulsex_v2_ok) or self.position_valuation_active or
+       now-self.position_valuation_last_started<POSITION_EXIT_REFRESH_SECONDS):
+    return False
+   self.position_valuation_active=True;self.position_valuation_last_started=now
+   self.busy=True;self.busy_reason="POSITION_EXIT_QUOTE"
+   worker=threading.Thread(target=self._position_valuation_worker,args=(dict(self.position),),
+    name="HUNTERX-position-exit-quote",daemon=True)
+   self.position_valuation_thread=worker
+  worker.start()
+  return True
+
+ def _position_valuation_worker(self,position):
+  target=position.get("target");amount=int(position.get("amount_raw",0))
+  try:
+   route,quote,route_name=self.best_exit_route(target,amount,position)
+   quote_is_measured=True
+   if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+    spender=self.exit_route_spender(route)
+    allowance=int(self.token(target).functions.allowance(self.address,spender).call())
+    if allowance>=amount:quote=self.simulate_pulsex_tax_output(route,amount)
+    else:quote_is_measured=False
+   with self.lock:
+    current=self.position
+    same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
+     current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
+    should_value=bool(same_position and not self.cashout_requested)
+    if should_value and not quote_is_measured:
+     current["exit_quote_kind"]=route.get("kind")
+   if should_value:
+    # Do not hold the engine lock across gas conversions or adaptive market reads.
+    self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=quote_is_measured)
+    with self.lock:
+     current=self.position
+     same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
+      current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
+     if same_position and not self.cashout_requested:
+      if self.exit_status:
+       self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
+      self.valuation_error=(None if quote_is_measured else
+       "PulseX v1/v2 sell output is gross-only until exact approval and transfer-tax simulation; estimated net P/L is intentionally withheld.")
+  except Exception as exc:
+   with self.lock:
+    if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
+     self.exit_status=None
+     self.valuation_error=(str(exc) or type(exc).__name__)[:220]
+  finally:
+   with self.lock:
+    self.position_valuation_active=False
+    if self.busy_reason=="POSITION_EXIT_QUOTE":
+     self.busy=False;self.busy_reason=None
+    self.last_update=time.time()
+
  def snapshot(self):
   # Market-board refresh runs outside the HTTP request so the dashboard remains
   # responsive and cannot mistake a concurrent status poll for a new scan.
@@ -2009,45 +2443,42 @@ class Engine:
     position_shortfall_raw=max(0,int(self.position["amount_raw"])-position_balance_raw)
    except Exception as exc:
     self.valuation_error=("Could not verify tracked position balance: "+str(exc))[:180]
-  valuation_position=None
   with self.lock:
-   if self.position and position_balance_raw is None:
+   position_now=dict(self.position) if self.position else None
+   if position_now and position_balance_raw is None:
     self.exit_status=None
-    self.valuation_error="Could not verify the wallet's tracked-token balance. Exit valuation and selling are locked."
-   elif self.position and position_shortfall_raw>0:
+    self.valuation_error="Could not verify the tracked-token wallet balance. Exit valuation and selling are locked."
+    balance_mismatch=True
+   elif position_now and position_shortfall_raw>0:
     self.exit_status=None
-    self.valuation_error=("Tracked "+self.position["target"]+" position exceeds wallet balance by "+
-     units(position_shortfall_raw,self.decimals_for(self.position["target"]))+" tokens. Reconcile before any sale.")
-   elif self.position and not self.busy and not self.tx_outcome_uncertain and (self.router_ok or self.umbra_ok):
-    valuation_position=dict(self.position);self.busy=True;self.busy_reason="POSITION_EXIT_QUOTE"
-  if valuation_position:
-   try:
-    route,quote,route_name=self.best_exit_route(valuation_position["target"],
-     int(valuation_position["amount_raw"]),valuation_position)
-    with self.lock:
-     current=self.position
-     if current and current.get("amount_raw")==valuation_position.get("amount_raw") and current.get("cost_raw")==valuation_position.get("cost_raw"):
-      self.record_exit_check(valuation_position["target"],quote,int(valuation_position["cost_raw"]))
-      if self.exit_status:self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
-      self.valuation_error=None
-   except Exception as exc:
-    with self.lock:self.exit_status=None;self.valuation_error=str(exc)[:180]
-   finally:
-    with self.lock:
-     self.busy=False;self.busy_reason=None
+    self.valuation_error=("Tracked "+position_now["target"]+" position exceeds wallet balance by "+
+     units(position_shortfall_raw,self.decimals_for(position_now["target"]))+" tokens. Reconcile before any sale.")
+    balance_mismatch=True
+   else:
+    balance_mismatch=False
+  # Never perform route quotes in the HTTP status request. A dedicated worker
+  # owns the quote lock so Cash Out can always reach its API endpoint.
+  if position_now and not balance_mismatch:
+   self.start_position_valuation_if_due()
   with self.lock:
    return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,
     "availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),
     "quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],"gasReserve":str(GAS_RESERVE),
-    "routerVerified":bool(self.router_ok or self.umbra_ok),"routerError":self.router_error,
+    "routerVerified":bool(self.router_ok or self.umbra_ok or self.pulsex_v1_ok or self.pulsex_v2_ok),"routerError":self.router_error,
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
-    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT","routeToleranceUsd":"0.05",
+    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT+PULSEX_V1_V2_TAX_AWARE_EXIT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
+    "cashoutRequested":self.cashout_requested,"cashoutRequestedEntryTx":self.cashout_requested_entry_tx,
+    "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
+    "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
+    "positionValuationActive":self.position_valuation_active,
+    "pulsexV1Verified":self.pulsex_v1_ok,"pulsexV1Error":self.pulsex_v1_error,
+    "pulsexV2Verified":self.pulsex_v2_ok,"pulsexV2Error":self.pulsex_v2_error,
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
-    "marketScanError":self.market_scan_error,
+    "marketScanError":self.market_scan_error,"marketFeedDurationMs":self.market_feed_duration_ms,
     "position":self.position,"lastTrade":self.last_trade,"lastError":self.last_error,
     "updatedAt":self.last_update,"events":self.events[:10],"agentVersion":AGENT_VERSION,
     "startedAt":self.started_at,"lastCycleAt":self.last_update,"rpcUrl":self.rpc_url,
@@ -2077,6 +2508,14 @@ class Engine:
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 def main():
  APP_DIR.mkdir(parents=True,exist_ok=True)
+ # Refuse to start beside a stale signer already serving the local dashboard.
+ probe=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+ try:
+  probe.bind((HOST,PORT))
+ except OSError as exc:
+  raise SystemExit("Another HUNTER X process is already using 127.0.0.1:{} . Close the old agent terminal before launching HUNTER X {}. Never run two local signers at once. ({})".format(PORT,AGENT_VERSION,exc))
+ finally:
+  probe.close()
  account=load_account()
  engine=Engine(account)
  if not HTML_PATH.exists(): raise SystemExit("Missing HUNTER_X_LOCAL.html beside the agent.")
@@ -2103,7 +2542,9 @@ def main():
     payload=json.loads(raw.decode("utf-8")) if raw else {}
     if not isinstance(payload,dict): raise RuntimeError("Request body must be a JSON object.")
     if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
-    elif self.path=="/api/cashout": engine.cashout(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/cashout":
+     cashout_result=engine.cashout()
+     self.json(200,{"ok":True,**cashout_result,"status":engine.snapshot()})
     elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/profile": engine.set_profile(payload); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
@@ -2112,19 +2553,23 @@ def main():
      reconciliation=engine.reconcile_partial_sale()
      self.json(200,{"ok":True,"reconciliation":reconciliation,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
-    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); engine.verify_pulsex_v1_deployment(); engine.verify_pulsex_v2_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
    except Exception as exc: self.json(400,{"ok":False,"error":str(exc)[:240]})
   def log_message(self,*args): return
  engine.start_rpc_probe()
  engine.verify_deployments()
  engine.verify_umbra_deployment()
+ engine.verify_pulsex_v1_deployment()
+ engine.verify_pulsex_v2_deployment()
  print("\nHUNTER X LOCAL SIGNER")
  print("Trading wallet:",engine.address)
  print("PulseChain chain id:",CHAIN_ID)
  print("Liberty V3 router / Quoter verified:",engine.router_ok)
  print("Umbra multi-DEX router verified:",engine.umbra_ok)
- if not engine.router_ok and not engine.umbra_ok: print("Route check:",engine.router_error,"|",engine.umbra_error)
+ print("PulseX v1 fee-on-transfer exit router verified:",engine.pulsex_v1_ok)
+ print("PulseX v2 fee-on-transfer exit router verified:",engine.pulsex_v2_ok)
+ if not (engine.router_ok or engine.umbra_ok or engine.pulsex_v1_ok or engine.pulsex_v2_ok): print("Route check:",engine.router_error,"|",engine.umbra_error,"|",engine.pulsex_v1_error,"|",engine.pulsex_v2_error)
  print("\nOpen the local dashboard: http://127.0.0.1:{}/".format(PORT))
  print("Keep this terminal window open while trading is armed. Press Ctrl+C to stop.\n")
  threading.Timer(1.5,lambda:webbrowser.open("http://127.0.0.1:{}/".format(PORT))).start()

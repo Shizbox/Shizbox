@@ -42,7 +42,8 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.12.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"',
+            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'HUNTER_X_BUILD_VERSION="2.1.1"', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.1.1', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -115,7 +116,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v1.12.0"));
+            assert(report.includes("HUNTER X CHAT REPORT v2.1.1"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -161,7 +162,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v1.12.0"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v2.1.1"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -220,7 +221,7 @@ jobs:
           assert h.CHAIN_ID == 369
           assert h.ENTRY_PCT == 90
           assert h.MIN_SCORE == 40
-          assert h.TP_BPS == 10500
+          assert h.TP_BPS == 10300
           assert h.TP_MIN_BPS == 10050
           assert h.TP_MAX_BPS == 11500
           assert h.TP_STEP_BPS == 50
@@ -228,14 +229,31 @@ jobs:
           assert h.SLIPPAGE_MIN_BPS == 4
           assert h.SLIPPAGE_MAX_BPS == 500
           assert h.SLIPPAGE_STEP_BPS == 1
-          assert h.SETTINGS_SCHEMA_VERSION == 2
+          assert h.SETTINGS_SCHEMA_VERSION == 3
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.12.0"
+          assert h.TP_BPS == 10300
+          assert h.TP_ADAPTIVE_FLOOR_BPS == 10150
+          assert h.TP_ADAPTIVE_MID_BPS == 10250
+          assert h.TRAIL_START_PROFIT_BPS == 300
+          assert h.TRAIL_GIVEBACK_BPS == 100
+          assert h.TRAIL_LOCK_PROFIT_BPS == 150
+          assert h.PULSEX_V2_ROUTER.lower() == "0x165c3410fc91ef562c50559f7d2289febed552d9"
+          assert h.PULSEX_V1_ROUTER.lower() == "0x98bf93ebf5c380c0e6ae8e192a7e2ae08edacc02"
+          assert h.PULSEX_V1_FACTORY.lower() == "0x1715a3e4a142d8b698131108995174f37aeba10d"
+          assert callable(getattr(h.Engine, "verify_pulsex_v1_deployment", None))
+          assert callable(getattr(h.Engine, "simulate_pulsex_v1_output", None))
+          assert h.PULSEX_V2_FACTORY.lower() == "0x29ea7545def87022badc76323f373ea1e707c523"
+          assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
+          assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
+          assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
+          assert h.AGENT_VERSION == "2.1.1"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
+          assert callable(getattr(h.Engine, "fetch_market_feeds", None))
+          assert "marketFeedDurationMs" in h.Engine.snapshot.__code__.co_consts
           assert callable(getattr(h.Engine, "ensure_quote_inventory", None))
           # Native PLS above the gas floor is counted 1:1 with existing WPLS.
           inventory = object.__new__(h.Engine)
@@ -303,7 +321,7 @@ jobs:
           route_engine.market_regime = {"mode":"NORMAL","updatedAt":__import__("time").time(),"sampleCount":20}
           route_engine.current_entry_pct = lambda: 90
           route_engine.quote_inventory_balance = lambda symbol: 1000 if symbol=="WPLS" else 0
-          route_engine.pair_rows = lambda symbol: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
+          route_engine.pair_rows = lambda symbol, session=None: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
           route_engine.update_market_regime = lambda _rows: None
           route_engine.market_pool_eligible = lambda _row, require_buy_flow=True: True
           verified_pairs = []
@@ -354,8 +372,8 @@ jobs:
           assert h.LOW_VOLUME_PAIR_SAMPLE_SECONDS == 60
           assert h.REGIME_PERSIST_INTERVAL_SECONDS == 30
           assert h.LOW_VOLUME_ENTRY_PCT == 18
-          assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10050
-          assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10100
+          assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10100
+          assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10150
 
           # Multi-factor market score and rolling local history persistence.
           sample_score, sample_parts = h.market_intelligence_score({
@@ -490,8 +508,8 @@ jobs:
           finally:
               h.HISTORY_PATH, h.REGIME_HISTORY_PATH, h.APP_DIR = old_history_path, old_regime_path, old_app_dir
           assert h.TOKENS["WPLS"].lower() == "0xa1077a294dde1b09bb078844df40758a5d0f9a27"
-          assert h.TP_ADAPTIVE_FLOOR_BPS == 10200
-          assert h.TP_ADAPTIVE_MID_BPS == 10300
+          assert h.TP_ADAPTIVE_FLOOR_BPS == 10150
+          assert h.TP_ADAPTIVE_MID_BPS == 10250
           assert h.ADAPTIVE_MARKET_CACHE_SECONDS == 15
           assert "WPLS" not in h.TRADE_TARGETS
           assert all(h.quote_asset_for_target(target)=="WPLS" for target in h.TRADE_TARGETS)
@@ -561,12 +579,14 @@ jobs:
               "fees": [500, 2500], "pairs": ["bridge", "target-pool"]}}
           adaptive.take_profit_bps = 10500
           adaptive.market_regime = {"mode":"NORMAL"}
+          adaptive.min_liquidity_usd = __import__("decimal").Decimal("1500")
           adaptive.lock = threading.RLock()
           adaptive.log = lambda *_args: None
           adaptive.market_pool_eligible = lambda _row: True
           adaptive.pair_rows = lambda _target: [{
-              "pairAddress": "target-pool", "turnover": __import__("decimal").Decimal("0.006"),
-              "r1": 1.5, "r5": 1.0, "pressure": __import__("decimal").Decimal("0.67")
+              "pairAddress": "target-pool", "priceUsd":"1", "liquidity":__import__("decimal").Decimal("30000"),
+              "turnover": __import__("decimal").Decimal("0.006"), "r1": 1.5, "r5": 1.0,
+              "r15":1.0, "acceleration":0.5, "pressure": __import__("decimal").Decimal("0.67")
           }]
           adaptive.active_take_profit_bps = 10500
           adaptive.adaptive_target_reason = ""
@@ -574,18 +594,20 @@ jobs:
           assert strong_bps == 10500
           adaptive.adaptive_market_cache = {"at": 0, "target": None}
           adaptive.pair_rows = lambda _target: [{
-              "pairAddress": "target-pool", "turnover": __import__("decimal").Decimal("0.0038"),
-              "r1": 1.0, "r5": 0.0, "pressure": __import__("decimal").Decimal("0.65")
+              "pairAddress": "target-pool", "priceUsd":"1", "liquidity":__import__("decimal").Decimal("30000"),
+              "turnover": __import__("decimal").Decimal("0.0038"), "r1": 1.0, "r5": 0.0,
+              "r15":0.0, "acceleration":0.0, "pressure": __import__("decimal").Decimal("0.65")
           }]
           medium_bps, _ = adaptive.adaptive_exit_target("HEX")
-          assert medium_bps == 10300
+          assert medium_bps == 10250
           adaptive.adaptive_market_cache = {"at": 0, "target": None}
           adaptive.pair_rows = lambda _target: [{
-              "pairAddress": "target-pool", "turnover": __import__("decimal").Decimal("0.0005"),
-              "r1": -0.5, "r5": -0.2, "pressure": __import__("decimal").Decimal("0.40")
+              "pairAddress": "target-pool", "priceUsd":"1", "liquidity":__import__("decimal").Decimal("30000"),
+              "turnover": __import__("decimal").Decimal("0.0005"), "r1": -0.5, "r5": -0.2,
+              "r15":-0.2, "acceleration":-0.1, "pressure": __import__("decimal").Decimal("0.40")
           }]
           weak_bps, _ = adaptive.adaptive_exit_target("HEX")
-          assert weak_bps == 10200
+          assert weak_bps == 10150
           assert h.gas_price_with_premium(100) == 110
           assert h.calculate_exit_floor(10000, 9900, 1000, 2800, 10500, False) == (10050, "RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS", 1800)
           assert h.calculate_exit_floor(10000, 10025, 1000, 2800, 10500, False) == (10000, "MAX_HOLD_30M_BREAKEVEN_AFTER_GAS", 1800)
@@ -703,7 +725,7 @@ jobs:
                   migrated.load_settings()
                   persisted = json.loads(h.SETTINGS_PATH.read_text(encoding="utf-8"))
                   assert migrated.slippage_bps == 4 and migrated.take_profit_bps == 10150
-                  assert persisted["schema_version"] == 2 and persisted["slippage_bps"] == 4
+                  assert persisted["schema_version"] == 3 and persisted["slippage_bps"] == 4
           finally:
               h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
           dashboard_source = open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
@@ -716,5 +738,5 @@ jobs:
           assert "AUTOPILOT IS THE DEFAULT" in dashboard_source
           assert 'const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;' in dashboard_source
           assert open("HUNTER_X_LOCAL.html", encoding="utf-8").read().count('id="snapshotBtn"') == 1
-          print("HUNTER X 1.9.1 autonomous ranking, no-default token selection, existing-inventory entry, persistent market history, clipboard, profile, routing and exit guards PASS")
+          print("HUNTER X 2.0.1 autonomous ranking, no-default token selection, existing-inventory entry, persistent market history, clipboard, profile, routing and exit guards PASS")
           PY

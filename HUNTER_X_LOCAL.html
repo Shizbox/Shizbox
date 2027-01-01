@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X LOCAL · Dedicated Wallet Autopilot</title>
+<title>HUNTER X 2.1.1 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -223,9 +223,246 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 @media(max-width:900px){.intel-main{grid-template-columns:85px minmax(0,1fr)}.intel-radar{width:82px;height:82px}.intel-kpis{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:560px){.intel-main{grid-template-columns:1fr}.intel-radar{display:none}.intel-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.intel-rows-head,.intel-row{grid-template-columns:28px minmax(80px,1fr) minmax(70px,.8fr) 62px;gap:6px}.intel-rows-head{font-size:5px}.intel-status{font-size:6px}.intel-head{align-items:flex-start;flex-direction:column}.intel-sync{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.intel-board:after,.intel-radar path.intel-sweep{animation:none}.intel-score-bar i,.intel-row{transition:none}}
+
+/* HUNTER X 2.0 · OBSIDIAN LIQUID GLASS INTERFACE */
+:root{--bg:#04090e;--panel:#0a141a;--panel2:#071117;--line:#19343b;--muted:#89a4aa;--text:#eafff8;--lime:#baff79;--teal:#58f0d8;--green:#7af5bb;--amber:#ffd27a;--red:#ff8298;--radius:22px}
+body{background:radial-gradient(ellipse at 50% -18%,#164a4a 0,transparent 42%),radial-gradient(ellipse at 100% 35%,#17304b55 0,transparent 38%),linear-gradient(160deg,#03080d,#071117 55%,#04090e);background-attachment:fixed}
+.app{max-width:1680px;padding:clamp(10px,1.6vw,26px) clamp(10px,2.3vw,36px) 42px}
+.top{margin-bottom:12px}.logo{background:linear-gradient(145deg,#c5ff89,#58e8d0);color:#041014;box-shadow:0 0 34px #76ffcf45;border:1px solid #e2ffe1}
+.brand h1{font-size:clamp(19px,2vw,25px);letter-spacing:-.06em}.brand p{color:#9bb5b6;font-size:10px}
+.status{background:#071319c9;border-color:#25464d;backdrop-filter:blur(16px);font-size:9px}
+.btn{border-radius:12px;letter-spacing:.06em;text-transform:uppercase}
+.btn.primary{background:linear-gradient(125deg,#c4ff88,#60ead5);color:#031015;box-shadow:0 5px 22px #5ce8c52c}
+.btn.secondary{background:linear-gradient(145deg,#10232b,#09161d);border-color:#28454c}
+.shell{border:1px solid #22454c;background:linear-gradient(155deg,#09151bdf,#050d13ed);border-radius:28px;box-shadow:0 30px 100px #0009,inset 0 1px 0 #e3fffb12;backdrop-filter:blur(24px)}
+.mission{padding:11px 18px;border-color:#1b343b;background:linear-gradient(100deg,#0c1e24aa,#0a1218aa)}
+.mission h2{font-size:13px;letter-spacing:-.035em}.mission p{display:none}.mission-right{gap:7px}
+.tag{border-radius:999px;padding:6px 10px;background:#14281f;border-color:#315740}
+.tag.warn{background:#282112;border-color:#5b4a24}
+.cockpit-hero{margin:10px auto 13px;padding:clamp(9px,1.3vw,18px);border:1px solid #28575a;border-radius:27px;background:radial-gradient(ellipse at 50% 0,#1b4e4a45,transparent 45%),linear-gradient(145deg,#091820,#061016 78%);box-shadow:0 28px 88px #0007,inset 0 1px 0 #e6fffb16}
+.cockpit-hero>.secthead{padding:2px 5px 10px}.cockpit-hero>.secthead h3{font-size:8px;letter-spacing:.2em;color:#8fb7b7}
+.trade-console{border:1px solid #285052;border-radius:23px;padding:clamp(12px,1.4vw,21px);background:radial-gradient(ellipse at 52% 5%,#1d615833,transparent 42%),linear-gradient(150deg,#0a171e,#061016 74%);box-shadow:inset 0 1px 0 #e0fff71c,0 18px 50px #0008}
+.trade-console:before{opacity:.1;background-size:38px 38px}.trade-console:after{display:none}
+.console-title b{font-size:clamp(20px,2.3vw,29px);letter-spacing:-.055em;color:#f0fff9}.console-state{border-radius:999px}
+.intel-board{margin:12px 0 13px;padding:14px 16px 10px;border:1px solid #284e50;border-radius:20px;background:linear-gradient(120deg,#0b1d23dd,#0a151bdc 65%,#111e1a);box-shadow:inset 0 1px 0 #e5fff411,0 14px 34px #0005;backdrop-filter:blur(18px)}
+.intel-board:before{opacity:.12;background-size:30px 30px}.intel-board:after{opacity:.08;animation-duration:13s}
+.intel-head{border-color:#224044}.intel-kicker{font-size:7px;letter-spacing:.24em}.intel-head strong{font-size:10px}.intel-sync{border-radius:999px}
+.intel-main{grid-template-columns:82px minmax(0,1.1fr) minmax(230px,.95fr);gap:13px;padding:10px 0}
+.intel-radar{width:78px;height:78px;box-shadow:0 0 22px #53e6cb18,inset 0 0 18px #53e6cb12}
+.intel-leader-copy>strong{font-size:clamp(20px,2.2vw,28px)}
+.intel-kpis>div{background:#061218ad;border-color:#234047}
+.intel-weights{display:none}
+.intel-rows-head{padding-top:5px}
+.intel-row{background:#07151ad9;border-color:#1c3a40}
+.liquidity-vials-panel{position:relative;isolation:isolate;overflow:hidden;margin:12px 0 15px;padding:14px 15px 11px;border:1px solid #2b5960;border-radius:22px;background:radial-gradient(ellipse at 50% 0,#2e9d9430,transparent 54%),linear-gradient(145deg,#0a1a22f0,#071218ef 70%,#0b1718f2);box-shadow:inset 0 1px 0 #e5ffff19,0 18px 48px #0007;backdrop-filter:blur(22px)}
+.liquidity-vials-panel:before{content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;opacity:.16;background-image:linear-gradient(#7af5e512 1px,transparent 1px),linear-gradient(90deg,#7af5e512 1px,transparent 1px);background-size:27px 27px;mask-image:radial-gradient(ellipse at center,#000,transparent 88%)}
+.liquidity-vials-panel:after{content:"";position:absolute;z-index:-1;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,#86ffe8aa,transparent);box-shadow:0 0 17px #6affdd66}
+.liquid-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.liquid-eyebrow{display:block;color:#7bdacb;font-size:7px;font-weight:950;letter-spacing:.24em}
+.liquid-panel-head strong{display:block;margin-top:5px;color:#e7fff6;font-size:clamp(12px,1.4vw,16px);letter-spacing:-.035em}
+.liquid-telemetry{padding:7px 10px;border:1px solid #2a5552;border-radius:999px;background:#08171c;color:#9fe8d7;font-size:7px;font-weight:950;letter-spacing:.12em;white-space:nowrap}
+.liquid-subhead{margin-top:8px;color:#779a9a;font-size:6px;font-weight:900;letter-spacing:.18em}
+#liquidityCanvas{display:block;width:100%;height:clamp(150px,18vw,205px);margin:2px auto 0}
+.liquid-legend{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.liquid-legend-card{min-width:0;padding:8px 9px;border:1px solid #203d43;border-radius:12px;background:linear-gradient(145deg,#0d2228b8,#08141bbd);box-shadow:inset 0 1px 0 #e8fff80c}
+.liquid-legend-top{display:flex;align-items:center;gap:6px}
+.liquid-legend-top i{width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:var(--vial-color);box-shadow:0 0 10px var(--vial-color)}
+.liquid-legend-top b{font-size:8px;color:#dbf7eb;letter-spacing:.09em}
+.liquid-legend-top span{margin-left:auto;color:#8cb4aa;font-size:6px;font-weight:900;white-space:nowrap}
+.liquid-legend-card>strong{display:block;margin-top:6px;color:#edfff6;font-size:clamp(11px,1.25vw,15px);font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.liquid-legend-card>small{display:block;margin-top:3px;color:#7f9c9f;font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.liquid-footnote{padding-top:9px;color:#65878b;font-size:6px;font-weight:900;letter-spacing:.14em;text-align:center}
+.hero-instrument-row{margin:12px auto 15px;max-width:1080px;grid-template-columns:minmax(150px,.75fr) minmax(260px,1.45fr) minmax(150px,.75fr);gap:12px}
+.instrument-panel{border-color:#25474c;border-radius:20px;background:linear-gradient(145deg,#0b2027db,#09141bdb);box-shadow:inset 0 1px 0 #ecfffa12,0 12px 32px #0006;backdrop-filter:blur(18px)}
+.main-dial{width:min(100%,300px)}.main-dial-progress{filter:drop-shadow(0 0 10px #8af4c9)}
+.mini-dial-center strong{color:#effff7}
+.live-metric{background:#07141b;border-color:#224046;border-radius:12px}
+.live-metric strong{font-size:clamp(13px,1.4vw,17px)}
+.target-control{border-color:#2a5054;border-radius:15px;background:linear-gradient(120deg,#0b1a20,#0e201e)}
+.target-step{border-color:#3a7770;border-radius:11px;background:linear-gradient(145deg,#102d2b,#102026);box-shadow:inset 0 1px 0 #d8fff21b}
+.target-value{color:#c8ff91;text-shadow:0 0 15px #baff7940}
+.force-order{border-color:#2c5558;border-radius:18px;background:linear-gradient(130deg,#0a1b22,#0c1a1b 55%,#101e18)}
+.asset-choice{border-color:#22434a;border-radius:14px;background:linear-gradient(145deg,#0b1e25,#08141b)}
+.asset-choice.selected{border-color:#a8f68d;background:linear-gradient(145deg,#142a25,#0c201f);box-shadow:inset 0 0 0 1px #c8ff7940,0 0 20px #baff7920}
+.regime-panel{border-color:#2c4f4d;border-radius:15px;background:linear-gradient(110deg,#10272a,#0a171c 65%,#14221d)}
+.regime-panel[data-mode="LOW_VOLUME"]{border-color:#675c35;background:linear-gradient(110deg,#292414,#121b19 65%,#20251a)}
+.trade-actions .btn{border-radius:13px}
+.trade-actions .btn.cash{background:linear-gradient(130deg,#a94355,#5e202e);border-color:#cf6477;box-shadow:0 7px 24px #ff53642b}
+.automation-preview{border-radius:13px}
+.stats{background:#07151b;border-color:#1c3940}
+.stat{border-color:#1d3a40}.stat strong{font-size:clamp(15px,1.5vw,19px);color:#e9fff5}
+.advanced-drawer{margin:13px 0 0;border:1px solid #24464d;border-radius:18px;background:linear-gradient(145deg,#0b1b22,#071117);overflow:hidden}
+.advanced-drawer>summary{list-style:none;cursor:pointer;padding:14px 16px;color:#a5c8c2;font-size:8px;font-weight:950;letter-spacing:.17em;outline:none}
+.advanced-drawer>summary::-webkit-details-marker{display:none}
+.advanced-drawer>summary:after{content:"＋";float:right;color:#9fe6d5;font-size:13px}
+.advanced-drawer[open]>summary:after{content:"−"}
+.advanced-drawer>summary:focus-visible{box-shadow:inset 0 0 0 2px #6ce9ce}
+.advanced-drawer>.content{border-top:1px solid #1e3b42;padding:14px;display:grid}
+.advanced-drawer:not([open])>.content{display:none}
+.advanced-drawer .section{border-color:#1e3d44;background:linear-gradient(145deg,#0b1a20,#081218)}
+.pair{border-color:#24434a;background:linear-gradient(145deg,#0d2026,#09151b)}
+.poolrow{border-color:#1c3940;background:#08141a}.balance{border-color:#1f3c43;background:#08141b}
+.field input{border-color:#24454c;background:#050e14}
+.foot{border-color:#1d3a40;color:#7e9a9f}
+@media(max-width:780px){.intel-main{grid-template-columns:1fr}.intel-radar{display:none}.intel-kpis{grid-column:1/-1}.liquid-legend{grid-template-columns:repeat(3,minmax(0,1fr))}.hero-instrument-row{grid-template-columns:1fr 1.2fr 1fr}}
+@media(max-width:620px){.liquid-panel-head{align-items:flex-start;flex-direction:column}.liquid-telemetry{white-space:normal}.liquid-legend{grid-template-columns:repeat(2,minmax(0,1fr))}.liquid-legend-card:last-child{grid-column:1/-1}.liquid-footnote{text-align:left;line-height:1.7}.hero-instrument-row{grid-template-columns:1fr 1fr}.hero-core{grid-column:1/-1;grid-row:1}.main-dial{width:min(82vw,270px)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.intel-board:after,.liquidity-vials-panel:after,.regime-glyph i,.signal-orbit:before,.signal-orbit:after,.signal-core,.cockpit-hero .trade-console:after{animation:none!important}.liquid-legend-card,.btn,.target-step{transition:none!important}}
+
+
+/* HUNTER X 2.0.1 · FULL-COCKPIT LIQUID GLASS + AMBIENT COMPUTE FIELD */
+:root{--bg:#03080d;--panel:#09151d;--panel2:#07111a;--line:#234650;--muted:#91aeb3;--text:#eafff8;--lime:#caff88;--teal:#56f0d6;--green:#81f5b5;--amber:#ffd789;--red:#ff8298}
+html{background:#03080d;scroll-behavior:smooth}
+body{position:relative;isolation:isolate;background:radial-gradient(ellipse at 52% -20%,#174d50 0,transparent 48%),radial-gradient(ellipse at 100% 55%,#183a5b35 0,transparent 42%),linear-gradient(160deg,#02070c,#08131b 50%,#03080e);background-attachment:fixed}
+#ambientCanvas{position:fixed;inset:0;z-index:0;width:100vw;height:100vh;pointer-events:none;opacity:.78;mix-blend-mode:screen}
+.app{position:relative;z-index:1;max-width:1720px}
+.top{padding:5px 3px 13px}.brand{gap:14px}
+.logo{position:relative;overflow:hidden;border-radius:15px;background:linear-gradient(145deg,#d5ff9a,#51e8d4 55%,#7a9bff);box-shadow:0 0 28px #76ffcf55,0 0 60px #57b8ff19}
+.logo:after{content:"";position:absolute;inset:-60% -20%;background:linear-gradient(110deg,transparent 42%,#fff9 50%,transparent 58%);transform:translateX(-65%);animation:logoGlassSweep 7s ease-in-out infinite}
+.brand h1{font-size:clamp(22px,2.1vw,29px);letter-spacing:-.075em;text-shadow:0 0 28px #8cffe419}
+.brand p{font-size:10px;color:#a9c4c5;letter-spacing:.025em}.eyebrow{color:#8bead9;text-shadow:0 0 16px #56f0d655}
+.status,.tag,.console-state,.intel-sync,.liquid-telemetry{backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 #edfffb13,0 7px 22px #0003}
+.shell{position:relative;overflow:hidden;border:1px solid #31545b;border-radius:30px;background:linear-gradient(145deg,#091923ef,#061018f4 70%,#09131aec);box-shadow:0 32px 110px #000a,inset 0 1px 0 #edfffb17,0 0 60px #56e5d20c;backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3)}
+.shell:before{content:"";position:absolute;inset:0 0 auto;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#c0fff3aa,#80bdff77,transparent);opacity:.7}
+.mission{background:linear-gradient(105deg,#102932a8,#091820b8);border-color:#2b4b52}.mission h2{font-size:clamp(14px,1.2vw,17px);letter-spacing:-.045em}
+.section,.pair,.stat,.balance,.instrument-panel,.live-metric,.market-reference,.profit-ladder,.force-order,.automation-preview,.decision,.regime-panel,.advanced-drawer,.intel-board,.liquidity-vials-panel{backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);box-shadow:inset 0 1px 0 #e8fffb12,0 12px 35px #0004}
+.section{position:relative;isolation:isolate;overflow:hidden;border:1px solid #284a52;border-radius:19px;background:linear-gradient(145deg,#0e2029d9,#09151de8 72%,#0b1b20db);transition:border-color .25s,box-shadow .25s,transform .25s}
+.section:after{content:"";position:absolute;z-index:-1;top:0;left:10%;width:80%;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#b8fff466,transparent);opacity:.65}
+.section:hover{border-color:#3a6970;box-shadow:inset 0 1px 0 #effffb16,0 16px 42px #0005,0 0 34px #55e5d20a}
+.secthead h3{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#d9f6ef}.secthead span{color:#8eabb0}
+.pair{position:relative;overflow:hidden;border:1px solid #28464e;border-radius:17px;background:linear-gradient(150deg,#10232bdf,#09151def 70%,#0b1c20dd);transition:transform .2s ease,border-color .2s,box-shadow .2s}
+.pair:before{content:"";position:absolute;top:0;left:12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,#a1ffee77,transparent);pointer-events:none}
+.pair:hover{transform:translateY(-2px);border-color:#5e9d95;box-shadow:inset 0 1px 0 #effffb15,0 14px 34px #0006,0 0 30px #53dfc51c}
+.pairname{font-size:12px;letter-spacing:.08em;color:#e8fff5}.price{font-size:clamp(22px,2.1vw,29px);text-shadow:0 0 24px #69ead11a}
+.pm{background:linear-gradient(145deg,#0c1d25,#09141b);border:1px solid #203d44;border-radius:10px;box-shadow:inset 0 1px 0 #e8fffb0a}
+.pm label,.stat label,.balance label,.field label{letter-spacing:.15em;color:#8da9ac}
+.stat{background:linear-gradient(145deg,#0d222b,#09151d);border-color:#24454c}.stat strong{font-size:clamp(15px,1.5vw,20px);text-shadow:0 0 24px #77eccc16}
+.balance{border:1px solid #24464d;background:linear-gradient(145deg,#0c2028,#07131b);border-radius:13px;transition:border-color .2s,transform .2s}
+.balance:hover{border-color:#468078;transform:translateY(-1px)}
+.instrument-panel{position:relative;overflow:hidden;border:1px solid #31565c;background:radial-gradient(ellipse at 50% 0,#1f686133,transparent 55%),linear-gradient(150deg,#0d252d,#08151d);border-radius:22px}
+.live-metric{border-color:#2a4c53;background:linear-gradient(145deg,#0a1c24,#08131a);border-radius:13px}
+.intel-board{border-color:#315e60;background:radial-gradient(ellipse at 80% -20%,#a9ff7e14,transparent 44%),linear-gradient(125deg,#0a1e25ed,#09141bef 66%,#12221f)}
+.liquidity-vials-panel{border-color:#3a7778;background:radial-gradient(ellipse at 50% 0,#3fc5ba20,transparent 60%),linear-gradient(145deg,#0c222b,#06121a 75%,#0b1c21)}
+.poolrow{border-color:#24444c;background:linear-gradient(110deg,#0b1c23,#08131a);border-radius:11px;transition:border-color .2s,background .2s}
+.poolrow:not(.head):hover{border-color:#477b78;background:linear-gradient(110deg,#10282d,#09171e)}
+.decision{border-color:#34564d;background:linear-gradient(110deg,#102a28,#0a1a20)}
+.ready,.activityrow{border-color:#203c43}.market-reference{border-color:#29474d;background:linear-gradient(145deg,#0b2027,#08151b)}
+.automation-preview{border-color:#2c5255;background:linear-gradient(145deg,#0b2027,#07141b)}
+.profit-ladder{border-color:#33564f;background:linear-gradient(145deg,#0e211f,#09161c)}
+.force-order{border-color:#37645e;background:radial-gradient(ellipse at 90% 0,#8bff9820,transparent 50%),linear-gradient(130deg,#10252a,#0b191e)}
+.regime-panel{border-color:#3a6260}.advanced-drawer{border-color:#31545b;background:linear-gradient(145deg,#0b2028f2,#06131af4)}
+.advanced-drawer>.content{background:linear-gradient(145deg,#09161e,#061018)}
+input,textarea,select{background:linear-gradient(145deg,#06131b,#0b1a21)!important;border-color:#31545b!important;color:#e9fff7!important;box-shadow:inset 0 1px 4px #0007}
+input:focus,textarea:focus,select:focus{border-color:#69e8ce!important;box-shadow:0 0 0 2px #5ce7ce24,0 0 24px #54e6cc16}
+button,.btn,.asset-choice,.target-step{transition:transform .18s ease,filter .18s ease,box-shadow .2s ease,border-color .2s ease}
+button:not(:disabled):hover,.btn:not(:disabled):hover{filter:brightness(1.12) saturate(1.12);box-shadow:0 9px 28px #55e4d122,inset 0 1px 0 #f1fff72a}
+button:not(:disabled):active,.btn:not(:disabled):active,.target-step:not(:disabled):active{transform:translateY(1px) scale(.985)}
+button:focus-visible,.btn:focus-visible,.asset-choice:focus-visible,.target-step:focus-visible{outline:2px solid #9dffe9;outline-offset:3px}
+.asset-choice{border-color:#2b5056;background:linear-gradient(150deg,#10252d,#07151d);box-shadow:inset 0 1px 0 #eafffb0d}
+.asset-choice.selected{box-shadow:inset 0 0 0 1px #caff8850,0 0 25px #baff7924,0 12px 28px #0004}
+.target-step{background:linear-gradient(145deg,#143b3a,#10232c);border-color:#4c9185}
+.force-buy-button{background:linear-gradient(110deg,#caff88,#74efd0 55%,#8bb6ff);border-color:#d7ffd1;box-shadow:0 8px 32px #82f0c53d,inset 0 1px 0 #fff}
+.trade-actions .btn.cash{background:linear-gradient(125deg,#bb5166,#651c3c 54%,#a34960);border-color:#e27d8a;box-shadow:0 9px 28px #fd64742b,inset 0 1px 0 #ffffff2a}
+#startAutoBtn.btn.primary{background:linear-gradient(125deg,#d0ff8e,#6df0d0);box-shadow:0 8px 30px #76f5c53a,inset 0 1px 0 #fff}
+#stopAutoBtn.btn.danger{background:linear-gradient(125deg,#9f394b,#561a2c);border-color:#d9687b}
+#cashOutBtn:disabled{opacity:.5;filter:saturate(.5)}#forceBuyBtn:disabled{opacity:.36;filter:saturate(.35)}
+.tag,.signal,.console-state{letter-spacing:.12em}.dot.live{box-shadow:0 0 12px #72ffb7,0 0 28px #70ffb75a}
+.foot{color:#82a2a8;border-color:#204149}
+@keyframes logoGlassSweep{0%,68%{transform:translateX(-65%);opacity:0}82%{opacity:.9}100%{transform:translateX(65%);opacity:0}}
+@media(prefers-reduced-motion:reduce){#ambientCanvas{display:none}.logo:after{animation:none}.pair,.balance,.section,button,.btn{transition:none!important}}
+@media(max-width:680px){.section{padding:11px}.brand p{max-width:75vw}.mission h2{font-size:13px}}
+
+
+/* HUNTER X 2.1.0 · NEXUS REACTOR / FULL COCKPIT VISUAL SYSTEM */
+:root{--bg:#02050c;--panel:#07121c;--panel2:#06101a;--line:#1a3a49;--muted:#87a7b5;--text:#edfffb;--lime:#caff84;--teal:#65ffe1;--green:#85ffbc;--amber:#ffc978;--red:#ff718e;--violet:#9c8bff;--cyan:#4fd5ff;--pink:#ff9bcb}
+html{background:#02050c;scroll-behavior:smooth}
+body{position:relative;isolation:isolate;overflow-x:hidden;background:radial-gradient(ellipse at 52% -12%,#125b5938 0,transparent 43%),radial-gradient(ellipse at 0% 62%,#4232a31a 0,transparent 34%),radial-gradient(ellipse at 100% 70%,#135e8e24 0,transparent 35%),linear-gradient(145deg,#02050c,#07111c 46%,#02050a);background-attachment:fixed}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.25;background-image:linear-gradient(rgba(83,234,223,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(83,234,223,.035) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(ellipse at center,#000 8%,transparent 84%)}
+.app{position:relative;z-index:1;max-width:1840px;padding:clamp(12px,2.2vw,34px) clamp(12px,2.5vw,42px) 54px}
+.top{margin-bottom:22px;gap:18px;align-items:center}
+.logo{width:48px;height:48px;border-radius:16px;background:conic-gradient(from 220deg,#8affd7,#b8ff85,#78b9ff,#a88cff,#8affd7);box-shadow:0 0 30px #5cf4d344,0 0 70px #6caeff20}
+.logo:after{content:"";position:absolute;inset:-65% -30%;background:linear-gradient(110deg,transparent 43%,#fff9 50%,transparent 57%);transform:translateX(-70%);animation:nexusLogoSweep 5s ease-in-out infinite}
+.brand h1{font-size:clamp(22px,2.2vw,31px);letter-spacing:-.09em;color:#f1fffc}.brand p{font-size:10px;color:#9bb9c2;letter-spacing:.035em}.brand .eyebrow{color:#72f8e0;text-shadow:0 0 20px #58f5df55}
+.shell{position:relative;overflow:hidden;border:1px solid #245263;border-radius:32px;background:linear-gradient(145deg,#081723ed,#050e18f8 66%,#08131df5);box-shadow:0 40px 140px #000b,inset 0 1px 0 #eafffb14,0 0 90px #32e2ce0b;backdrop-filter:blur(35px) saturate(1.25);-webkit-backdrop-filter:blur(35px) saturate(1.25)}
+.shell:before{content:"";position:absolute;inset:0 8% auto;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#a9ffeeaa,#9c8bff77,#4fd5ff88,transparent);box-shadow:0 0 28px #65ffe155}
+.mission{padding:24px 28px;background:linear-gradient(105deg,#0b2633c9,#10142bc4 55%,#07252abd);border-color:#285265}.mission .eyebrow{color:#84f7e6}
+.mission h2{font-size:clamp(17px,1.5vw,23px);letter-spacing:-.055em;color:#ebfffb}.mission p{max-width:920px;font-size:11px;line-height:1.65;color:#a4c1ca}
+.section,.pair,.stat,.balance,.instrument-panel,.live-metric,.market-reference,.profit-ladder,.force-order,.automation-preview,.decision,.regime-panel,.advanced-drawer,.intel-board,.liquidity-vials-panel,.trade-console{backdrop-filter:blur(25px) saturate(1.35);-webkit-backdrop-filter:blur(25px) saturate(1.35);box-shadow:inset 0 1px 0 #e9fffc12,0 16px 45px #0005}
+.section{position:relative;isolation:isolate;overflow:hidden;border:1px solid #204a5b;border-radius:23px;background:linear-gradient(145deg,#0b202de8,#07131def 70%,#0b1c2aeb);padding:19px;transition:border-color .25s,box-shadow .25s,transform .25s}
+.section:before{content:"";position:absolute;inset:0 12% auto;height:1px;background:linear-gradient(90deg,transparent,#9af9e866,#9e93ff66,transparent);pointer-events:none}
+.section:hover{border-color:#3c8b91;box-shadow:inset 0 1px 0 #f2fffb1a,0 25px 65px #0007,0 0 50px #56e9dd10}
+.secthead h3{font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#dffdf9}.secthead span{font-size:9px;color:#8eafb8}
+.stats{border-bottom:1px solid #234658;background:linear-gradient(90deg,#081722,#091525,#081a21)}
+.stat{padding:19px 21px;border-right:1px solid #1b3d4c;background:linear-gradient(155deg,#102735aa,#07131c99)}
+.stat label{font-size:8px;letter-spacing:.17em;color:#80a9b6}.stat strong{font-size:clamp(17px,1.6vw,24px);text-shadow:0 0 25px #80f7e41a}
+.content{padding:20px;gap:18px}
+.pair{position:relative;overflow:hidden;border:1px solid #1c4656;border-radius:18px;background:linear-gradient(145deg,#102632e8,#091724ef 72%,#0a1b2bef);transition:transform .22s,border-color .22s,box-shadow .22s}
+.pair:before{content:"";position:absolute;inset:0 12% auto;height:1px;background:linear-gradient(90deg,transparent,#8dffea77,transparent)}
+.pair:hover{transform:translateY(-3px);border-color:#56bcb6;box-shadow:0 18px 45px #0007,0 0 28px #52efd01b}
+.pairname{font-size:13px;letter-spacing:.1em;color:#e6fffa}.price{font-size:clamp(23px,2.3vw,32px);text-shadow:0 0 27px #65ffe125}
+.pm,.live-metric{border:1px solid #1d4554;background:linear-gradient(145deg,#0a1d2a,#07131e);border-radius:13px}
+.pm label,.stat label,.balance label,.field label{letter-spacing:.15em;color:#83a6b1}
+.balance{border:1px solid #20485a;background:linear-gradient(145deg,#0c2331,#071421);border-radius:15px;transition:transform .22s,border-color .22s}.balance:hover{transform:translateY(-2px);border-color:#52a99f}
+.instrument-panel{border:1px solid #285e67;background:radial-gradient(ellipse at 50% -10%,#35c9ba24,transparent 62%),linear-gradient(155deg,#0d2735ed,#07131ff2);border-radius:24px}
+.trade-console{border:1px solid #245361;border-radius:27px;background:radial-gradient(ellipse at 48% 0,#1b616135,transparent 42%),linear-gradient(145deg,#091c29ee,#060e19f5 76%,#0b1625);box-shadow:inset 0 1px 0 #effffb18,0 24px 85px #0009}
+.cockpit-hero{max-width:none;border:1px solid #2e6670;border-radius:28px;padding:18px;background:linear-gradient(145deg,#0b1b28,#07101c);box-shadow:0 30px 100px #0009,0 0 48px #42e9d50d}
+.cockpit-hero>.secthead{padding:2px 6px 15px}.cockpit-hero>.secthead h3{font-size:10px;letter-spacing:.2em;color:#a4dcd5}
+.console-title b{font-size:clamp(18px,2vw,25px);letter-spacing:-.06em}.console-title small{font-size:10px;color:#9bb8c1}
+.intel-board{border:1px solid #30576a;border-radius:22px;background:radial-gradient(ellipse at 78% -20%,#887bff23,transparent 42%),linear-gradient(145deg,#0b1d31ee,#071521f4 58%,#0b2430e8)}
+.intel-head strong{color:#e9fffc;letter-spacing:.1em}.intel-radar svg circle,.intel-radar svg path{stroke:#5be8dc66}.intel-radar .intel-sweep{fill:#66e9d222}
+.intel-rows-head,.intel-weights{color:#85aab7}.intel-row{border-bottom:1px solid #1e4051}.intel-row.leader{background:linear-gradient(90deg,#36dec81b,#7e74fa12,transparent)}
+.intel-score-bar{background:#163342}.intel-score-bar i{background:linear-gradient(90deg,#56d9ff,#8f88ff,#9bffb1);box-shadow:0 0 14px #5fe8de65}
+.liquidity-vials-panel{border:1px solid #3a777e;border-radius:24px;background:radial-gradient(ellipse at 50% 0,#44ddc724,transparent 58%),linear-gradient(145deg,#0b2635,#061323 75%,#0d1f30)}
+.liquid-eyebrow{color:#89eede}.liquid-panel-head strong{font-size:clamp(13px,1.3vw,17px);letter-spacing:-.03em;color:#eafffc}#liquidityCanvas{filter:drop-shadow(0 0 14px #55f0d018)}
+.liquid-legend-card{border-color:#2b5966;background:linear-gradient(145deg,#0d2635,#091928)}
+.regime-panel{border-color:#336a78;background:linear-gradient(145deg,#102b39,#081725)}
+.force-order{border:1px solid #326b71;border-radius:22px;background:radial-gradient(ellipse at 95% 0,#83ffb51b,transparent 48%),linear-gradient(140deg,#0c2730,#091725 80%)}
+.force-heading strong{font-size:16px;color:#e8fff7}
+.asset-choice{border:1px solid #285568;border-radius:17px;background:linear-gradient(145deg,#102b3b,#081827);box-shadow:inset 0 1px 0 #effffb0b;transition:transform .22s,border-color .22s,box-shadow .22s}
+.asset-choice:hover{transform:translateY(-3px) scale(1.012);border-color:#63d8ce;box-shadow:0 14px 35px #0008,0 0 28px #57e7da18}
+.asset-choice.selected{border-color:#b1ff99;box-shadow:inset 0 0 0 1px #caff8455,0 0 28px #baff7b2c}
+.market-reference{border:1px solid #274e60;border-radius:15px;background:linear-gradient(145deg,#0d2432,#071725)}
+.automation-preview{border:1px solid #315968;border-radius:18px;background:linear-gradient(145deg,#0b2230,#061420);font-size:12px}
+.advanced-drawer{border:1px solid #245465;border-radius:21px;background:linear-gradient(145deg,#0a202f,#06121e)}
+.advanced-drawer>summary{padding:18px 20px;color:#a1dcd7;letter-spacing:.15em}.advanced-drawer>.content{background:transparent}
+.poolrow{border:1px solid #1d4352;border-radius:13px;background:linear-gradient(110deg,#0c202d,#071521)}
+.poolrow:not(.head):hover{border-color:#3f8390;background:linear-gradient(110deg,#112f40,#091c2a)}
+.activityrow{border-color:#1d4151}.activityrow p{color:#bdd5d8}
+input,textarea,select{background:linear-gradient(145deg,#061521,#0b2330)!important;border:1px solid #2a5362!important;color:#edfffc!important;box-shadow:inset 0 2px 7px #0008}
+input:focus,textarea:focus,select:focus{border-color:#65ffe1!important;box-shadow:0 0 0 2px #65ffe126,0 0 26px #59eedb1b}
+button,.btn,.asset-choice,.target-step{transition:transform .2s ease,filter .2s ease,box-shadow .22s,border-color .22s}
+button:not(:disabled):hover,.btn:not(:disabled):hover{filter:brightness(1.16) saturate(1.2);box-shadow:0 12px 35px #44e8d525,inset 0 1px 0 #fff4}
+button:focus-visible,.btn:focus-visible,.asset-choice:focus-visible,.target-step:focus-visible{outline:2px solid #a3fff0;outline-offset:4px}
+.target-step{border-color:#448b88;background:linear-gradient(145deg,#123e4b,#17264a);box-shadow:0 0 20px #69e6d015}
+.force-buy-button,#startAutoBtn.btn.primary{background:linear-gradient(110deg,#caff84,#68ffe0 54%,#8a9dff);color:#06131a;border:1px solid #d9fff2;box-shadow:0 10px 34px #68f3ce32}
+#stopAutoBtn.btn.danger{background:linear-gradient(120deg,#7a304b,#301b4e);border-color:#bf668e}
+.trade-actions .btn.cash{background:linear-gradient(120deg,#ff658c,#8c3b92 52%,#472e70);border:1px solid #ffafcd;color:#fff;box-shadow:0 10px 34px #f45f9a33}
+#cashOutBtn:disabled{opacity:.35;filter:saturate(.3);box-shadow:none}.dot.live{box-shadow:0 0 12px #72ffb7,0 0 28px #70ffb75a}.foot{border-color:#1e4354;color:#85a9b5}
+.version-gate{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding:15px 18px;border:1px solid #e05d83;border-radius:16px;background:linear-gradient(110deg,#38172aee,#151426ee);box-shadow:0 15px 40px #f74d8218}
+.version-gate b{font-size:10px;letter-spacing:.16em;color:#ff91b4}.version-gate span{font-size:11px;color:#ffd8e5}.version-gate[hidden]{display:none!important}
+.nexus-stage{position:relative;isolation:isolate;overflow:hidden;min-height:430px;height:clamp(380px,42vw,570px);margin:14px 0 18px;border:1px solid #3d7b8b;border-radius:25px;background:radial-gradient(ellipse at center,#0b3448,#071323 58%,#030a15);box-shadow:inset 0 1px 0 #e8fffb20,0 30px 90px #000a,0 0 60px #3dcbda12}
+.nexus-stage:before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(115deg,#72fff00d 0%,transparent 22%,transparent 75%,#ae8cff0b 100%),repeating-linear-gradient(0deg,transparent 0 3px,#d0fff907 4px)}
+.nexus-stage:after{content:"";position:absolute;z-index:1;inset:0;pointer-events:none;border-radius:inherit;box-shadow:inset 0 0 90px #0009,inset 0 0 0 1px #83e9e922}
+#nexusCanvas{position:absolute;inset:0;z-index:0;width:100%;height:100%;touch-action:pan-y;cursor:crosshair}
+.nexus-topline,.nexus-bottomline{position:absolute;z-index:2;left:20px;right:20px;display:flex;justify-content:space-between;gap:14px;pointer-events:none;font:800 8px ui-monospace,Consolas,monospace;letter-spacing:.17em;color:#8fc6ce}
+.nexus-topline{top:17px}.nexus-bottomline{bottom:16px;color:#83aebc}.nexus-topline span:first-child{display:flex;align-items:center;gap:9px;color:#a7fff0}
+.nexus-pulse{width:6px;height:6px;border-radius:50%;background:#6dffe2;box-shadow:0 0 12px #6dffe2;animation:nexusPulse 1.2s ease-in-out infinite}
+.nexus-hovercard{position:absolute;z-index:3;left:50%;bottom:42px;transform:translateX(-50%);padding:7px 12px;border:1px solid #3b7b88;border-radius:999px;background:#061a2bdc;color:#b5eff0;font:800 8px ui-monospace,Consolas,monospace;letter-spacing:.12em;opacity:0;transition:opacity .2s;pointer-events:none}.nexus-stage:hover .nexus-hovercard{opacity:1}
+.cashout-stage-panel{margin-top:12px;padding:15px 16px;border:1px solid #31596a;border-radius:16px;background:linear-gradient(120deg,#0a2130,#10192a 65%,#24172f);box-shadow:inset 0 1px 0 #f2fffb0c,0 14px 36px #0006}
+.cashout-stage-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.cashout-stage-head b{flex:1;font-size:9px;letter-spacing:.16em;color:#dffdfa}.cashout-stage-head>span:last-child{font:800 8px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:#9dcad0}
+.cashout-led{width:8px;height:8px;border-radius:50%;background:#6c8794}.cashout-led.live{background:#62ffe0;box-shadow:0 0 15px #62ffe0;animation:nexusPulse 1s infinite}.cashout-led.good{background:#8cffad;box-shadow:0 0 15px #8cffad}.cashout-led.bad{background:#ff658b;box-shadow:0 0 15px #ff658b}
+.cashout-stage-track{height:4px;margin-top:12px;border-radius:99px;overflow:hidden;background:#132e3d}.cashout-stage-track i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#4fd5ff,#9b8cff,#69ffca);box-shadow:0 0 14px #65ffe1;transition:width .35s}
+.cashout-stage-panel p{margin:9px 0 0;font-size:10px;line-height:1.5;color:#a5c4ce}
+.cashout-stage-panel[data-status="failed"],.cashout-stage-panel[data-status="blocked"]{border-color:#b14f73;background:linear-gradient(110deg,#31172c,#111b2d)}
+@keyframes nexusPulse{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.24)}}@keyframes nexusLogoSweep{0%,65%{transform:translateX(-70%);opacity:0}80%{opacity:1}100%{transform:translateX(70%);opacity:0}}
+@media(max-width:760px){.nexus-stage{height:410px;min-height:410px}.nexus-topline,.nexus-bottomline{left:11px;right:11px;font-size:7px}.nexus-bottomline span:last-child{display:none}.mission{padding:16px}.section{padding:13px}}
+@media(prefers-reduced-motion:reduce){.nexus-pulse,.logo:after{animation:none!important}.cashout-stage-track i{transition:none}}
+
+/* NEXUS is the primary scene; disable the older ambient-only canvas to avoid double RAF loops. */
+#ambientCanvas{display:none!important}
 </style>
 </head>
 <body>
+<canvas id="ambientCanvas" aria-hidden="true"></canvas>
 <div class="app">
  <header class="top">
   <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FIVE-ASSET ADAPTIVE MARKET ENGINE</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK + WPLS trade inventory · PCOCK / PNS / DEX / LEND / HEX rotation · PLS reserved for gas</p></div></div>
@@ -236,6 +473,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
    <button class="btn primary" id="connectBtn">Local signer status</button>
   </div>
  </header>
+ <div class="version-gate" id="versionGate" role="alert" hidden><b>LOCAL ENGINE VERSION MISMATCH</b><span id="versionGateText">Waiting for the correct local signer build.</span></div>
  <div class="snapshot-fallback" id="snapshotFallbackWrap" aria-live="polite">
   <b>Chat report ready</b><div class="tiny">Only the HUNTER X evidence report is shown here. It is capped at 7,200 characters so you can paste it into this chat. Press Ctrl+C if automatic copying is blocked.</div>
   <textarea id="snapshotFallback" readonly spellcheck="false"></textarea>
@@ -253,6 +491,12 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="console-title"><div class="eyebrow">PULSECHAIN · AUTONOMOUS ROTATION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">No token is preselected · ranking PNS, DEX, LEND and HEX from live verified routes.</small></div>
      <span class="console-state warn" id="positionSignal">SCANNING</span>
     </div>
+    <section class="nexus-stage" id="nexusStage" aria-label="Interactive HUNTER X orbital market cockpit">
+     <canvas id="nexusCanvas" role="img" aria-label="Animated five-asset orbital market network. Select a token node to stage manual entry; this does not submit a trade."></canvas>
+     <div class="nexus-topline"><span><i class="nexus-pulse"></i> NEXUS / LIVE MARKET FIELD</span><span id="nexusVersion">LOCAL ENGINE · CONNECTING</span></div>
+     <div class="nexus-bottomline"><span id="nexusCommand">SELECT A NODE · MANUAL ENTRY STAGING ONLY</span><span>CHAIN 369 · LOCAL SIGNER · NON-CUSTODIAL</span></div>
+     <div class="nexus-hovercard">CLICK A NODE TO STAGE · NEVER SUBMITS AN ORDER</div>
+    </section>
     <section class="intel-board" aria-label="Autonomous live market intelligence">
      <div class="intel-head">
       <div><div class="intel-kicker">HUNTER X · ADAPTIVE MARKET INTELLIGENCE 2.0</div><strong>NO TOKEN BIAS · LIVE MARKET-LED ROTATION</strong></div>
@@ -283,6 +527,16 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="intel-weights"><span>VOLUME 30%</span><span>TURNOVER 24%</span><span>TREND 22%</span><span>BUY FLOW 14%</span><span>TXNS 6%</span><span>DEPTH 4%</span></div>
      <div class="intel-rows" id="intelRows"><div class="intel-empty">Waiting for the local signer to quote eligible routes. No token is selected.</div></div>
      <div class="intel-foot"><span>Rolling 30-minute market history · adaptive multi-horizon scoring</span><span id="intelUpdated">Awaiting first market scan</span></div>
+    </section>
+    <section class="liquidity-vials-panel" aria-label="Live five-asset liquidity and flow visualization">
+     <div class="liquid-panel-head">
+      <div><span class="liquid-eyebrow">LIVE LIQUIDITY SPECTRUM · PULSECHAIN</span><strong>Depth becomes light. Flow becomes motion.</strong></div>
+      <span id="liquidityTelemetry" class="liquid-telemetry">WAITING FOR FEEDS</span>
+     </div>
+     <div class="liquid-subhead">RELATIVE POOL DEPTH · LIVE TRADE FLOW · BUY PRESSURE</div>
+     <canvas id="liquidityCanvas" aria-label="Five animated glass vials compare pool liquidity and five-minute volume for PCOCK, PNS, DEX, LEND and HEX."></canvas>
+     <div class="liquid-legend" id="liquidityLegend" aria-live="polite"></div>
+     <div class="liquid-footnote" id="liquidityFootnote">FILL · RELATIVE POOL DEPTH     FLOW · 5M TURNOVER     PRESSURE · BUY SHARE</div>
     </section>
     <div class="hero-instrument-row">
      <div class="instrument-panel">
@@ -387,7 +641,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
      <button class="btn secondary" id="stopAutoBtn" disabled>Stop</button>
     </div>
-    <div class="hud-note">Cash out sells the entire tracked position immediately using the best currently verified reverse route back to PCOCK. It can realize a loss. Estimated P/L excludes PLS gas. Normal hold cap: 30 minutes; after that, a nonnegative position exits at breakeven. If it is underwater at the 30-minute check, recovery mode latches until at least +0.50% net PCOCK. The profit goal adapts to live volume and momentum: strong flow retains the configured goal (default +5%), building flow may use +3%, and weak/mixed flow may use +2%. Signed transactions use a +10% gas-price premium; faster inclusion is not guaranteed.</div>
+    <div class="cashout-stage-panel" id="cashoutStagePanel" aria-live="polite"><div class="cashout-stage-head"><span class="cashout-led" id="cashoutLed"></span><b id="cashoutStageTitle">CASH OUT · STANDBY</b><span id="cashoutStageBadge">READY</span></div><div class="cashout-stage-track" id="cashoutStageTrack"><i></i></div><p id="cashoutStageDetail">A request is not complete until the receipt and wallet balance changes are verified.</p></div>
+    <div class="hud-note">Cash Out bypasses the profit target and may realize a loss. It uses a fresh verified reverse route, exact token approval and pre-broadcast simulation. Fee-on-transfer routes require an actual read-only output simulation. No sale is reported complete until the receipt and wallet deltas are verified.</div>
    </div>
    <div class="automation-preview" id="autoPosition" aria-live="polite">No open HUNTER X position.</div>
    <div class="auto-actions"><button class="btn secondary" id="reconcilePartialSaleBtn" type="button" hidden>Reconcile confirmed partial sale</button></div>
@@ -400,7 +655,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
    <div class="stat"><label>ADAPTIVE TARGET</label><strong id="statTarget">—</strong><small>Indicative target extension · not a fill</small></div>
    <div class="stat"><label>LAST MARKET UPDATE</label><strong id="statUpdated">—</strong><small id="statFeedAge">Waiting for first response</small></div>
   </section>
-  <div class="content">
+  <details class="advanced-drawer"><summary>ADVANCED INTELLIGENCE · MARKET POOLS · WALLET · SIGNER PROFILE</summary><div class="content">
    <div class="left">
     <section class="section">
      <div class="secthead"><h3>Five assets · multi-route live intelligence</h3><span id="pairFeedState">DexScreener · PulseChain</span></div>
@@ -528,7 +783,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="tiny">The local agent submits signed approvals and swaps from the dedicated wallet. Never paste a seed phrase or private key into this page.</div>
     </section>
    </aside>
-  </div>
+  </div></details>
   <footer class="foot"><span><strong>HUNTER X LOCAL</strong> · PCOCK / PNS / DEX / LEND / HEX · native PLS + WPLS · multi-DEX routing</span><span id="footerStatus">Local signer · encrypted keystore stays on this PC</span></footer>
  </main>
 </div>
@@ -557,7 +812,8 @@ const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
 const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
-const DEFAULT_TAKE_PROFIT_BPS=10500,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
+const DEFAULT_TAKE_PROFIT_BPS=10300,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
+const HUNTER_X_BUILD_VERSION="2.1.1";
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
@@ -569,8 +825,8 @@ const state={
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
- routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,
- busyReason:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
+ routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,cashoutRequested:false,
+ busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
@@ -793,7 +1049,7 @@ function renderCockpitControls(){
  const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=selected?bestMetric(selected):null,v=m&&state.verified[m.key],candidate=selected?bestRouteCandidate(selected):null;
  const quoteAsset=selected?QUOTE_ASSET_FOR_TARGET(selected):"WPLS";
  const marketPass=!!candidate&&!!candidate.autoEligible;
- const gates=!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
+ const gates=state.agentVersion===HUNTER_X_BUILD_VERSION&&!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
   Number(state.plsBalance)>=state.gasReserve&&Number(state.availableQuoteBalance)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
@@ -826,6 +1082,251 @@ function renderCockpitControls(){
  const pnlArc=$("pnlGaugeArc");
  if(pnlArc){const clamped=pnl===null?0:Math.max(-10,Math.min(15,pnl)),progress=pnl===null?0:(clamped+10)/25;
   pnlArc.style.strokeDashoffset=String(816.81*(1-progress));pnlArc.style.stroke=pnl!==null&&pnl<0?"#ff7d82":"url(#pnlGaugeGradient)";}
+}
+const LIQUIDITY_VIAL_ASSETS=[
+ {symbol:"PCOCK",color:"#baff79"},
+ {symbol:"PNS",color:"#42efd2"},
+ {symbol:"DEX",color:"#7eabff"},
+ {symbol:"LEND",color:"#d28cff"},
+ {symbol:"HEX",color:"#ff9b7a"}
+];
+let liquidityVialData=[],liquidityVialFrame=0,liquidityVialLastFrame=0;
+function reducedLiquidityMotion(){
+ return !!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+function liquidityMetric(target){
+ const market=bestMetric(target);
+ const candidate=(state.marketCandidates||[]).find(x=>x&&x.target===target);
+ const source=market||candidate||null;
+ if(!source)return {symbol:target,color:LIQUIDITY_VIAL_ASSETS.find(x=>x.symbol===target).color,available:false,liquidity:0,volume5m:0,pressure:.5,txns:0};
+ const buys=Number(source.buys||0),sells=Number(source.sells||0);
+ const txns=Number(source.txns||buys+sells);
+ return {
+  symbol:target,color:LIQUIDITY_VIAL_ASSETS.find(x=>x.symbol===target).color,available:true,
+  liquidity:Math.max(0,Number(source.liquidity||0)),
+  volume5m:Math.max(0,Number(source.volume5m||0)),
+  pressure:Math.max(0,Math.min(1,Number(source.pressure??(buys+sells?buys/(buys+sells):.5)))),
+  txns:Math.max(0,txns),
+  r5:source.r5===undefined?null:source.r5,
+  dexId:source.pair&&source.pair.dexId||source.dexId||"market"
+ };
+}
+function renderLiquidityVials(){
+ const root=$("liquidityLegend"),canvas=$("liquidityCanvas");
+ if(!root||!canvas)return;
+ liquidityVialData=LIQUIDITY_VIAL_ASSETS.map(x=>liquidityMetric(x.symbol));
+ const available=liquidityVialData.filter(x=>x.available);
+ root.innerHTML=liquidityVialData.map(x=>
+  "<div class='liquid-legend-card'><div class='liquid-legend-top'><i style='--vial-color:"+x.color+"'></i><b>"+x.symbol+"</b><span>"+(x.available?Math.round(x.pressure*100)+"% BUY":"NO FEED")+"</span></div>"+
+  "<strong>"+(x.available?fmtMoney(x.liquidity,0):"—")+"</strong><small>"+(x.available?fmtMoney(x.volume5m,0)+" / 5M · "+x.txns+" TX":"Waiting for pool data")+"</small></div>"
+ ).join("");
+ const feedMs=Number(state.marketFeedDurationMs||0),scanMs=Number(state.marketScanDurationMs||0);
+ setText("liquidityTelemetry",state.marketScanActive?"ROUTE SCAN · LIVE":available.length+" / 5 FEEDS · "+(feedMs?feedMs+"MS FETCH":"FETCH READY"));
+ setText("liquidityFootnote","FILL · RELATIVE POOL DEPTH     FLOW · 5M TURNOVER     PRESSURE · BUY SHARE"+(scanMs?"     LAST ROUTE SCAN · "+(scanMs/1000).toFixed(1)+"S":""));
+ drawLiquidityVials(performance.now());
+ startLiquidityVialAnimation();
+}
+function drawLiquidityVials(now){
+ const canvas=$("liquidityCanvas");if(!canvas)return;
+ const rect=canvas.getBoundingClientRect(),width=Math.max(320,Math.floor(rect.width||960)),height=Math.max(150,Math.floor(rect.height||204));
+ const dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+ const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
+ if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}
+ const ctx=canvas.getContext("2d");if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ const back=ctx.createLinearGradient(0,0,0,height);back.addColorStop(0,"rgba(7,20,25,.25)");back.addColorStop(1,"rgba(3,9,13,.05)");
+ ctx.fillStyle=back;ctx.fillRect(0,0,width,height);
+ for(let y=22;y<height;y+=28){ctx.beginPath();ctx.moveTo(12,y);ctx.lineTo(width-12,y);ctx.strokeStyle="rgba(104,213,201,.055)";ctx.lineWidth=1;ctx.stroke();}
+ const maxLiq=Math.max(1,...liquidityVialData.map(x=>x.liquidity)),maxVol=Math.max(1,...liquidityVialData.map(x=>x.volume5m));
+ const slot=width/5,vialW=Math.min(74,slot*.46),vialH=Math.min(height-38,146),top=(height-vialH)/2-4,bottom=top+vialH;
+ liquidityVialData.forEach((item,index)=>{
+  const x=slot*(index+.5)-vialW/2,level=item.available?.17+.76*Math.sqrt(item.liquidity/maxLiq):.12;
+  const fillH=(vialH-16)*level,fillY=bottom-8-fillH;
+  const flow=item.available?Math.min(1,item.volume5m/maxVol):0;
+  const pressure=item.pressure-.5,phase=now*(.0005+flow*.0012)+index*1.7,amp=1.3+flow*4;
+  ctx.save();
+  ctx.shadowColor=item.color;ctx.shadowBlur=12+flow*12;
+  ctx.beginPath();ctx.roundRect(x,top,vialW,vialH,18);
+  const glass=ctx.createLinearGradient(x,top,x+vialW,top+vialH);
+  glass.addColorStop(0,"rgba(212,255,255,.16)");glass.addColorStop(.24,"rgba(91,202,206,.035)");
+  glass.addColorStop(.72,"rgba(145,255,235,.055)");glass.addColorStop(1,"rgba(212,255,255,.12)");
+  ctx.fillStyle=glass;ctx.fill();ctx.shadowBlur=0;
+  ctx.save();ctx.beginPath();ctx.roundRect(x+7,top+8,vialW-14,vialH-16,12);ctx.clip();
+  ctx.fillStyle="rgba(4,13,18,.78)";ctx.fillRect(x+7,top+8,vialW-14,vialH-16);
+  const liquid=ctx.createLinearGradient(x,fillY,x+vialW,bottom);
+  liquid.addColorStop(0,item.color+"A8");liquid.addColorStop(.46,item.color+"65");liquid.addColorStop(1,item.color+"22");
+  ctx.beginPath();ctx.moveTo(x+7,bottom-8);
+  for(let step=0;step<=vialW-14;step+=3){
+   const wave=fillY+Math.sin(step*.105+phase)*amp+Math.sin(step*.047-phase*.72)*amp*.45+pressure*5*(step/(vialW-14)-.5);
+   ctx.lineTo(x+7+step,wave);
+  }
+  ctx.lineTo(x+vialW-7,bottom-8);ctx.closePath();ctx.fillStyle=liquid;ctx.fill();
+  ctx.globalAlpha=.13+flow*.12;ctx.fillStyle="#ffffff";
+  for(let b=0;b<5;b++){
+   const rise=((now*(.00016+flow*.00022)+b*.217+index*.131)%1);
+   const bx=x+vialW*.5+Math.sin(rise*8+b+index)*vialW*.23;
+   const by=bottom-12-rise*Math.max(18,fillH-8);
+   ctx.beginPath();ctx.arc(bx,by,1.2+((b+index)%3)*.7,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+  ctx.beginPath();ctx.roundRect(x,top,vialW,vialH,18);
+  const edge=ctx.createLinearGradient(x,top,x+vialW,top+vialH);
+  edge.addColorStop(0,"rgba(226,255,255,.72)");edge.addColorStop(.38,"rgba(126,223,221,.26)");edge.addColorStop(1,"rgba(224,255,252,.54)");
+  ctx.strokeStyle=edge;ctx.lineWidth=1.35;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+11,top+13);ctx.lineTo(x+11,bottom-15);ctx.strokeStyle="rgba(255,255,255,.34)";ctx.lineWidth=2;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+vialW-9,top+18);ctx.lineTo(x+vialW-9,bottom-19);ctx.strokeStyle="rgba(146,255,242,.19)";ctx.lineWidth=1;ctx.stroke();
+  ctx.beginPath();ctx.roundRect(x+vialW*.24,top-3,vialW*.52,7,3);ctx.fillStyle="rgba(213,255,250,.18)";ctx.fill();
+  ctx.restore();
+  ctx.beginPath();ctx.ellipse(x+vialW/2,bottom+9,vialW*.42,3.5,0,0,Math.PI*2);
+  ctx.fillStyle=item.color;ctx.globalAlpha=.10+flow*.25;ctx.fill();ctx.globalAlpha=1;
+ });
+}
+function animateLiquidityVials(now){
+ if(document.hidden){liquidityVialFrame=0;return;}
+ if(now-liquidityVialLastFrame>=33){drawLiquidityVials(now);liquidityVialLastFrame=now;}
+ liquidityVialFrame=requestAnimationFrame(animateLiquidityVials);
+}
+function startLiquidityVialAnimation(){
+ if(!reducedLiquidityMotion()&&!document.hidden&&!liquidityVialFrame)
+  liquidityVialFrame=requestAnimationFrame(animateLiquidityVials);
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden){if(liquidityVialFrame)cancelAnimationFrame(liquidityVialFrame);liquidityVialFrame=0;}
+ else{drawLiquidityVials(performance.now());startLiquidityVialAnimation();}
+});
+window.addEventListener("resize",()=>drawLiquidityVials(performance.now()));
+let ambientFrame=0,ambientLastFrame=0,ambientWidth=0,ambientHeight=0,ambientCtx=null;
+function drawAmbientField(now){
+ const canvas=$("ambientCanvas");if(!canvas||!ambientCtx)return;
+ const dpr=Math.min(1.75,Math.max(1,window.devicePixelRatio||1));
+ const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
+ const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
+ if(width!==ambientWidth||height!==ambientHeight||canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+  ambientWidth=width;ambientHeight=height;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  canvas.style.width=width+"px";canvas.style.height=height+"px";
+ }
+ const ctx=ambientCtx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ const phase=now*.000035,halo=ctx.createRadialGradient(width*.5,height*.48,0,width*.5,height*.48,Math.max(width,height)*.72);
+ halo.addColorStop(0,"rgba(26,112,112,.09)");halo.addColorStop(.48,"rgba(22,62,92,.035)");halo.addColorStop(1,"rgba(1,7,12,0)");
+ ctx.fillStyle=halo;ctx.fillRect(0,0,width,height);
+ for(let lane=0;lane<4;lane++){
+  const y=height*(.18+lane*.21),amp=12+lane*8,grad=ctx.createLinearGradient(0,y,width,y+amp*2);
+  grad.addColorStop(0,"rgba(77,236,208,0)");grad.addColorStop(.34,"rgba(77,236,208,.11)");grad.addColorStop(.7,"rgba(114,153,255,.08)");grad.addColorStop(1,"rgba(77,236,208,0)");
+  ctx.beginPath();
+  for(let x=0;x<=width;x+=18){
+   const yy=y+Math.sin(x*.004+phase*(1+lane*.12)+lane)*amp+Math.sin(x*.0018-phase*.75+lane)*amp*.55;
+   if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
+  }
+  ctx.strokeStyle=grad;ctx.lineWidth=1+lane*.18;ctx.stroke();
+ }
+ const spacing=68,cols=Math.ceil(width/spacing),rows=Math.ceil(height/spacing);
+ for(let row=0;row<=rows;row++)for(let col=0;col<=cols;col++){
+  const x=col*spacing+Math.sin(phase*1.8+row*.73+col*.31)*4;
+  const y=row*spacing+Math.cos(phase*1.5+col*.59-row*.37)*4;
+  const pulse=.28+.34*(.5+.5*Math.sin(phase*3+col*.7+row*.53));
+  ctx.beginPath();ctx.arc(x,y,1.05,0,Math.PI*2);ctx.fillStyle="rgba(123,240,221,"+pulse*.42+")";ctx.fill();
+ }
+}
+function animateAmbientField(now){
+ if(document.hidden){ambientFrame=0;return;}
+ if(now-ambientLastFrame>=40){drawAmbientField(now);ambientLastFrame=now;}
+ ambientFrame=requestAnimationFrame(animateAmbientField);
+}
+function initAmbientCanvas(){
+ const canvas=$("ambientCanvas");if(!canvas)return;
+ ambientCtx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ambientCtx)return;
+ drawAmbientField(performance.now());
+ if(!reducedLiquidityMotion()&&!document.hidden&&!ambientFrame)ambientFrame=requestAnimationFrame(animateAmbientField);
+ window.addEventListener("resize",()=>drawAmbientField(performance.now()),{passive:true});
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(ambientFrame)cancelAnimationFrame(ambientFrame);ambientFrame=0;}
+  else{drawAmbientField(performance.now());if(!reducedLiquidityMotion()&&!ambientFrame)ambientFrame=requestAnimationFrame(animateAmbientField);}
+ });
+}
+let nexusFrame=0,nexusLastFrame=0,nexusCtx=null,nexusSize={w:0,h:0,dpr:1},nexusPointer={x:0,y:0,inside:false};
+const NEXUS_ASSETS=["PCOCK","PNS","DEX","LEND","HEX"];
+const NEXUS_COLORS={PCOCK:"#65ffe1",PNS:"#9c8bff",DEX:"#4fd5ff",LEND:"#caff84",HEX:"#ff9bcb"};
+function nexusPositions(width,height){
+ const cx=width*.5,cy=height*.52,r=Math.min(width*.345,height*.29);
+ return NEXUS_ASSETS.map((target,i)=>{const a=-Math.PI/2+Math.PI*2*i/5;return{target,x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r*.76};});
+}
+function drawNexusFrame(now){
+ const canvas=$("nexusCanvas");if(!canvas||!nexusCtx)return;
+ const rect=canvas.getBoundingClientRect(),w=Math.max(320,Math.floor(rect.width||1100)),h=Math.max(330,Math.floor(rect.height||460)),dpr=Math.min(2,Math.max(1,window.devicePixelRatio||1));
+ if(w!==nexusSize.w||h!==nexusSize.h||dpr!==nexusSize.dpr){nexusSize={w,h,dpr};canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
+ const c=nexusCtx;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);
+ const phase=now*.00016,px=nexusPointer.inside?(nexusPointer.x/w-.5)*14:0,py=nexusPointer.inside?(nexusPointer.y/h-.5)*10:0;
+ const bg=c.createRadialGradient(w*.5,h*.48,8,w*.5,h*.48,w*.67);
+ bg.addColorStop(0,"rgba(21,104,111,.29)");bg.addColorStop(.36,"rgba(18,51,81,.22)");bg.addColorStop(.75,"rgba(6,17,32,.92)");bg.addColorStop(1,"rgba(2,7,15,1)");
+ c.fillStyle=bg;c.fillRect(0,0,w,h);
+ c.save();c.translate(px*.25,py*.2);
+ for(let y=0;y<14;y++){const yy=h*.18+y*h*.065;c.beginPath();c.moveTo(w*.06,yy);c.lineTo(w*.94,yy);c.strokeStyle="rgba(95,225,225,"+(.018+y*.0015)+")";c.stroke();}
+ for(let x=0;x<24;x++){const xx=w*.04+x*w*.04;c.beginPath();c.moveTo(w*.5+(xx-w*.5)*.16,h*.1);c.lineTo(xx,h*.93);c.strokeStyle="rgba(95,225,225,.025)";c.stroke();}
+ c.restore();
+ const cx=w*.5+px,cy=h*.52+py,nodes=nexusPositions(w,h).map(p=>({...p,x:p.x+px,y:p.y+py}));
+ c.save();c.translate(cx,cy);c.rotate(phase*.16);
+ for(let i=0;i<5;i++){c.beginPath();c.ellipse(0,0,Math.min(w*.4,300)+i*9,Math.min(h*.31,138)+i*6,i*.12,0,Math.PI*2);c.strokeStyle=i===0?"rgba(99,242,222,.24)":"rgba(99,242,222,.055)";c.lineWidth=i===0?1.35:1;c.setLineDash(i%2?[3,9]:[1,13]);c.stroke();}
+ c.setLineDash([]);
+ for(let i=0;i<120;i++){const a=i/120*Math.PI*2+phase*.12,inner=Math.min(w*.4,300)+12,outer=inner+(i%5===0?12:5);c.beginPath();c.moveTo(Math.cos(a)*inner,Math.sin(a)*inner*.43);c.lineTo(Math.cos(a)*outer,Math.sin(a)*outer*.43);c.strokeStyle=i%5===0?"rgba(122,255,231,.34)":"rgba(122,255,231,.10)";c.lineWidth=i%5===0?1.1:.65;c.stroke();}
+ c.restore();
+ const market=Array.isArray(state.marketCandidates)?state.marketCandidates:[],selected=state.selectedBuyTarget;
+ const leader=[...market].filter(x=>x&&Number(x.quoteOut)>0).sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0];
+ nodes.forEach((p,i)=>{
+  const item=market.find(x=>x&&x.target===p.target)||{},score=Math.max(0,Math.min(1,Number(item.rankScore||0)));
+  const color=NEXUS_COLORS[p.target],hover=nexusPointer.inside&&Math.hypot(p.x-nexusPointer.x,p.y-nexusPointer.y)<39,chosen=selected===p.target,active=!!item.autoEligible;
+  const mx=(cx+p.x)/2,my=(cy+p.y)/2+(i%2?26:-26);
+  c.beginPath();c.moveTo(cx,cy);c.quadraticCurveTo(mx,my,p.x,p.y);c.strokeStyle=color+"32";c.lineWidth=chosen?2.6:1.15;c.stroke();
+  c.beginPath();c.moveTo(cx,cy);c.quadraticCurveTo(mx,my,p.x,p.y);c.strokeStyle=color+"18";c.setLineDash([2,10]);c.lineWidth=5;c.stroke();c.setLineDash([]);
+  const t=(now*.00012+i*.193)%1,q=1-t,ax=q*q*cx+2*q*t*mx+t*t*p.x,ay=q*q*cy+2*q*t*my+t*t*p.y,trail=c.createRadialGradient(ax,ay,0,ax,ay,13);
+  trail.addColorStop(0,color+"dd");trail.addColorStop(1,color+"00");c.fillStyle=trail;c.beginPath();c.arc(ax,ay,13,0,Math.PI*2);c.fill();c.fillStyle=color;c.beginPath();c.arc(ax,ay,2.1,0,Math.PI*2);c.fill();
+  const glow=c.createRadialGradient(p.x,p.y,4,p.x,p.y,hover||chosen?62:47);glow.addColorStop(0,color+(chosen?"55":hover?"42":"24"));glow.addColorStop(1,color+"00");c.fillStyle=glow;c.beginPath();c.arc(p.x,p.y,hover||chosen?62:47,0,Math.PI*2);c.fill();
+  c.beginPath();c.arc(p.x,p.y,hover||chosen?31:26,0,Math.PI*2);c.strokeStyle=color+(chosen?"ff":active?"b5":"68");c.lineWidth=chosen?2.4:1.2;c.stroke();
+  c.beginPath();c.arc(p.x,p.y,22,-Math.PI/2,-Math.PI/2+score*Math.PI*2);c.strokeStyle=color;c.lineWidth=2.6;c.lineCap="round";c.stroke();
+  c.save();c.translate(p.x,p.y);c.rotate(-phase*(i%2?1:-1)*.4);
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;c.beginPath();c.moveTo(Math.cos(a)*33,Math.sin(a)*33);c.lineTo(Math.cos(a)*37,Math.sin(a)*37);c.strokeStyle=color+"70";c.stroke();}
+  c.restore();c.beginPath();c.arc(p.x,p.y,4.2,0,Math.PI*2);c.fillStyle=color;c.shadowColor=color;c.shadowBlur=16;c.fill();c.shadowBlur=0;
+  c.font="900 10px ui-monospace,Consolas,monospace";c.textAlign="center";c.fillStyle=chosen?"#fff":"#d5f4f3";c.fillText(p.target,p.x,p.y+51);
+  c.font="700 7px ui-monospace,Consolas,monospace";c.fillStyle=color+"cc";c.fillText(active?"ROUTE READY":item.routeName?"LIVE / WATCH":"NO FEED",p.x,p.y+63);
+  if(chosen||hover){c.beginPath();c.arc(p.x,p.y,43+Math.sin(now*.004)*2,0,Math.PI*2);c.strokeStyle=color+"95";c.lineWidth=1;c.stroke();}
+ });
+ const r=Math.min(68,Math.max(48,w*.055)),halo=c.createRadialGradient(cx,cy,2,cx,cy,r*2.5);
+ halo.addColorStop(0,"rgba(135,255,228,.22)");halo.addColorStop(.3,"rgba(73,221,222,.13)");halo.addColorStop(1,"rgba(73,221,222,0)");c.fillStyle=halo;c.beginPath();c.arc(cx,cy,r*2.5,0,Math.PI*2);c.fill();
+ c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);const orb=c.createRadialGradient(cx-r*.35,cy-r*.42,2,cx,cy,r);
+ orb.addColorStop(0,"rgba(181,255,242,.32)");orb.addColorStop(.45,"rgba(17,71,87,.95)");orb.addColorStop(1,"rgba(3,14,27,.98)");c.fillStyle=orb;c.fill();c.strokeStyle="rgba(148,255,230,.7)";c.lineWidth=1.4;c.stroke();
+ for(let i=0;i<4;i++){c.beginPath();c.ellipse(cx,cy,r*(1.14+i*.13),r*(.43+i*.05),phase*(i%2?-.25:.25),phase*2+i,phase*2+i+Math.PI*1.65);c.strokeStyle=i%2?"rgba(149,140,255,.48)":"rgba(118,255,223,.58)";c.lineWidth=i===0?1.4:.8;c.stroke();}
+ c.textAlign="center";c.font="900 8px ui-monospace,Consolas,monospace";c.fillStyle="#8cf7df";c.fillText("HUNTER X",cx,cy-13);
+ c.font="800 10px ui-monospace,Consolas,monospace";c.fillStyle="#f0fffc";c.fillText(state.position?state.position.target+" / "+(state.position.quoteAsset||"WPLS"):leader?leader.target+" LEAD":"MARKET SCAN",cx,cy+5);
+ c.font="700 7px ui-monospace,Consolas,monospace";c.fillStyle="#8eb8bd";c.fillText(state.exitStatus&&state.exitStatus.estimated_net_pct!==undefined?String(state.exitStatus.estimated_net_pct)+"% NET":"SIGNER / ROUTE FIELD",cx,cy+20);
+ c.textAlign="left";c.font="800 8px ui-monospace,Consolas,monospace";c.fillStyle="rgba(139,221,218,.85)";c.fillText("ORBITAL ROUTE GRAPH / 05 LANES",18,h-34);
+ c.textAlign="right";c.fillStyle="rgba(139,221,218,.65)";c.fillText(state.agentVersion?"AGENT "+state.agentVersion:"AGENT NOT CONNECTED",w-18,h-34);
+ c.textAlign="left";c.fillStyle="rgba(139,221,218,.45)";c.font="700 7px ui-monospace,Consolas,monospace";c.fillText("LIQUIDITY · MOMENTUM · BUY PRESSURE · VERIFIED ROUTES",18,22);
+ c.textAlign="right";c.fillText("LIVE FIELD / INTERACTIVE",w-18,22);
+}
+function animateNexus(now){if(document.hidden){nexusFrame=0;return;}if(now-nexusLastFrame>=33){drawNexusFrame(now);nexusLastFrame=now;}nexusFrame=requestAnimationFrame(animateNexus);}
+function initNexusExperience(){
+ const canvas=$("nexusCanvas");if(!canvas)return;nexusCtx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!nexusCtx)return;
+ canvas.addEventListener("pointermove",e=>{const r=canvas.getBoundingClientRect();nexusPointer.x=e.clientX-r.left;nexusPointer.y=e.clientY-r.top;nexusPointer.inside=true;},{passive:true});
+ canvas.addEventListener("pointerleave",()=>{nexusPointer.inside=false;},{passive:true});
+ canvas.addEventListener("click",e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+  const node=nexusPositions(r.width,r.height).map(p=>({...p,d:Math.hypot(p.x-x,p.y-y)})).sort((a,b)=>a.d-b.d)[0];
+  if(node&&node.d<46){selectBuyTarget(node.target);setText("nexusCommand",node.target+" · MANUAL ENTRY STAGED · NO ORDER SUBMITTED");}
+ });
+ drawNexusFrame(performance.now());if(!reducedLiquidityMotion()&&!document.hidden&&!nexusFrame)nexusFrame=requestAnimationFrame(animateNexus);
+ window.addEventListener("resize",()=>drawNexusFrame(performance.now()),{passive:true});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){if(nexusFrame)cancelAnimationFrame(nexusFrame);nexusFrame=0;}else{drawNexusFrame(performance.now());if(!reducedLiquidityMotion()&&!nexusFrame)nexusFrame=requestAnimationFrame(animateNexus);}});
+}
+function renderCashoutStage(){
+ const panel=$("cashoutStagePanel");if(!panel)return;
+ const status=state.cashoutStatus||"IDLE",stage=state.cashoutStage||"IDLE",error=state.cashoutError;
+ const labels={IDLE:["CASH OUT · STANDBY","READY","Local signer ready for an explicit full-position sale."],QUEUED:["CASH OUT · QUEUED","WAITING","Autopilot has stopped. Waiting for the safe quote/read operation to release the signer."],RUNNING:["CASH OUT · IN PROGRESS",stage.replaceAll("_"," "),"Signer is executing this stage; do not send a duplicate request."],CONFIRMED:["CASH OUT · CONFIRMED","SOLD","Receipt and wallet deltas were verified. Autopilot remains OFF."],FAILED:["CASH OUT · FAILED","BLOCKED",error||"Sale did not complete; tracked position retained."],BLOCKED:["CASH OUT · BLOCKED","REVIEW",error||"Request stopped by a safety lock."],CANCELLED:["CASH OUT · CANCELLED",stage==="POSITION_CHANGED"?"POSITION CHANGED":"CANCELLED",error||"Position was already closed."]};
+ const view=labels[status]||labels.IDLE;setText("cashoutStageTitle",view[0]);setText("cashoutStageBadge",view[1]);setText("cashoutStageDetail",error||view[2]);
+ const led=$("cashoutLed");if(led)led.className="cashout-led "+(status==="CONFIRMED"?"good":status==="FAILED"||status==="BLOCKED"?"bad":status==="RUNNING"||status==="QUEUED"?"live":"");
+ if(panel)panel.dataset.status=status.toLowerCase();
+ const fill=$("cashoutStageTrack")&&$("cashoutStageTrack").querySelector("i");
+ const progress={IDLE:0,POSITION_CHANGED:0,POSITION_ALREADY_CLOSED:0,QUEUED:8,VERIFY_ROUTERS:15,DISCOVER_REVERSE_ROUTE:28,FINAL_ROUTE_QUOTE:38,ROUTE_FALLBACK:42,EXACT_TOKEN_APPROVAL:52,TRANSFER_TAX_SIMULATION:66,LOCAL_SWAP_SIMULATION:78,BROADCAST_AND_RECEIPT:90,VERIFY_WALLET_DELTAS:96,COMPLETE:100,CONFIRMED:100,FAILED:100,BLOCKED:100};
+ if(fill)fill.style.width=(progress[stage]??progress[status]??18)+"%";
+ setText("nexusVersion",state.agentVersion?"LOCAL AGENT "+state.agentVersion:"LOCAL AGENT OFFLINE");
+ setText("nexusCommand",state.position?state.position.target+" POSITION · "+(state.exitStatus&&state.exitStatus.estimated_net_pct!==undefined?state.exitStatus.estimated_net_pct+"% NET":"EXIT VALUATION"):state.selectedBuyTarget?state.selectedBuyTarget+" · MANUAL ENTRY STAGED":"SELECT A NODE · MANUAL ENTRY STAGING ONLY");
 }
 function renderAutonomyBoard(){
  const root=$("intelRows");if(!root)return;
@@ -942,6 +1443,9 @@ function renderAutoPanel(){
   return c&&c.autoEligible&&Number(c.quoteOut)>0&&Number(qa==="WPLS"?state.availableQuoteBalance:state.balances[qa])>0&&Date.now()-Number(state.marketScanAt||0)<=60000;
  });
  const mode=String(reg.mode||"CALIBRATING");
+ const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.1.1 build. Trading controls remain locked until they match.");}
+ renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
  setText("regimeReason",String(reg.reason||"Learning live market conditions.")+" · "+Number(reg.sampleCount||0)+" samples");
@@ -952,13 +1456,15 @@ function renderAutoPanel(){
  setText("allocationBadge",mode==="LOW_VOLUME"?"18% MICRO TICKET":(state.currentEntryPct||90)+"% · 90% CAP");
  for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
- if(status){status.textContent=state.autoBusy?(state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
+ if(status){status.textContent=!backendVersionOk&&state.localMode?"BACKEND VERSION MISMATCH":state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
   state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
-  freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.autoArmed?"armed":"";}
- if(start)start.disabled=state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
+  freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=!backendVersionOk&&state.localMode||state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
+ if(start)start.disabled=!backendVersionOk||state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
- if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ const cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"].includes(state.busyReason);
+ if(cashOut){cashOut.disabled=!backendVersionOk||!state.localMode||!state.position||state.positionBalanceMismatch||(state.autoBusy&&!cashoutQueueAllowed)||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+  cashOut.textContent=state.cashoutRequested?"Cash Out queued…":state.cashoutStatus==="RUNNING"?"Cash Out in progress…":"Cash out position";}
  const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
  const saveProfileButton=$("saveStrategyBtn"),resetProfileButton=$("resetStrategyBtn");
  if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
@@ -999,6 +1505,7 @@ function renderAutoPanel(){
   if(x)lines.push("Latest estimate: "+(netValue===null?"net quote unavailable":fmtQty(netValue,4)+" "+quoteAsset)+" · estimated net P/L "+(profit===null?"unavailable":fmtQty(profit,4)+" "+quoteAsset)+" ("+(pct===null?"n/a":pct.toFixed(3)+"%")+")");
   else lines.push("LIVE QUOTE: no successful full reverse-route Quoter valuation reported yet.");
   if(x)lines.push("Gas: entry "+String(x.entry_gas_quote||"unavailable")+" "+quoteAsset+" · exit estimate "+String(x.estimated_exit_gas_quote||"unavailable")+" "+quoteAsset+" · PLS gas reserve untouched.");
+  if(x&&x.peak_net_return_bps!==undefined&&x.peak_net_return_bps!==null)lines.push("Profit trail: net peak +"+(Number(x.peak_net_return_bps)/100).toFixed(2)+"% · 1.00% giveback trigger after +3.00% peak · "+(x.trailing_profit_triggered?"TRIGGERED":"watching")+" · +1.50% net lock floor.");
   if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
   if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · proceeds return to "+quoteAsset+".");
   if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
@@ -1229,6 +1736,7 @@ function renderPools(){
 }
 function renderAll(){
  const all=TRADE_TARGETS.map(t=>renderPair(t)).filter(Boolean);
+ renderLiquidityVials();
  setText("statUpdated",state.updatedAt?new Date(state.updatedAt).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"—");
  setText("statFeedAge",state.updatedAt?"Updated "+Math.max(0,Math.round((Date.now()-state.updatedAt)/1000))+"s ago":"Waiting for first response");
  const verifiedCount=Object.values(state.verified).filter(x=>x&&x.ok&&x.checkedAt>Date.now()-1800000).length;
@@ -1319,9 +1827,12 @@ function applyAgentStatus(data){
  state.routeGraph=data.routeGraph||null;state.routeToleranceUsd=String(data.routeToleranceUsd||"0.05");
  state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
- state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;
+ state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.cashoutRequested=!!data.cashoutRequested;
+ state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;state.cashoutRequestedEntryTx=data.cashoutRequestedEntryTx||null;
+ state.pulsexV1Verified=!!data.pulsexV1Verified;state.pulsexV1Error=data.pulsexV1Error||null;
+ state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
   state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
-  state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);
+  state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);state.marketFeedDurationMs=Number(data.marketFeedDurationMs||0);
   state.marketScanError=data.marketScanError||null;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,quoteAsset:data.position.quote_asset||"PCOCK",amountRaw:String(data.position.amount_raw),
   costQuoteRaw:String(data.position.cost_raw),costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
@@ -1515,6 +2026,7 @@ function selectBuyTarget(target){
  state.selectedBuyTarget=target;renderCockpitControls();
 }
 async function forceBuySelected(){
+ if(state.agentVersion!==HUNTER_X_BUILD_VERSION){setText("walletError","Manual entry locked: local agent "+String(state.agentVersion||"unknown")+" does not match dashboard "+HUNTER_X_BUILD_VERSION+". Relaunch the new pinned build.");return;}
  const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;
  if(!target){setText("walletError","Choose an asset tile first. Autopilot does not need a manual asset selection.");return;}
  if(!state.localMode||!state.address){setText("walletError","Local signer is not connected.");return;}
@@ -1551,26 +2063,30 @@ async function reconcilePartialSale(){
 }
 async function cashOutPosition(){
  const p=state.position;
- if(!state.localMode||!p){setText("walletError","No tracked open position is available for cash out.");return;}
- if(state.autoBusy){setText("walletError","The trading engine is busy. Try Cash out again when the current cycle finishes.");return;}
- const qa=p.quoteAsset||"PCOCK";
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh verified reverse Liberty V3 route and maximum "+slippagePctText(state.slippageBps)+" slippage. Proceeds will return in "+qa+" (not necessarily PCOCK).\n\nEntry/exit gas is deducted only when quote conversion is available. Autopilot remains OFF after cash out.";
+ if(state.agentVersion!==HUNTER_X_BUILD_VERSION){setText("walletError","Cash Out locked: local agent version "+String(state.agentVersion||"unknown")+" does not match dashboard "+HUNTER_X_BUILD_VERSION+". Close the old signer terminal and launch the new pinned build.");return;}
+ if(!state.localMode||!p){setText("walletError","No tracked open position is available for Cash Out.");return;}
+ if(state.cashoutRequested||state.cashoutStatus==="RUNNING"){setText("walletError","Cash Out is already queued or running with the local signer.");return;}
+ const qa=p.quoteAsset||"WPLS",willQueue=state.autoBusy;
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" profit target and may realize a loss. The local signer checks Liberty V3, PulseX v1/v2 fee-on-transfer-safe routing and Umbra ExecuteSim, then selects a fresh verified reverse route with "+slippagePctText(state.slippageBps)+" maximum slippage. Proceeds return in "+qa+".\n\n"+(willQueue?"Autopilot stops now. Cash Out queues behind the current safe operation, including POSITION_EXIT_QUOTE. It cannot interrupt a pending or uncertain transaction.":"Autopilot remains OFF after Cash Out.")+"\n\nFee-on-transfer routes must pass read-only output simulation before a sell is signed.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
- setText("walletError","Manual cash out in progress · local signer is quoting and preparing the full-position sale.");
+ setText("walletError",willQueue?"CASH OUT QUEUED · waiting for safe signer release…":"CASH OUT · verifying routes and simulating full-position sell…");
  try{
   const result=await localApi("/cashout","POST");
   if(result.status)applyAgentStatus(result.status);
   await refreshLocalAgent();
-  log("Manual cash out completed · position closed · autopilot remains OFF.","good");
+  if(result.queued){
+   setText("walletError","CASH OUT QUEUED · local signer will start after the current safe operation. Autopilot is OFF.");
+   log("Manual Cash Out queued · no sell has been broadcast yet.","warn");
+  }else{
+   log("Manual Cash Out API reports receipt-verified sale · review the position and transaction report.","good");
+   setText("walletError","");
+  }
  }catch(e){
-  const msg=String(e.message||e).slice(0,180);
-  setText("walletError",msg);
-  log("Manual cash out failed · "+msg,"bad");
+  const msg=String(e.message||e).slice(0,240);setText("walletError",msg);
+  log("Manual Cash Out failed · "+msg,"bad");
   await refreshLocalAgent();
- }finally{
-  renderAutoPanel();
- }
+ }finally{renderAutoPanel();}
 }
 async function quoteSellState(metric,position){
  const qty=BigInt(position.amountRaw);
@@ -1714,6 +2230,7 @@ function buildChatReport(s,profile,browserMarkets){
  const entryFees=Array.isArray(entryRoute.fees)?entryRoute.fees.join(","):(p&&p.fee!==undefined?String(p.fee):"n/a");
  const entryPools=Array.isArray(entryRoute.pairs)?entryRoute.pairs.join(","):(p&&p.pair||"n/a");
  const entryTx=p&&(p.entry_tx||p.entryTx)||"n/a";
+ const entryRegime=p&&p.entry_regime||"UNKNOWN",entryPct=p&&p.entry_pct!==undefined?p.entry_pct:"n/a";
  const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
  const exitFees=Array.isArray(exitRoute.fees)?exitRoute.fees.join(","):"n/a";
  const exitPools=Array.isArray(exitRoute.pairs)?exitRoute.pairs.join(","):"n/a";
@@ -1772,19 +2289,20 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.12.0 ===",
+  "=== HUNTER X CHAT REPORT v2.1.1 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
-   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
+   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | PULSEX_V1="+(s.pulsexV1Verified?"OK":"NO")+" | PULSEX_V2="+(s.pulsexV2Verified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
-   " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE"),
+   " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE")+
+   " | CASHOUT_QUEUED="+!!s.cashoutRequested+" | CASHOUT_STATUS="+clean(s.cashoutStatus,16)+" | CASHOUT_STAGE="+clean(s.cashoutStage,28)+" | CASHOUT_ERROR="+clean(s.cashoutError,120),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
   "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
    " age="+age(s.updatedAt)+" elapsed="+age(s.startedAt||s.agentStartedAt)+
    " lastCycle="+stamp(s.lastCycleAt)+" marketScan="+stamp(s.marketScanAt)+
-   " marketAge="+age(s.marketScanAt)+" scanActive="+!!s.marketScanActive+" scanDurationMs="+clean(s.marketScanDurationMs,12)+" scanError="+clean(s.marketScanError,90)+" historyPools="+clean(s.marketHistoryPools,12)+
+   " marketAge="+age(s.marketScanAt)+" scanActive="+!!s.marketScanActive+" scanDurationMs="+clean(s.marketScanDurationMs,12)+" feedMs="+clean(s.marketFeedDurationMs,12)+" scanError="+clean(s.marketScanError,90)+" historyPools="+clean(s.marketHistoryPools,12)+
    " historySamples="+clean(s.marketHistorySamples,12)+" historySaved="+stamp(s.marketHistorySavedAt),
   "BALANCES PCOCK="+num(bal.PCOCK,6)+" PDAI="+num(bal.PDAI,6)+" WPLS="+num(bal.WPLS,6)+
    " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
@@ -1804,6 +2322,7 @@ function buildChatReport(s,profile,browserMarkets){
    " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s pairHistory="+clean(s.regimePairHistoryPools,8)+" pools/"+clean(s.regimePairHistorySamples,12)+" samples",
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
    " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
+   " entryRegime="+clean(entryRegime,20)+" entryPct="+clean(entryPct,8)+
    " openedAt="+stamp(positionOpened)+" entryTx="+clean(entryTx,72)+
     " entryGasQuoteRaw="+clean(p.entry_gas_quote_raw,40)+" entryGasBasis="+clean(p.entry_gas_quote_basis,50)+
     " flatRoundtripLossBps="+clean(p.flat_roundtrip_loss_bps,12)+
@@ -1820,7 +2339,9 @@ function buildChatReport(s,profile,browserMarkets){
    " netAfterGas="+clean(x.net_after_gas_quote,34)+
    " required="+clean(x.required_quote,34)+
    " estProfit="+clean(x.estimated_profit_quote,28)+" "+clean(x.quote_asset||quoteAsset,8)+
-   " netPct="+clean(x.estimated_net_pct,16)+"% gasReady="+clean(x.gas_conversion_ready,8)+" type="+clean(x.quote_type,72)+
+   " netPct="+clean(x.estimated_net_pct,16)+"% gasReady="+clean(x.gas_conversion_ready,8)+
+   " peakNetReturnBps="+clean(x.peak_net_return_bps,12)+" trailingProfitTriggered="+!!x.trailing_profit_triggered+
+   " exitReason="+clean(x.exit_reason,48)+" type="+clean(x.quote_type,72)+
    " route="+clean(x.route_name,60)+" path="+clean(exitTokens,45)+
    " fees="+clean(exitFees,25)+" pools="+clean(exitPools,120):"none"),
   "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
@@ -1935,6 +2456,7 @@ function persistMarketHistory(){
  catch(e){setText("footerStatus","Market history storage full; current-session monitoring continues.");}
 }
 async function boot(){
+ initNexusExperience();
  loadStrategy();
  loadMarketHistory();
  loadPosition();
@@ -1945,7 +2467,7 @@ async function boot(){
  }catch(e){}
  pollMarkets();
  setInterval(pollMarkets,PAIR_POLL_MS);
- setInterval(()=>{if(state.autoArmed)refreshLocalAgent();},PAIR_POLL_MS);
+ setInterval(()=>{if(state.autoArmed||state.autoBusy||state.cashoutRequested)refreshLocalAgent();},PAIR_POLL_MS);
  try{
   const chain=await publicRpc("eth_chainId",[]);
   state.lastRpcOk=Number(fromHex(chain))===CHAIN;
