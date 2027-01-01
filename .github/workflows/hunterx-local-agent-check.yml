@@ -43,7 +43,7 @@ jobs:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
           for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"',
-            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'HUNTER_X_BUILD_VERSION="2.1.4"', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.1.4', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'state.positionBalanceRaw=data.positionBalanceRaw', 'entryMarketSnapshot:data.position.entry_market_snapshot', 'operative_target_bps', 'operative_exit_mode', 'ENTRY_MARKET=', 'CASHOUT_RESULT=', 'activeTarget', '30-minute hold policy', 'Adaptive market signal', 'OPERATIVE EXIT RULE:', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'id="metalLedger"', 'id="portfolioTotalUsd"', 'id="portfolioHoldingRows"', 'id="tradeLedgerRows"', 'id="tradeLedgerCanvas"', 'function walletUsdMarks(s=state)', 'function renderPortfolioLedger()', 'function drawTradeLedgerGraph(now=0)', 'HUNTER_X_BUILD_VERSION="2.2.0"', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.2.0', 'maxChars=18000', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'state.positionBalanceRaw=data.positionBalanceRaw', 'entryMarketSnapshot:data.position.entry_market_snapshot', 'operative_target_bps', 'operative_exit_mode', 'ENTRY_MARKET=', 'CASHOUT_RESULT=', 'PORTFOLIO_USD total=', 'WALLET_USD_HOLDINGS=', 'TRADE_LEDGER count=', 'TRADE_ROWS_BEGIN', 'activeTarget', '30-minute hold policy', 'Adaptive market signal', 'OPERATIVE EXIT RULE:', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -54,10 +54,11 @@ jobs:
           const vm = require("vm");
           const assert = require("assert");
           const source = fs.readFileSync("/tmp/hunterx-dashboard.js", "utf8");
+          const helperStart = source.indexOf("const PORTFOLIO_ASSETS=");
           const start = source.indexOf("function buildChatReport(s,profile,browserMarkets){");
           const end = source.indexOf("\nfunction loadMarketHistory()", start);
-          assert(start >= 0 && end > start, "chat report and copy functions must be extractable");
-          const code = source.slice(start, end) + "\nglobalThis.copyReport = copySnapshot; globalThis.buildReport = buildChatReport;";
+          assert(helperStart >= 0 && start > helperStart && end > start, "wallet valuation, chat report and copy functions must be extractable");
+          const code = source.slice(helperStart, start) + source.slice(start, end) + "\nglobalThis.copyReport = copySnapshot; globalThis.buildReport = buildChatReport;";
           const makeElements = () => ({
             snapshotBtn: { textContent: "Copy chat report", disabled: false },
             snapshotFallbackWrap: { style: { display: "none" } },
@@ -84,12 +85,26 @@ jobs:
             lastTrade: { side: "CASH_OUT", target: "PNS", quote_asset: "PCOCK", received_quote: "3260.9639",
               realized_quote_profit: "-19.5952", realized_net_quote_profit: "-24.125", tx: "0xabc",
               entry_regime: "LOW_VOLUME", entry_pct: 18, entry_trigger: "AUTOPILOT", entry_autopilot_armed: true,
-              entry_agent_version: "2.1.4", entry_audit_version: 1, entry_quote_inventory_raw: "555",
+              entry_agent_version: "2.2.0", entry_audit_version: 1, entry_quote_inventory_raw: "555",
               entry_gas_quote_raw: "66", entry_gas_pls_raw: "77", entry_gas_quote_basis: "ENTRY_TIME_QUOTE_CONVERSION",
               entry_tx: "0xentrycash", entry_market_snapshot: { dexId: "liberty-swap", pairAddress: "0xentrypool", liquidity: "60000", volume5m: "220", buys: 8, sells: 2, r1: "1.1", r5: "2.2", r15: "3.3", pressure: "0.8", rankScore: "0.9", signal: "BUILD" },
               entry_route: { tokens: ["WPLS", "PCOCK", "PNS"], pairs: ["0xbridge", "0xentrypool"], fees: [2500, 2500] } },
             exitStatus: { estimated_net_pct: "-0.597", target: "PNS", quote_asset: "PCOCK",
               gas_conversion_ready: false, net_after_gas_quote: "unavailable", estimated_profit_quote: "unavailable" },
+            walletUsdPrices: { PLS: { priceUsd: "0.000005", updatedAt: Date.now()/1000, dexId: "liberty-swap", pool: "0xpls" },
+              WPLS: { priceUsd: "0.000005", updatedAt: Date.now()/1000, dexId: "liberty-swap", pool: "0xpls" },
+              PNS: { priceUsd: "0.001", updatedAt: Date.now()/1000, dexId: "liberty-swap", pool: "0xpns" } },
+            plsUsd: "0.000005", plsUsdUpdatedAt: Date.now()/1000, plsBalance: 1000000,
+            tradeHistoryTotalCount: 1, tradeHistoryCountExact: true, tradeHistoryTrackingSince: Date.now()/1000-3600,
+            tradeHistoryTotalsByQuote: { WPLS: { count: 1, gross: "12", net: "10", usdNet: "0.00005", usdPricedCount: 1 } },
+            tradeHistoryRecords: [{ wallet: "0xabc", recorded_at: Date.now()/1000-20, trade: {
+              trade_number: 1, side: "CASH_OUT", target: "PNS", quote_asset: "WPLS",
+              sold_amount: "1000", spent_quote: "3000", realized_quote_profit: "12",
+              realized_net_quote_profit: "10", realized_net_profit_usd: "0.00005",
+              quote_usd_price_status: "FRESH", entry_regime: "NORMAL", entry_pct: 90,
+              entry_route: { tokens: ["WPLS", "PCOCK", "PNS"] }, route: { tokens: ["PNS", "WPLS"] },
+              entry_tx: "0xentry", tx: "0xsale", settlement_asset: "WPLS"
+            } }],
             marketScanAt: Date.now(), startedAt: Date.now() - 60000, updatedAt: Date.now(), marketHistoryPools: 4, marketHistorySamples: 120, marketHistorySavedAt: Date.now() - 30000, marketCandidates: [{ target: "DEX", routeName: "PCOCK -> DEX",
               autoEligible: true, liquidity: "130187", volume5m: "559", r1: 0.07, r5: 2.1,
               rankScore: "0.657", pairAddress: "0x55ad0000000000000000000000000000000080ce" }],
@@ -110,6 +125,7 @@ jobs:
                 volume5m: 559, buys: 2, sells: 9, r1: 0.07, r5: 2.1,
                 pair: { pairAddress: "0x55ad0000000000000000000000000000000080ce" } } : null,
               $(id) { return elements[id]; },
+              num(value) { const n=Number(value); return Number.isFinite(n)?n:null; },
               setText(id, value) { elements[id].textContent = value; },
               log() {},
               navigator: { clipboard: { writeText: async value => {
@@ -121,7 +137,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v2.1.4"));
+            assert(report.includes("HUNTER X CHAT REPORT v2.2.0"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -133,13 +149,18 @@ jobs:
             assert(report.includes("routeGraph=UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT toleranceUsd=0.05"), "multi-DEX route graph and five-cent tolerance must be explicit");
             assert(report.includes("=== END HUNTER X CHAT REPORT ==="), "report end marker must survive trimming");
             assert(report.includes("LAST_TRADE=CASH_OUT PNS"));
+            assert(report.includes("PORTFOLIO_USD total="), "marked wallet equity must be reported");
+            assert(report.includes("HOLDING_USD PLS"), "per-asset USD marks must be reported");
+            assert(report.includes("TRADE_LEDGER count=1 exact=true"), "the exact completed round-trip count must be reported");
+            assert(report.includes("TRADE[1]"), "retained completed trades must be listed");
+            assert(report.includes("netUSD=0.00005"), "execution-time USD trade PnL must be reported");
             assert(report.includes("LAST_TRADE_ENTRY_AUDIT=regime=LOW_VOLUME pct=18"), "closed trade entry metadata must survive without an open position");
             assert(report.includes("entryRoute=WPLS>PCOCK>PNS entryPairs=0xbridge,0xentrypool"), "closed trade entry route must remain distinguishable from the exit route");
             assert(report.includes("ENTRY_MARKET=liberty-swap pool=0xentrypool"), "closed trade entry-market provenance must remain in the report");
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
             assert(report.includes("3260.9639"));
             assert(report.includes("EXIT ceiling=+1.50% active=+1.50%"), "basis points must display as profit percent, not gross percentage");
-            assert(report.length <= 7200, "chat report must fit the configured paste limit");
+            assert(report.length <= 18000, "chat report must fit the configured paste limit");
             const lengthMatch = report.match(/REPORT_CHARS=(\d+)\n=== END HUNTER X CHAT REPORT ===$/);
             assert(lengthMatch && Number(lengthMatch[1]) === report.length,
               "report must include an exact self-reported character count");
@@ -162,7 +183,7 @@ jobs:
             const auditedPositionReport = context.buildReport({...state, positionBalanceRaw: "123456", positionShortfall: "0", position: {
               target: "PCOCK", amountRaw: "100", costQuoteRaw: "200", openedAt: Date.now(), entryTx: "0xnew",
               entryRegime: "NORMAL", entryPct: 90, entryTrigger: "AUTOPILOT", entryAutopilotArmed: true,
-              entryAgentVersion: "2.1.4", entryAuditVersion: 1, entryQuoteInventoryRaw: "222",
+              entryAgentVersion: "2.2.0", entryAuditVersion: 1, entryQuoteInventoryRaw: "222",
               entryGasQuoteRaw: "333", entryGasPlsRaw: "444", entryGasQuoteBasis: "ENTRY_TIME_QUOTE_CONVERSION",
               flatRoundtripLossBps: 121, entryMarketSnapshot: { dexId: "pulsex", pairAddress: "0xpool", liquidity: "50000", volume5m: "200", r1: "1", r5: "2", r15: "3", pressure: "0.7", rankScore: "0.84", signal: "BUILD" },
               route: { tokens: ["WPLS", "PCOCK"], fees: [2500], pairs: ["0xpool"] }
@@ -186,7 +207,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v2.1.4"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v2.2.0"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -272,7 +293,7 @@ jobs:
           assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
           assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
           assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
-          assert h.AGENT_VERSION == "2.1.4"
+          assert h.AGENT_VERSION == "2.2.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
