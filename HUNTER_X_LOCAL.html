@@ -725,9 +725,8 @@ function loadPosition(){
 }
 function bestRouteCandidate(target){
  if(Date.now()-Number(state.marketScanAt||0)>60000)return null;
- const rows=state.marketCandidates.filter(x=>(!target||x.target===target)&&x.routeName&&Number(x.quoteOut)>0&&
-  Number(x.liquidity)>=strategy.minLiquidity&&Number(x.volume5m)>0&&Number(x.txns)>=1&&
-  Number(x.volume5m)/Number(x.liquidity)*100>=strategy.minTurnoverPct);
+ const rows=state.marketCandidates.filter(x=>(!target||x.target===target)&&x.routeName&&x.autoEligible&&Number(x.quoteOut)>0&&
+  Number(state.balances[x.quoteAsset||QUOTE_ASSET_FOR_TARGET(x.target)])>0);
  return rows.sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0]||null;
 }
 function chooseLeader(){
@@ -1504,17 +1503,16 @@ async function forceBuySelected(){
  if(state.position){setText("walletError","A tracked position is already open. Cash it out or let its exit complete first.");return;}
  if(state.txOutcomeUncertain||state.pendingTxHash){setText("walletError","Force Buy is locked until the pending transaction is reconciled.");return;}
  if(state.autoBusy){setText("walletError","The signer is busy. Wait for its current quote or transaction to finish.");return;}
- const candidate=bestRouteCandidate(target),metric=bestMetric(target),verified=metric&&state.verified[metric.key];
- if(!candidate&&!(metric&&verified&&verified.ok&&metric.eligible&&metric.turnover*100>=strategy.minTurnoverPct)){
-  setText("walletError",target+" has no fresh signer-verified direct or PCOCK→WPLS→target route passing liquidity, activity and factory checks.");return;
- }
- const routeLabel=candidate?candidate.routeName:"direct "+target+"/PCOCK";
- const message="FORCE BUY "+target+" NOW?\n\nThe local signer will spend 90% of available PCOCK. Current route candidate: "+routeLabel+". It independently compares fresh Quoter output for direct PCOCK and PCOCK→WPLS→"+target+" paths, verifies every pool and fee tier, and rechecks the protected reserve, liquidity, activity and "+slippagePctText(state.slippageBps)+" slippage cap immediately before signing.\n\nForce Buy bypasses relative ranking only; it does not bypass route or safety checks. The trade can lose money. Continue?";
+ const candidate=bestRouteCandidate(target),quoteAsset=QUOTE_ASSET_FOR_TARGET(target);
+ if(!candidate){setText("walletError",target+" has no fresh signer-verified "+quoteAsset+" route that is auto-eligible in the current regime.");return;}
+ const pct=Number(state.currentEntryPct||90),available=Number(state.balances[quoteAsset]||0);
+ if(!(available>0)){setText("walletError","No "+quoteAsset+" trading inventory is available. Native PLS remains gas-only.");return;}
+ const message="FORCE BUY "+target+" NOW?\n\nThe local signer will use "+pct+"% of available "+quoteAsset+" (current market regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+"). Route: "+candidate.routeName+". It will verify every pool, quote the reverse route, estimate entry/exit approvals and swap gas in "+quoteAsset+", preserve the 250,000 PLS gas reserve, and re-quote immediately before signing.\n\nOnly one tracked position can be open. Force Buy bypasses relative ranking only; it does not bypass safety or profitability gates. A loss is possible. Continue?";
  if(!window.confirm(message))return;
  const button=$("forceBuyBtn");if(button)button.disabled=true;
- setText("forceBuyHint","FORCE BUY REQUESTED · local signer is comparing direct and WPLS routes and rechecking the complete quote.");
+ setText("forceBuyHint","FORCE BUY REQUESTED · local signer is rechecking entry, reverse route and gas estimates.");
  try{const result=await localApi("/force-buy","POST",{target});if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
-  log("Force Buy "+target+" accepted by local signer · best fresh verified route selected.","good");setText("walletError","");
+  log("Force Buy "+target+" accepted · "+quoteAsset+" quote lane · "+candidate.routeName,"good");setText("walletError","");
  }catch(e){const msg=String(e.message||e).slice(0,200);setText("walletError",msg);setText("forceBuyHint","ORDER NOT CONFIRMED · "+msg);
   log("Force Buy "+target+" rejected or unresolved · "+msg,"bad");await refreshLocalAgent();
  }finally{renderAutoPanel();}
