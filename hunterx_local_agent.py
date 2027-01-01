@@ -1755,7 +1755,7 @@ class Engine:
    quote=str(trade.get("quote_asset") or "WPLS")
    price_row=getattr(self,"wallet_usd_prices",{}).get(quote,{})
    if quote=="WPLS":
-    quote_usd=self.pls_usd_price
+    quote_usd=getattr(self,"pls_usd_price",None)
     price_at=float(getattr(self,"pls_usd_price_updated_at",0) or 0)
     basis="WPLS/PLS spot proxy"
    else:
@@ -2392,6 +2392,7 @@ class Engine:
    if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
   gross_profit=received-cost
   self.last_trade={"side":"SELL","target":target,"quote_asset":quote_asset,"tx":tx,
+   "sold_amount":units(amount,self.decimals_for(target)),"spent_quote":units(cost,self.decimals_for(quote_asset)),
    "settlement_asset":"PLS" if native_output else quote_asset,
    "received_quote":units(received,self.decimals_for(quote_asset)),
    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
@@ -2571,6 +2572,7 @@ class Engine:
    net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
     if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
    self.last_trade={"side":"CASH_OUT","target":target,"quote_asset":quote_asset,"tx":tx,
+    "sold_amount":units(amount,self.decimals_for(target)),"spent_quote":units(cost,self.decimals_for(quote_asset)),
     "settlement_asset":"PLS" if native_output else quote_asset,
     "received_quote":units(received,self.decimals_for(quote_asset)),
     "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
