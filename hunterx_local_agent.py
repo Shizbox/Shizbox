@@ -1196,6 +1196,10 @@ class Engine:
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
     "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"PCOCK","routeQuoteAssets":["PCOCK","WPLS"],
     "marketModelVersion":"2.0","marketHistorySeconds":1800,
+    "marketHistoryPools":len(self.history),
+    "marketHistorySamples":sum(len(rows) for rows in self.history.values()),
+    "marketHistorySavedAt":self.history_saved_at,
+    "marketCandidatesCount":len(self.market_board),
     "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,
     "marketCandidates":self.market_board,"marketScanAt":self.market_board_at,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
