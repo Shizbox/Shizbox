@@ -1,27 +1,31 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/0f0340059e44ab44ecd2d414964161fe07fffde3/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/0f0340059e44ab44ecd2d414964161fe07fffde3/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/0f0340059e44ab44ecd2d414964161fe07fffde3/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/0f0340059e44ab44ecd2d414964161fe07fffde3/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/f7b2bdcaf1b5f190aefffc48005da3850d531277/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/f7b2bdcaf1b5f190aefffc48005da3850d531277/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/f7b2bdcaf1b5f190aefffc48005da3850d531277/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/f7b2bdcaf1b5f190aefffc48005da3850d531277/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 2.0.1 - LIQUID GLASS AUTOPILOT
+echo       HUNTER X 2.1.0 - NEXUS COCKPIT / TAX-AWARE CASH OUT
 echo ==========================================
 echo.
-echo This installs the HUNTER X 2.0.1 local trading process.
+echo This installs the HUNTER X 2.1.0 local trading process.
+echo NEXUS cockpit: animated interactive five-node orbital market field; node clicks only stage manual selection and never submit a trade.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
-echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges the best market with native PLS routes across PulseX, 9mm and other supported DEX liquidity.
+echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges native-PLS routes across PulseX, 9mm and other supported DEX liquidity.
+echo PulseX v2 exits require verified Router02/Factory02/pair identity and exact allowance; transfer-tax output is found by read-only eth_call simulation before the sell is signed.
 echo Native PLS above the 250,000 PLS reserve can fund exact native Umbra swaps; direct Liberty routes wrap only the WPLS shortfall. Reserve protection stays active.
 echo RPC failover: PublicNode, LibertySwap RPC, PulseChain official RPC.
 echo Umbra execution requires full ExecuteSim, exact router/value/minOut validation, and a local eth_call before the signer broadcasts. Non-simulated routes are rejected. Umbra is not externally audited.
 echo Route competition compares net round-trip output after fees, gas, approvals and slippage; a more complex route must improve by at least $0.05 USD. Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets. Normal entries use up to 90% of available PLS/WPLS quote inventory, subject to the 90% aggregate deployment cap. Default profit ceiling +3.00%; adaptive +1.50% to +2.50% targets, with a +1.50% trailing net-profit lock after a +3.00% peak and a 1.00% giveback.
 echo No token is preselected; autopilot ranks five targets. This release still tracks one open position at a time; multi-token concurrent positions are not enabled. The 90% ceiling applies to the single active entry, not 90% per asset.
 echo Existing target-token balances do not block new tracked entries.
-echo Evidence-rich HUNTER X 2.0.1 ChatGPT report is capped at 7,200 characters and records the actual entry regime/allocation and Cash Out queue state; no private keys or provider API credentials are included.
+echo Evidence-rich HUNTER X 2.1.0 ChatGPT report is capped at 7,200 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
-echo Manual Cash Out can queue behind a safe autopilot read/quote cycle; it never interrupts a pending or uncertain transaction. Autopilot cannot arm until a fresh, verified route passes quote inventory, reverse quote, gas conversion and flat-round-trip friction checks.
+echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it is tied to the original position and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification.
+echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
+echo Dashboard and signer must both report version 2.1.0 before Arm, Force Buy or Cash Out can be enabled.
 echo Your wallet key and keystore password are entered only in this terminal's hidden prompts.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
