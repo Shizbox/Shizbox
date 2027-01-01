@@ -2209,8 +2209,11 @@ class Engine:
     format(Decimal(base-10000)/Decimal(100),".2f")+"% → active +"+
     format(Decimal(active-10000)/Decimal(100),".2f")+"%") if hold_seconds is not None else ""
    reason=market_reason+timer_reason
-   self.time_taper_status={"hold_seconds":hold_seconds,"base_target_bps":base,
-    "target_bps":active,"stage":stage}
+   with self.lock:
+    self.active_take_profit_bps=active
+    self.adaptive_target_reason=reason
+    self.time_taper_status={"hold_seconds":hold_seconds,"base_target_bps":base,
+     "target_bps":active,"stage":stage}
    return active,reason
   market=None;reason=""
   try:
