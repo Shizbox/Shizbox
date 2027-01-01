@@ -1,4 +1,4 @@
-# HUNTER X local signer — version 1.8.1
+# HUNTER X local signer — version 1.8.2 (dashboard/report patch; signer 1.8.1)
 
 This local Windows agent signs transactions for a dedicated trading wallet. The web dashboard runs from 127.0.0.1 and does not have access to the wallet key.
 
@@ -22,7 +22,7 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 - The agent does **not** blindly retry when a transaction submission or receipt status is uncertain. It stops and displays the transaction hash for manual reconciliation before re-arming.
 - While a position is open, the local signer generates a fresh Liberty V3 Quoter valuation whenever the dashboard polls status (normally about every 7 seconds). It applies the configured live slippage buffer and reports estimated PCOCK proceeds, estimated PCOCK profit/loss, percentage versus actual entry cost and quote timestamp. These are estimates, not guaranteed fills or profit.
 - The dashboard also displays the agent build version, active RPC endpoint and most recent completed trading-cycle time.
-- **Copy live snapshot** exports a versioned JSON diagnostic object only (wallet/balances, signer state, saved profile, market routes, tracked position, exit quote and recent activity). If clipboard permissions are blocked, only that JSON is selected in a fallback field; it never selects or copies the page text.
+- **Copy chat report** exports a compact plain-text report (hard limit 3,600 characters) with the agent state, public wallet balances, saved profile, target settings, signer-quoted routes, market metrics, open position, last trade, errors and recent events. It is formatted for direct pasting into the ChatGPT message box. If clipboard permission is denied, only the compact report is selected in the fallback field; it never selects the page.
 - **Save signer profile** now sends the visible allocation, deployment cap, minimum liquidity, five-minute turnover, score floor and slippage settings to the local Python agent. The agent validates and persists these values in `%LOCALAPPDATA%\\HunterX\\settings.json`; profile edits are blocked while autopilot is armed or the signer is busy. Browser-only profile changes are no longer presented as live signer settings.
 - A legacy settings file without a schema marker that contains the previously observed 9 bps (0.09%) slippage value is migrated once to the explicitly requested 4 bps (0.04%). New settings writes include a schema marker, so later user-selected slippage values are preserved.
 - The market discovery sample now inspects up to 12 eligible target pools per asset and 8 WPLS/PCOCK bridge pools. This increases the chance of finding a valid Liberty pool below the indexer’s highest-volume pools; it does not relax liquidity, activity, canonical-factory, fee-tier, active-liquidity or full-route Quoter checks.
