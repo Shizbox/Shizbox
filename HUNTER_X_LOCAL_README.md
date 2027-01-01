@@ -18,7 +18,8 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 ## Version 1.9.2 report scope
 
 - Version 1.9.2 is a report/diagnostics improvement over the 1.9.1 RPC-resilience candidate. It does not add new trade venues, WSS execution, Multicall3, cross-DEX graph execution, state overrides, flash loans, or private bundle submission.
-- RPC latency percentiles, block-head skew, WSS delivery and no-trade rejection counts are explicitly labelled NOT_CAPTURED until a later instrumented release measures them. Do not infer zero latency, zero rejects, or a profitable opportunity from missing telemetry.
+- A read-only RPC diagnostic races the four public candidates (PublicNode, LibertySwap, official PulseChain and PulseChainStats) in parallel every 60 seconds. It records per-provider last latency, rolling p50/p95, chain ID, head number/hash, lag, success/error/429/timeout counts and same-height hash conflicts. It does not select or change the signer execution endpoint. Optional keyed endpoints may be added through local environment variables `HUNTERX_DWELLIR_RPC_URL` and `HUNTERX_SWIFTNODES_RPC_URL`; only provider aliases/hostnames are reported. Never place API keys in GitHub or ChatGPT.
+- WSS delivery/reconnect latency and no-trade rejection counts remain NOT_CAPTURED; Multicall3, multi-DEX graph execution, state overrides, flash loans and private bundle submission remain unimplemented. Do not infer zero rejects or profitability from missing telemetry.
 
 ## Runtime resilience and position monitoring
 
