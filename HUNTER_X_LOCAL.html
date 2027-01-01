@@ -1826,7 +1826,7 @@ function applyAgentStatus(data){
  state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.cashoutRequested=!!data.cashoutRequested;
- state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;
+ state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;state.cashoutRequestedEntryTx=data.cashoutRequestedEntryTx||null;
  state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
   state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
   state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);state.marketFeedDurationMs=Number(data.marketFeedDurationMs||0);
