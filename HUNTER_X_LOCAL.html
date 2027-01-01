@@ -2101,7 +2101,8 @@ function buildChatReport(s,profile,browserMarkets){
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
    " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
-   " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE"),
+   " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE")+
+   " | CASHOUT_QUEUED="+!!s.cashoutRequested,
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
   "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
