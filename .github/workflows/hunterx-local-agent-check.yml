@@ -499,8 +499,8 @@ jobs:
           finally:
               h.HISTORY_PATH, h.REGIME_HISTORY_PATH, h.APP_DIR = old_history_path, old_regime_path, old_app_dir
           assert h.TOKENS["WPLS"].lower() == "0xa1077a294dde1b09bb078844df40758a5d0f9a27"
-          assert h.TP_ADAPTIVE_FLOOR_BPS == 10200
-          assert h.TP_ADAPTIVE_MID_BPS == 10300
+          assert h.TP_ADAPTIVE_FLOOR_BPS == 10150
+          assert h.TP_ADAPTIVE_MID_BPS == 10250
           assert h.ADAPTIVE_MARKET_CACHE_SECONDS == 15
           assert "WPLS" not in h.TRADE_TARGETS
           assert all(h.quote_asset_for_target(target)=="WPLS" for target in h.TRADE_TARGETS)
@@ -574,8 +574,9 @@ jobs:
           adaptive.log = lambda *_args: None
           adaptive.market_pool_eligible = lambda _row: True
           adaptive.pair_rows = lambda _target: [{
-              "pairAddress": "target-pool", "turnover": __import__("decimal").Decimal("0.006"),
-              "r1": 1.5, "r5": 1.0, "pressure": __import__("decimal").Decimal("0.67")
+              "pairAddress": "target-pool", "priceUsd":"1", "liquidity":__import__("decimal").Decimal("30000"),
+              "turnover": __import__("decimal").Decimal("0.006"), "r1": 1.5, "r5": 1.0,
+              "r15":1.0, "acceleration":0.5, "pressure": __import__("decimal").Decimal("0.67")
           }]
           adaptive.active_take_profit_bps = 10500
           adaptive.adaptive_target_reason = ""
@@ -583,18 +584,20 @@ jobs:
           assert strong_bps == 10500
           adaptive.adaptive_market_cache = {"at": 0, "target": None}
           adaptive.pair_rows = lambda _target: [{
-              "pairAddress": "target-pool", "turnover": __import__("decimal").Decimal("0.0038"),
-              "r1": 1.0, "r5": 0.0, "pressure": __import__("decimal").Decimal("0.65")
+              "pairAddress": "target-pool", "priceUsd":"1", "liquidity":__import__("decimal").Decimal("30000"),
+              "turnover": __import__("decimal").Decimal("0.0038"), "r1": 1.0, "r5": 0.0,
+              "r15":0.0, "acceleration":0.0, "pressure": __import__("decimal").Decimal("0.65")
           }]
           medium_bps, _ = adaptive.adaptive_exit_target("HEX")
-          assert medium_bps == 10300
+          assert medium_bps == 10250
           adaptive.adaptive_market_cache = {"at": 0, "target": None}
           adaptive.pair_rows = lambda _target: [{
-              "pairAddress": "target-pool", "turnover": __import__("decimal").Decimal("0.0005"),
-              "r1": -0.5, "r5": -0.2, "pressure": __import__("decimal").Decimal("0.40")
+              "pairAddress": "target-pool", "priceUsd":"1", "liquidity":__import__("decimal").Decimal("30000"),
+              "turnover": __import__("decimal").Decimal("0.0005"), "r1": -0.5, "r5": -0.2,
+              "r15":-0.2, "acceleration":-0.1, "pressure": __import__("decimal").Decimal("0.40")
           }]
           weak_bps, _ = adaptive.adaptive_exit_target("HEX")
-          assert weak_bps == 10200
+          assert weak_bps == 10150
           assert h.gas_price_with_premium(100) == 110
           assert h.calculate_exit_floor(10000, 9900, 1000, 2800, 10500, False) == (10050, "RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS", 1800)
           assert h.calculate_exit_floor(10000, 10025, 1000, 2800, 10500, False) == (10000, "MAX_HOLD_30M_BREAKEVEN_AFTER_GAS", 1800)
