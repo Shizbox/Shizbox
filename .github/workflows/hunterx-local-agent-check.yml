@@ -426,6 +426,7 @@ jobs:
           # Existing target-token inventory must not block a new, separately tracked entry.
           preflight_engine = object.__new__(h.Engine)
           preflight_engine.verify_deployments = lambda: True
+          preflight_engine.verify_umbra_deployment = lambda: False
           preflight_engine.chain_check = lambda: None
           preflight_engine.pls = lambda: int(h.GAS_RESERVE * (10 ** 18))
           preflight_engine.position = None
