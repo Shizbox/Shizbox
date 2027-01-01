@@ -1,6 +1,6 @@
-# HUNTER X 1.12.0 — Native PLS Multi-DEX Routing
+# HUNTER X 2.0.0 — Liquid Glass Autopilot + Parallel Market Feeds
 
-**Status: draft engineering branch. Automated CI and offline regression tests pass on source commit `c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a`; the Windows launcher is pinned to that exact tested source/dependency revision. Local AUTO-OFF paper verification is still required before considering any live use. Autopilot remains OFF by default. No wallet transaction was executed while building this release.**
+**Status: draft engineering branch. HUNTER X 2.0.0 introduces a redesigned liquid-glass dashboard and bounded parallel market-feed retrieval. CI and local AUTO-OFF paper verification are required before live use. Autopilot remains OFF by default. No wallet transaction was executed while building this release.**
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
@@ -61,3 +61,29 @@ The default profile retains the existing 4 bps (0.04%) slippage setting and 250,
 A local paper observation should establish that the agent sees correct PulseChain router code, gets full Umbra ExecuteSim quotes, calculates net route differences in PLS units using a fresh USD price, preserves the gas reserve, and can simulate entry and reverse exit. Do not regard a quote or an API-level simulation as proof of an on-chain fill or a profitable round trip.
 
 HUNTER X is software for market research and local execution. It does not guarantee returns.
+
+
+## HUNTER X 2.0.0 interface and scan update
+
+The 2.0 dashboard replaces the crowded first-screen layout with a compact obsidian/glass command deck. Its five live liquid-glass vials visualize the five configured target assets:
+
+- Vial fill represents relative pool liquidity (depth).
+- Liquid movement is driven by five-minute market volume.
+- Bubble activity follows transaction flow; the nearby readout reports buy pressure.
+- The visual uses native high-DPI Canvas 2D, CSS glass/backdrop effects and live DOM telemetry. Animation is capped at 30 frames per second, pauses when the tab is hidden, and respects the browser's reduced-motion preference.
+
+Detailed pool rows, balances, wallet state and signer-profile inputs remain available in the collapsed **Advanced Intelligence** drawer. The main screen retains the current position/P&L display, selected asset, force-buy selector, take-profit +/- controls, slippage control, cash-out, and explicit Autopilot start/stop controls.
+
+### Bounded feed concurrency
+
+The local agent now fetches the WPLS bridge feed and five target feeds concurrently using up to six independent \`requests.Session\` instances. This removes the six-request serial wait while keeping feed count, timeouts, market eligibility, direct-pool verification, Umbra ExecuteSim checks, route selection, gas conversion and round-trip friction gates unchanged. Feed-fetch duration is exposed as telemetry. It is a measurable latency improvement, not a promise of a 5x speed-up; full scan latency still depends on RPC verification and route quotes.
+
+### Strategy and activation boundary
+
+The market scoring model remains version 3.0 and continues using its six-hour local regime history. The 2.0 release does **not** claim a fivefold profit increase or an independently validated new predictive model. Any adaptive-learning improvement must be judged against timestamped, out-of-sample outcomes, net of fees and gas, before changing weights or risk limits.
+
+The existing protections remain in force: local dedicated EOA signer; encrypted local keystore; hidden terminal key/password prompts; dashboard bound to \`127.0.0.1\`; PulseChain chain ID 369; 250,000 PLS reserve; one tracked position; 90% aggregate exposure cap; low-volume sequential 18% tickets; configured 4-bps slippage; current regime-specific round-trip friction ceiling; exact approvals; fresh quote/minimum-output checks; and transaction-uncertainty lockout. AUTO remains OFF after launch and can only be armed explicitly after fresh preflight checks. Manual Force Buy and Cash Out remain explicit user actions.
+
+**Privacy note:** the private key and keystore password remain local and are never sent to Umbra. When the Umbra route-build service is used, it receives the public wallet recipient address; that can associate a request with the public on-chain address. Direct Liberty routes do not require the Umbra build service.
+
+The 2.0 visual and feed changes do not establish profitability or production readiness. The updated CI suite and at least one local AUTO-OFF observation run are required before the launcher is considered ready for live activation.
