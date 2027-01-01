@@ -1652,7 +1652,7 @@ function buildChatReport(s,profile,browserMarkets){
    Object.entries(c.scoreComponents).map(([k,v])=>clean(k,12)+":"+clean(v,12)).join(","):"n/a";
   return clean(c.target,8)+" "+(c.autoEligible?"ELIGIBLE":"WATCH")+
    " signal="+clean(c.signal,10)+" score="+num(Number(c.rankScore)*100,1)+
-   " liq="+dollars(c.liquidity)+" vol5="+dollars(c.volume5m)+
+   " venue="+clean(c.dexId,18)+" liq="+dollars(c.liquidity)+" vol5="+dollars(c.volume5m)+
    " tx="+clean(c.buys,6)+"/"+clean(c.sells,6)+
    " r1/r5/r15="+num(c.r1,2)+"/"+num(c.r5,2)+"/"+num(c.r15,2)+
    " accel="+num(c.acceleration,3)+" pressure="+num(c.pressure,3)+
@@ -1661,7 +1661,7 @@ function buildChatReport(s,profile,browserMarkets){
    " pool="+clean(pairs,180)+" parts="+clean(parts,100);
  });
  const marketRows=(Array.isArray(browserMarkets)?browserMarkets:[]).slice(0,4).map(m=>
-  clean(m.target,8)+" "+clean(m.signal,14)+" liq="+dollars(m.liquidity)+
+  clean(m.target,8)+" "+clean(m.signal,14)+" venue="+clean(m.dexId,18)+" liq="+dollars(m.liquidity)+
   " vol5="+dollars(m.volume5m)+" tx="+clean(m.buys,8)+"/"+clean(m.sells,8)+
   " r1/r5/r15="+num(m.r1,2)+"/"+num(m.r5,2)+"/"+num(m.r15,2)+
   " accel="+num(m.acceleration,3)+" pressure="+num(m.pressure,3)+
@@ -1784,7 +1784,7 @@ async function copySnapshot(event){
    return m?{target,signal:m.signal,liquidity:m.liquidity,volume5m:m.volume5m,
     buys:m.buys,sells:m.sells,r1:m.r1,r5:m.r5,r15:m.r15,
     acceleration:m.acceleration,pressure:m.pressure,score:m.rankScore,
-    pool:m.pair&&m.pair.pairAddress}:
+    dexId:m.pair&&m.pair.dexId,pool:m.pair&&m.pair.pairAddress}:
     {target,signal:"NO DATA"};
   });
   const reportBase=buildChatReport(state,strategy,browserMarkets);
