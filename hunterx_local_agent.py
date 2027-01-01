@@ -551,7 +551,10 @@ class Engine:
    if not force and (now-float(getattr(self,"history_saved_at",0))<60 or now<float(getattr(self,"history_persist_retry_at",0))):
     return False
    cutoff=now-1800
-   with self.lock:
+   engine_lock=getattr(self,"lock",None)
+   if engine_lock:
+    with engine_lock: source=list(self.history.items())[-600:]
+   else:
     source=list(self.history.items())[-600:]
    saved={}
    for key,items in source:
@@ -601,7 +604,13 @@ class Engine:
    if not force and (now-float(getattr(self,"regime_last_saved_at",0) or 0)<REGIME_PERSIST_INTERVAL_SECONDS
       or now<float(getattr(self,"regime_persist_retry_at",0))):
     return False
-   with self.lock:
+   engine_lock=getattr(self,"lock",None)
+   if engine_lock:
+    with engine_lock:
+     data={"version":2,"savedAt":now,"samples":list(self.regime_history[-2160:]),
+      "pairSamples":{k:list(v[-2160:]) for k,v in self.regime_pair_history.items()},
+      "lowVolumeRoundTrips":self.low_volume_round_trips}
+   else:
     data={"version":2,"savedAt":now,"samples":list(self.regime_history[-2160:]),
      "pairSamples":{k:list(v[-2160:]) for k,v in self.regime_pair_history.items()},
      "lowVolumeRoundTrips":self.low_volume_round_trips}
