@@ -1422,13 +1422,42 @@ class Engine:
    self.adaptive_target_reason=reason
    self.adaptive_market_cache={"at":now,"target":target,"bps":active,"reason":reason}
   return active,reason
+ def ensure_entry_gas_basis(self,position):
+  saved=position.get("entry_gas_quote_raw")
+  if saved is not None:
+   try:return int(saved)
+   except (TypeError,ValueError): return None
+  gas_pls=position.get("entry_gas_pls_raw")
+  legacy_basis=False
+  if gas_pls is None:
+   tx_hash=position.get("entry_tx")
+   if not tx_hash:return None
+   try:
+    receipt=self.w3.eth.get_transaction_receipt(tx_hash)
+    gas_pls=int(receipt.gasUsed)*int(getattr(receipt,"effectiveGasPrice",0) or 0)
+    legacy_basis=True
+   except Exception:return None
+  try:gas_pls=int(gas_pls)
+  except (TypeError,ValueError):return None
+  quote_raw=self.convert_pls_raw_to_quote(position.get("quote_asset","PCOCK"),gas_pls)
+  if quote_raw is None:return None
+  position["entry_gas_pls_raw"]=str(gas_pls)
+  position["entry_gas_quote_raw"]=str(int(quote_raw))
+  position["entry_gas_quote_basis"]=("LEGACY_RECEIPT_CONVERTED_AT_RECOVERY_PRICE" if legacy_basis
+   else position.get("entry_gas_quote_basis","ENTRY_TIME_QUOTE_CONVERSION"))
+  with self.lock:
+   if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
+    self.position.update({"entry_gas_pls_raw":str(gas_pls),
+     "entry_gas_quote_raw":str(int(quote_raw)),
+     "entry_gas_quote_basis":position["entry_gas_quote_basis"]})
+    self.save_position()
+  return int(quote_raw)
  def record_exit_check(self,target,quote,cost):
   position=self.position or {}
   quote_asset=position.get("quote_asset","PCOCK")
   slip_net=int(quote)*(10000-self.slippage_bps)//10000
   amount=int(position.get("amount_raw",0))
-  entry_gas_pls=int(position.get("entry_gas_pls_raw","0") or 0)
-  entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,entry_gas_pls) if entry_gas_pls>0 else 0
+  entry_gas_quote=self.ensure_entry_gas_basis(position)
   try: approval_gas=self.approval_gas_estimate(target,amount)
   except Exception: approval_gas=0
   try:
