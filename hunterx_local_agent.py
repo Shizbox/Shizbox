@@ -830,16 +830,12 @@ class Engine:
   request={"from":self.address,"to":TOKENS[symbol],"value":0,
    "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,int(amount)])}
   return int(self.w3.eth.estimate_gas(request))
- def gas_cost_in_quote(self,quote_asset,gas_units):
-  gas_units=int(gas_units)
-  if gas_units<=0: return None
-  gas_price=gas_price_with_premium(int(self.w3.eth.gas_price))
-  pls_raw=(gas_units*gas_price*130+99)//100
+ def convert_pls_raw_to_quote(self,quote_asset,pls_raw):
+  pls_raw=max(0,int(pls_raw))
+  if pls_raw<=0: return 0
   if quote_asset=="WPLS":
    wpls_decimals=self.decimals_for("WPLS")
-   if wpls_decimals>=18: quote_raw=pls_raw*10**(wpls_decimals-18)
-   else: quote_raw=pls_raw//(10**(18-wpls_decimals))
-   return {"quote_raw":quote_raw,"pls_raw":pls_raw,"gas_units":gas_units,"gas_price":gas_price,"conversion":"PLS_WPLS_1_TO_1"}
+   return pls_raw*10**(wpls_decimals-18) if wpls_decimals>=18 else pls_raw//10**(18-wpls_decimals)
   if quote_asset!="PCOCK": return None
   try: rows=self.pair_rows("PCOCK")
   except Exception: return None
@@ -850,11 +846,18 @@ class Engine:
     fee=self.verify_pool(market["pairAddress"],"WPLS","PCOCK")
     route={"tokens":["WPLS","PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
     converted,_=self.quote_route(route,pls_raw)
-    if converted>0 and (best is None or converted>best["quote_raw"]):
-     best={"quote_raw":int(converted),"pls_raw":pls_raw,"gas_units":gas_units,
-      "gas_price":gas_price,"conversion":"VERIFIED_WPLS_PCOCK_QUOTER","route":route}
+    if converted>0 and (best is None or converted>best): best=int(converted)
    except Exception: continue
   return best
+ def gas_cost_in_quote(self,quote_asset,gas_units):
+  gas_units=int(gas_units)
+  if gas_units<=0: return None
+  gas_price=gas_price_with_premium(int(self.w3.eth.gas_price))
+  pls_raw=(gas_units*gas_price*130+99)//100
+  quote_raw=self.convert_pls_raw_to_quote(quote_asset,pls_raw)
+  if quote_raw is None or quote_raw<=0: return None
+  return {"quote_raw":int(quote_raw),"pls_raw":pls_raw,"gas_units":gas_units,
+   "gas_price":gas_price,"conversion":"PLS_WPLS_1_TO_1" if quote_asset=="WPLS" else "VERIFIED_WPLS_PCOCK_QUOTER"}
  def estimate_round_trip_cost(self,market,amount,quote_asset):
   route=market["route"]
   expected_out,entry_gas=self.quote_route(route,amount)
