@@ -162,6 +162,45 @@ jobs:
             console.log("HUNTER X chat-report copy and blocked-clipboard fallback tests PASS");
           })().catch(err => { console.error(err); process.exit(1); });
           NODE
+      - name: Test missing optional market-tile elements
+        run: |
+          node - <<'NODE'
+          const fs = require("fs");
+          const vm = require("vm");
+          const assert = require("assert");
+          const html = fs.readFileSync("HUNTER_X_LOCAL.html", "utf8");
+          const scripts = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+          assert(scripts, "dashboard script must exist");
+          const source = scripts[1];
+          const start = source.indexOf("function renderPair(target){");
+          const end = source.indexOf("\\nfunction renderPools()", start);
+          assert(start >= 0 && end > start, "renderPair must be extractable");
+          const code = source.slice(start, end) + "\\nglobalThis.testRenderPair = renderPair;";
+          const context = {
+            state: {
+              pairs: { PCOCK: [] },
+              pcockWatch: { available: true, quoteSymbol: "WPLS", dexId: "pulsex" },
+              verified: {}
+            },
+            bestMetric: () => null,
+            $: () => null,
+            setText() {},
+            setClass() {},
+            fmtMoney: () => "$1",
+            fmtPct: () => "0.00%"
+          };
+          vm.runInNewContext(code, context);
+          assert.strictEqual(context.testRenderPair("PCOCK"), null,
+            "PCOCK reference-only tile may omit a legacy pair-card score bar");
+          context.bestMetric = () => ({
+            price: 1, r5: 0, pair: { dexId: "pulsex" }, marketCap: null,
+            liquidity: 1000, volume5m: 25, buys: 2, sells: 0,
+            r1: 0, r15: 0, score: 50, key: "pcock-pool", signal: "WATCH"
+          });
+          assert.doesNotThrow(() => context.testRenderPair("PCOCK"),
+            "PCOCK pool market rendering must tolerate an absent score bar");
+          console.log("Optional PCOCK tile DOM element regression test PASS");
+          NODE
       - name: Import and strategy guard smoke test
         run: |
           python - <<'PY'
