@@ -243,6 +243,32 @@ jobs:
           assert pns_rank["autoEligible"] is True
           assert pns_rank["volumeLeader"] is False and pns_rank["upward"] is False
           assert ranked_rows[0]["target"] == "PNS", "a strong multi-factor candidate must rank without being volume leader or already rising"
+          assert market_engine.market_board[0]["flatRoundtripLossBps"] == 50
+          assert market_engine.market_board[0]["maxFlatRoundtripLossBps"] == 250
+          # If round-trip friction is too high, the route must not appear entry-ready.
+          rejecting = object.__new__(h.Engine)
+          rejecting.market_regime = {"mode":"LOW_VOLUME"}
+          rejecting.entry_pct = 90
+          rejecting.max_deployment_pct = 90
+          rejecting.current_entry_pct = lambda: 18
+          rejecting.balance = lambda _symbol: 100
+          rejecting.min_liquidity_usd = __import__("decimal").Decimal("1500")
+          rejecting.min_score = __import__("decimal").Decimal("40")
+          rejecting.market_board = []
+          rejecting.rejections = []
+          rejecting.record_no_trade_reason = lambda target, reason: rejecting.rejections.append((target, reason))
+          rejecting.log_rejection_once = lambda *_args: None
+          rejecting.verified_market_rows = lambda: [{
+              "target":"PCOCK","quoteAsset":"WPLS","quoteOut":1000,
+              "volume5m":__import__("decimal").Decimal("50"),"liquidity":__import__("decimal").Decimal("20000"),
+              "turnover":__import__("decimal").Decimal("0.0025"),"txns":5,"r1":1,"r5":1,"r15":1,
+              "acceleration":0,"pressure":__import__("decimal").Decimal("0.7"),"pairAddress":"pool-pcock",
+              "priceUsd":"0.001","quoteSymbol":"WPLS","route":{"tokens":["WPLS","PCOCK"],"fees":[500],"pairs":["pool-pcock"]},
+              "routeName":"WPLS -> PCOCK","fee":500,"buys":4,"sells":1}]
+          rejecting.estimate_round_trip_cost = lambda *_args: (_ for _ in ()).throw(RuntimeError("flat route cost too high"))
+          assert rejecting.markets() == []
+          assert rejecting.market_board == []
+          assert rejecting.rejections == [("PCOCK", "ROUNDTRIP_COST_OR_GAS_REJECT")]
           # Existing target-token inventory must not block a new, separately tracked entry.
           preflight_engine = object.__new__(h.Engine)
           preflight_engine.verify_deployments = lambda: True
