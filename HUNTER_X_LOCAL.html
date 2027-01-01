@@ -1686,7 +1686,7 @@ function buildChatReport(s,profile,browserMarkets){
  };
  const bal=s.balances||{},p=s.position,t=s.lastTrade||{},x=s.exitStatus||{};
  const positionAmount=p&&(p.amountRaw!==undefined?p.amountRaw:p.amount_raw);
- const positionCost=p&&(p.costPcockRaw!==undefined?p.costPcockRaw:(p.cost_raw!==undefined?p.cost_raw:p.costRaw));
+ const positionCost=p&&(p.costQuoteRaw!==undefined?p.costQuoteRaw:(p.costPcockRaw!==undefined?p.costPcockRaw:(p.cost_raw!==undefined?p.cost_raw:p.costRaw)));
  const positionOpened=p&&(p.openedAt!==undefined?p.openedAt:p.opened_at);
  const positionBaseline=p&&(p.baselineTargetBalanceRaw!==undefined?p.baselineTargetBalanceRaw:p.baseline_target_balance_raw);
  const quoteAsset=p&&(p.quoteAsset||p.quote_asset)||s.quoteAsset||"PCOCK";
@@ -1714,7 +1714,7 @@ function buildChatReport(s,profile,browserMarkets){
    " route="+clean(tokens,45)+" fee="+clean(fees,30)+
    " pool="+clean(pairs,180)+" parts="+clean(parts,100);
  });
- const marketRows=(Array.isArray(browserMarkets)?browserMarkets:[]).slice(0,4).map(m=>
+ const marketRows=(Array.isArray(browserMarkets)?browserMarkets:[]).slice(0,5).map(m=>
   clean(m.target,8)+" "+clean(m.signal,14)+" venue="+clean(m.dexId,18)+" liq="+dollars(m.liquidity)+
   " vol5="+dollars(m.volume5m)+" tx="+clean(m.buys,8)+"/"+clean(m.sells,8)+
   " r1/r5/r15="+num(m.r1,2)+"/"+num(m.r5,2)+"/"+num(m.r15,2)+
@@ -1749,7 +1749,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.9.2 ===",
+  "=== HUNTER X CHAT REPORT v1.10.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
@@ -1770,7 +1770,11 @@ function buildChatReport(s,profile,browserMarkets){
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
   "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
    " maxHold="+num(s.maxHoldSeconds,0)+"s reason="+clean(s.adaptiveTargetReason,130),
-  "STRATEGY quote="+clean(s.quoteAsset||"PCOCK",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
+  "REGIME mode="+clean(s.marketRegime&&s.marketRegime.mode,20)+" confidence="+num(s.marketRegime&&s.marketRegime.confidence,1)+
+   "% samples="+clean(s.marketRegime&&s.marketRegime.sampleCount,8)+" entryPct="+num(s.currentEntryPct,0)+
+   "% lowVolumeTickets="+clean(s.lowVolumeRoundTrips,8)+" nextTicket="+clean(s.lowVolumeTicket,4)+
+   " reason="+clean(s.marketRegime&&s.marketRegime.reason,120),
+  "STRATEGY quote="+clean(s.quoteAsset||"MULTI",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
    " routeAssets="+clean((s.routeQuoteAssets||[]).join(","),40)+
    " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s",
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
@@ -1780,21 +1784,21 @@ function buildChatReport(s,profile,browserMarkets){
    " route="+clean(entryTokens,45)+" fees="+clean(entryFees,35)+" pools="+clean(entryPools,150)+
    " mismatch="+!!s.positionBalanceMismatch+
    " balanceRaw="+clean(s.positionBalanceRaw,48)+" shortfall="+clean(s.positionShortfall,24)):"NONE"),
-  "LAST_TRADE="+(t.side?clean(t.side,16)+" "+clean(t.target,8)+
-   " receivedPCOCK="+clean(t.received_pcock,28)+
-   " realizedPCOCK="+clean(t.realized_pcock_profit,28)+
-   " tx="+clean(t.tx,72):"NONE")+
+  "LAST_TRADE="+(t.side?clean(t.side,16)+" "+clean(t.target,8)+" quote="+clean(t.quote_asset,8)+
+   " received="+clean(t.received_quote,28)+" gross="+clean(t.realized_quote_profit,28)+
+   " net="+clean(t.realized_net_quote_profit,28)+" tx="+clean(t.tx,72):"NONE")+
    (x.estimated_net_pct!==undefined?" netPct="+clean(x.estimated_net_pct,16)+"%":""),
-  "EXIT_QUOTE="+(x.target?clean(x.target,8)+" quote="+clean(x.quoteAsset||quoteAsset,8)+
-   " net="+clean(x.slippage_adjusted_pcock||x.slippage_adjusted_quote,34)+
-   " required="+clean(x.required_pcock||x.required_quote,34)+
-   " estProfit="+clean(x.estimated_profit_pcock,28)+" "+clean(x.quoteAsset||quoteAsset,8)+
-   " netPct="+clean(x.estimated_net_pct,16)+"% gas=NOT_INCLUDED type="+clean(x.quote_type,48)+
+
+  "EXIT_QUOTE="+(x.target?clean(x.target,8)+" quote="+clean(x.quote_asset||quoteAsset,8)+
+   " netAfterGas="+clean(x.net_after_gas_quote,34)+
+   " required="+clean(x.required_quote,34)+
+   " estProfit="+clean(x.estimated_profit_quote,28)+" "+clean(x.quote_asset||quoteAsset,8)+
+   " netPct="+clean(x.estimated_net_pct,16)+"% gasReady="+clean(x.gas_conversion_ready,8)+" type="+clean(x.quote_type,72)+
    " route="+clean(x.route_name,60)+" path="+clean(exitTokens,45)+
    " fees="+clean(exitFees,25)+" pools="+clean(exitPools,120):"none"),
   "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
   "BROWSER_MARKETS="+(marketRows.join(" || ")||"none"),
-  "RESEARCH_STATE multicall="+multicall+" | routeGraph="+graph+
+  "RESEARCH_STATE regimeLearner=6H_LOCAL_HISTORY | multicall="+multicall+" | routeGraph="+graph+
    " | noTradeReasons="+noTrade+" | privateBundles=OFF | flashLoans=OFF",
   "PENDING_TX="+clean(s.pendingTxHash,80)+" | TX_UNCERTAIN="+!!s.txOutcomeUncertain+
    " | ERROR="+clean(s.lastError||s.positionError||s.valuationError,180)+
