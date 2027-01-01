@@ -1528,7 +1528,7 @@ class Engine:
   if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
   self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
-   "entry_regime":self.market_regime.get("mode","NORMAL"),"amount_raw":str(bought),"cost_raw":str(spent),
+   "entry_regime":self.market_regime.get("mode","NORMAL"),"entry_pct":pct,"amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
@@ -1606,7 +1606,7 @@ class Engine:
    if spent<=0 or bought<=0:raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
    entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
    self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
-    "entry_regime":self.market_regime.get("mode","NORMAL"),"amount_raw":str(bought),"cost_raw":str(spent),
+    "entry_regime":self.market_regime.get("mode","NORMAL"),"entry_pct":pct,"amount_raw":str(bought),"cost_raw":str(spent),
     "baseline_target_balance_raw":str(before_target),"pair":market.get("pairAddress"),"fee":market.get("fee",0),
     "route":route,"entry_tx":tx,"opened_at":int(time.time()),
     "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
