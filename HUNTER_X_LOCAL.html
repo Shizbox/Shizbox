@@ -679,7 +679,8 @@ function renderCockpitControls(){
  if(locked)hint="EXECUTION LOCKED · unresolved transaction "+String(state.pendingTxHash||"").slice(0,18)+"… must be reconciled before any new order.";
  else if(state.positionBalanceMismatch)hint="POSITION ACCOUNTING LOCK · reconcile the confirmed partial sale before a new entry or exit.";
  else if(state.position)hint="ONE POSITION ACTIVE · "+state.position.target+" is already tracked. Cash it out or let its exit complete first.";
- else if(state.autoBusy)hint="SIGNER BUSY · current quote or transaction must finish before a manual entry.";
+ else if(state.autoBusy&&!state.position&&!state.pendingTxHash&&!state.txOutcomeUncertain)hint="MARKET ROUTE SCAN IN PROGRESS · Force Buy and autopilot will unlock when the signer finishes checking pools and Quoter routes.";
+ else if(state.autoBusy)hint="SIGNER BUSY · a quote or transaction must finish before a manual entry.";
  else if(!state.localMode)hint="LOCAL SIGNER OFFLINE · start the local agent before placing an order.";
  else if(Number(state.chainId)!==CHAIN||!state.routerVerified.ok)hint="ROUTE LOCKED · PulseChain 369 and Liberty V3 router/Quoter verification are required.";
  else if(Number(state.plsBalance)<state.gasReserve)hint="GAS RESERVE LOCK · PLS must remain above the protected reserve.";
@@ -741,8 +742,8 @@ function renderAutoPanel(){
  const start=$("startAutoBtn"),stop=$("stopAutoBtn");
  const freshEntryRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>c&&c.autoEligible&&Number(c.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
  const status=$("autoState");
- if(status){status.textContent=state.autoBusy?"PROCESSING":state.autoArmed?"ARMED · LOCAL SIGNER":
-  !state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
+ if(status){status.textContent=state.autoBusy?(state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
+  state.autoArmed?"ARMED · LOCAL SIGNER":!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
   freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.autoArmed?"armed":"";}
  if(start)start.disabled=state.autoArmed||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)||!freshEntryRoute));
  if(stop)stop.disabled=!state.autoArmed;
@@ -1462,6 +1463,7 @@ function buildChatReport(s,profile,browserMarkets){
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
+   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":"POSITION_EXIT"):"NONE")+
    " | RPC="+clean(s.rpcUrl,90),
   "BALANCES PCOCK="+num(bal.PCOCK,4)+" PNS="+num(bal.PNS,4)+" DEX="+num(bal.DEX,4)+
    " LEND="+num(bal.LEND,4)+" HEX="+num(bal.HEX,4)+" PLS="+num(s.plsBalance,2)+
