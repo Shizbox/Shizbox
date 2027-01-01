@@ -59,6 +59,8 @@ LOW_VOLUME_MODE_NORMAL_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_NORMAL_TURNOVER_PCT=Decimal("0.05")
 LOW_VOLUME_TARGET_WEAK_BPS=10050
 LOW_VOLUME_TARGET_STRONG_BPS=10100
+LOW_VOLUME_MAX_FLAT_ROUNDTRIP_LOSS_BPS=100
+NORMAL_MAX_FLAT_ROUNDTRIP_LOSS_BPS=250
 TP_ADAPTIVE_FLOOR_BPS=10200
 TP_ADAPTIVE_MID_BPS=10300
 ADAPTIVE_MARKET_CACHE_SECONDS=15
@@ -761,7 +763,7 @@ class Engine:
   key=str(target)+":"+str(quote_symbol)+":"+short_pair+":"+reason
   self.log_rejection_once(key,"Rejected "+str(target)+" via "+str(quote_symbol)+
    " route · "+reason+" · "+message[:90])
- def market_pool_eligible(self,m):
+ def market_pool_eligible(self,m,require_buy_flow=True):
   reasons=[]
   regime=getattr(self,"market_regime",{"mode":"NORMAL","updatedAt":time.time(),"sampleCount":0})
   if time.time()-float(regime.get("updatedAt",0))>60 and regime.get("sampleCount",0)>=LOW_VOLUME_MIN_SAMPLES:
@@ -771,8 +773,8 @@ class Engine:
   if regime.get("mode")=="LOW_VOLUME":
    if m["volume5m"]<LOW_VOLUME_MIN_VOLUME_USD: reasons.append("LOW_VOLUME_BELOW_ABSOLUTE_FLOOR")
    if m["txns"]<LOW_VOLUME_MIN_TXNS: reasons.append("LOW_VOLUME_INSUFFICIENT_TXNS")
-   if m.get("buys",0)<LOW_VOLUME_MIN_BUYS: reasons.append("LOW_VOLUME_NO_BUY_FLOW")
-   if m["pressure"]<LOW_VOLUME_MIN_BUY_PRESSURE: reasons.append("LOW_VOLUME_SELL_PRESSURE")
+   if require_buy_flow and m.get("buys",0)<LOW_VOLUME_MIN_BUYS: reasons.append("LOW_VOLUME_NO_BUY_FLOW")
+   if require_buy_flow and m["pressure"]<LOW_VOLUME_MIN_BUY_PRESSURE: reasons.append("LOW_VOLUME_SELL_PRESSURE")
    if m["turnover"]*100<LOW_VOLUME_MIN_TURNOVER_PCT: reasons.append("LOW_VOLUME_TURNOVER_BELOW_FLOOR")
   else:
    if m["txns"]<=0: reasons.append("ZERO_5M_TRANSACTIONS")
@@ -804,7 +806,10 @@ class Engine:
    liq=Decimal(str(((p.get("liquidity") or {}).get("usd")) or "0"))
    vol=Decimal(str(((p.get("volume") or {}).get("m5")) or "0"))
    tx=(p.get("txns") or {}).get("m5") or {}
-   buys=int(tx.get("buys") or 0); sells=int(tx.get("sells") or 0); total=buys+sells
+   raw_buys=int(tx.get("buys") or 0); raw_sells=int(tx.get("sells") or 0)
+   # DexScreener counts buys/sells from the pool base-token side; normalize to the requested target.
+   buys,sells=(raw_buys,raw_sells) if b==tok else (raw_sells,raw_buys)
+   total=buys+sells
    pressure=Decimal(buys)/Decimal(total) if total else Decimal("0.5")
    key=str(p["pairAddress"]).lower(); now=time.time()
    hist=self.history.setdefault(key,[])
@@ -884,7 +889,18 @@ class Engine:
   gas=self.gas_cost_in_quote(quote_asset,total_gas)
   if not gas or gas["quote_raw"]<=0:
    raise RuntimeError("Could not convert estimated PLS gas into "+quote_asset+" using a verified quote route; no entry.")
+  reverse_after_slippage=int(reverse_out)*(10000-self.slippage_bps)//10000
+  flat_roundtrip_net=max(0,reverse_after_slippage-int(gas["quote_raw"]))
+  flat_loss_bps=max(0,(int(amount)-flat_roundtrip_net)*10000//int(amount))
+  max_flat_loss=(LOW_VOLUME_MAX_FLAT_ROUNDTRIP_LOSS_BPS
+   if self.market_regime.get("mode")=="LOW_VOLUME" else NORMAL_MAX_FLAT_ROUNDTRIP_LOSS_BPS)
+  if flat_loss_bps>max_flat_loss:
+   raise RuntimeError("Estimated flat-price round-trip friction "+str(flat_loss_bps)+" bps exceeds the "+
+    str(max_flat_loss)+" bps "+self.market_regime.get("mode","NORMAL")+" risk ceiling; no entry.")
   return {"expected_target_raw":int(expected_out),"immediate_reverse_quote_raw":int(reverse_out),
+   "reverse_after_slippage_quote_raw":int(reverse_after_slippage),
+   "flat_roundtrip_net_quote_raw":int(flat_roundtrip_net),"flat_roundtrip_loss_bps":int(flat_loss_bps),
+   "max_flat_roundtrip_loss_bps":int(max_flat_loss),
    "entry_gas_units":int(entry_gas),"exit_gas_units":int(exit_gas),
    "approval_gas_units":int(entry_approval)+int(exit_approval),"total_gas_units":total_gas,
    "gas_cost_quote_raw":int(gas["quote_raw"]),"gas_cost_pls_raw":int(gas["pls_raw"]),
@@ -941,7 +957,7 @@ class Engine:
    for values in target_feed.values(): raw_rows.extend(values)
    self.update_market_regime(raw_rows)
   verified_bridges=[]
-  for bridge in sorted([m for m in bridge_feed if self.market_pool_eligible(m)],
+  for bridge in sorted([m for m in bridge_feed if self.market_pool_eligible(m,require_buy_flow=False)],
     key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]:
    try:
     fee=self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")
