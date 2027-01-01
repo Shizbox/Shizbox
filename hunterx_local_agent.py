@@ -1366,7 +1366,7 @@ class Engine:
   with self.lock:
    self.armed=True; self.stop_event.clear()
   self.log("AUTOPILOT ARMED · "+str(self.current_entry_pct())+"% current quote-asset entry · mode "+
-   self.market_regime.get("mode","CALIBRATING")+" · all five targets use WPLS quotes; native PLS is wrapped only as needed · 250,000 PLS gas reserve protected.","good")
+   self.market_regime.get("mode","CALIBRATING")+" · native PLS multi-DEX, direct WPLS and pDAI/PCOCK hub routes; 250,000 PLS reserve protected.","good")
   self.thread=threading.Thread(target=self.loop,daemon=True); self.thread.start()
  def stop(self):
   with self.lock: self.armed=False; self.stop_event.set()
@@ -1570,7 +1570,7 @@ class Engine:
         "pairs":[market["pairAddress"],bridge["pairAddress"]]}
        out,gas=self.quote_route(route,amount)
        approval_gas=self.approval_gas_estimate(target,amount,ROUTER)
-      gas_quote=self.gas_cost_in_quote("WPLS",int(gas)+int(approval_gas))
+       gas_quote=self.gas_cost_in_quote("WPLS",int(gas)+int(approval_gas))
        if gas_quote:
         candidates.append({"route":route,"out":int(out),"gas":int(gas),
          "name":target+" → "+hub+" → WPLS · Liberty V3",
@@ -1934,7 +1934,7 @@ class Engine:
  def snapshot(self):
   scan_market_board=False
   with self.lock:
-   if (not self.position and not self.busy and not self.tx_outcome_uncertain and self.router_ok and
+   if (not self.position and not self.busy and not self.tx_outcome_uncertain and (self.router_ok or self.umbra_ok) and
        time.time()-self.market_board_at>=12):
     self.busy=True
     scan_market_board=True
@@ -1970,7 +1970,7 @@ class Engine:
     self.exit_status=None
     self.valuation_error=("Tracked "+self.position["target"]+" position exceeds wallet balance by "+
      units(position_shortfall_raw,self.decimals_for(self.position["target"]))+" tokens. Reconcile before any sale.")
-   elif self.position and not self.busy and not self.tx_outcome_uncertain and self.router_ok:
+   elif self.position and not self.busy and not self.tx_outcome_uncertain and (self.router_ok or self.umbra_ok):
     valuation_position=dict(self.position)
     self.busy=True
   if valuation_position:
@@ -1992,8 +1992,12 @@ class Engine:
     with self.lock:
      self.busy=False
   with self.lock:
-   return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,"availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),"quoteAsset":"WPLS","routeQuoteAssets":["WPLS"],
-    "gasReserve":str(GAS_RESERVE),"routerVerified":self.router_ok,"routerError":self.router_error,
+   return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,"availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),"quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],
+    "gasReserve":str(GAS_RESERVE),"routerVerified":bool(self.router_ok or self.umbra_ok),"routerError":self.router_error,
+    "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
+    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT","routeToleranceUsd":"0.05",
+    "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
+    "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"position":self.position,"lastTrade":self.last_trade,
     "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
     "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
@@ -2059,17 +2063,19 @@ def main():
      reconciliation=engine.reconcile_partial_sale()
      self.json(200,{"ok":True,"reconciliation":reconciliation,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
-    elif self.path=="/api/refresh": engine.verify_deployments(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
    except Exception as exc: self.json(400,{"ok":False,"error":str(exc)[:240]})
   def log_message(self,*args): return
  engine.start_rpc_probe()
  engine.verify_deployments()
+ engine.verify_umbra_deployment()
  print("\nHUNTER X LOCAL SIGNER")
  print("Trading wallet:",engine.address)
  print("PulseChain chain id:",CHAIN_ID)
  print("Liberty V3 router / Quoter verified:",engine.router_ok)
- if not engine.router_ok: print("Route check:",engine.router_error)
+ print("Umbra multi-DEX router verified:",engine.umbra_ok)
+ if not engine.router_ok and not engine.umbra_ok: print("Route check:",engine.router_error,"|",engine.umbra_error)
  print("\nOpen the local dashboard: http://127.0.0.1:{}/".format(PORT))
  print("Keep this terminal window open while trading is armed. Press Ctrl+C to stop.\n")
  threading.Timer(1.5,lambda:webbrowser.open("http://127.0.0.1:{}/".format(PORT))).start()
