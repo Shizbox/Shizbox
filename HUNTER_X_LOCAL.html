@@ -540,7 +540,10 @@ const state={
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
- agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4,
+ agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
+ mode:null,quoteAsset:"PCOCK",routeQuoteAssets:["PCOCK","WPLS"],marketModelVersion:null,marketHistorySeconds:1800,
+ marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,
+ rpcTelemetry:null,wssTelemetry:null,multicallTelemetry:null,graphTelemetry:null,noTradeReasons:null,
  takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:null,positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:1800,gasPricePremiumBps:1000
 };
 const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:0.04};
@@ -1265,6 +1268,20 @@ function applyAgentStatus(data){
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
+ state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
+ state.agentStartedAt=state.startedAt;state.updatedAt=Number(data.updatedAt||0)*1000;
+ state.quoteAsset=data.quoteAsset||"PCOCK";
+ state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["PCOCK","WPLS"];
+ state.tradeableAssets=Array.isArray(data.tradeableAssets)?data.tradeableAssets:TRADE_TARGETS.slice();
+ state.marketModelVersion=data.marketModelVersion||null;
+ state.marketHistorySeconds=Number(data.marketHistorySeconds||1800);
+ state.marketHistoryPools=Number(data.marketHistoryPools||0);
+ state.marketHistorySamples=Number(data.marketHistorySamples||0);
+ state.marketHistorySavedAt=Number(data.marketHistorySavedAt||0)*1000;
+ state.marketCandidatesCount=Number(data.marketCandidatesCount||0);
+ state.rpcTelemetry=data.rpcTelemetry||null;state.wssTelemetry=data.wssTelemetry||null;
+ state.multicallTelemetry=data.multicallTelemetry||null;state.graphTelemetry=data.graphTelemetry||null;
+ state.noTradeReasons=data.noTradeReasons||null;
  state.slippageBps=Number(data.slippageBps??4);state.txOutcomeUncertain=!!data.txOutcomeUncertain;
  state.positionBalanceMismatch=!!data.positionBalanceMismatch;state.positionShortfall=String(data.positionShortfall??"0");state.maxHoldSeconds=Number(data.maxHoldSeconds??1800);state.gasPricePremiumBps=Number(data.gasPricePremiumBps??1000);
  const profile=data.profile||null;
@@ -1675,9 +1692,11 @@ function buildChatReport(s,profile,browserMarkets){
    " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE"),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
-  "SESSION start="+stamp(s.startedAt)+" updated="+stamp(s.updatedAt)+
-   " age="+age(s.updatedAt)+" lastCycle="+stamp(s.lastCycleAt)+
-   " marketScan="+stamp(s.marketScanAt)+" marketAge="+age(s.marketScanAt),
+  "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
+   " age="+age(s.updatedAt)+" elapsed="+age(s.startedAt||s.agentStartedAt)+
+   " lastCycle="+stamp(s.lastCycleAt)+" marketScan="+stamp(s.marketScanAt)+
+   " marketAge="+age(s.marketScanAt)+" historyPools="+clean(s.marketHistoryPools,12)+
+   " historySamples="+clean(s.marketHistorySamples,12)+" historySaved="+stamp(s.marketHistorySavedAt),
   "BALANCES PCOCK="+num(bal.PCOCK,6)+" WPLS="+num(bal.WPLS,6)+
    " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
    " HEX="+num(bal.HEX,6)+" PLS="+num(s.plsBalance,2)+" GAS_FLOOR="+num(s.gasReserve,0),
