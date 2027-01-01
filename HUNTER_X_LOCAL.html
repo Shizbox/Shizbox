@@ -1654,7 +1654,7 @@ function renderAutomationPlan(){
   const routeName=x&&x.route_name?x.route_name:(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):"saved verified route");
   lines.push("OPEN: "+p.target+" · "+qa+"-quoted position · entry route "+routeName+".");
   lines.push("Tracked quantity "+fmtQty(qty,4)+" "+p.target+" · actual spent "+fmtQty(cost,4)+" "+qa+" · exit floor "+fmtQty(floor,4)+" "+qa+".");
-  lines.push("Adaptive live target (net): "+targetPctText(active)+" · "+(x&&x.adaptive_target_reason||"waiting for fresh volume, momentum and pressure data."));
+  lines.push("adaptive live target (net): "+targetPctText(active)+" · "+(x&&x.adaptive_target_reason||"waiting for fresh volume, momentum and pressure data."));
   lines.push("Gas accounting: entry PLS gas is recorded from receipts and converted into "+qa+"; estimated exit gas is included in the exit threshold. Quote conversion unavailable means no automatic profit exit.");
   if(x&&x.route_name)lines.push("Verified reverse route: "+x.route_name+" · proceeds return to "+qa+".");
   lines.push("30-minute cap policy: once the hold cap is reached, a profitable-after-gas position may exit at breakeven; an underwater position enters recovery and waits for the +0.50% net threshold. This can hold longer; there is no forced loss sale.");
