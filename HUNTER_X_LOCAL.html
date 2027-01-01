@@ -1883,8 +1883,8 @@ async function cashOutPosition(){
   const result=await localApi("/cashout","POST");
   if(result.status)applyAgentStatus(result.status);
   await refreshLocalAgent();
-  if(result.queued){
-   setText("walletError","CASH OUT QUEUED · local signer will sell the tracked "+p.target+" position immediately after the current safe cycle. Autopilot is OFF.");
+  if(result.queued&&state.position&&state.position.target===p.target){
+   setText("walletError","CASH OUT QUEUED · local signer will sell the tracked "+p.target+" position after the current safe cycle. Autopilot is OFF.");
    log("Manual Cash Out queued · waiting for safe signer release; no sell has been broadcast yet.","warn");
   }else{
    log("Manual Cash Out confirmed · position closed · autopilot remains OFF.","good");
