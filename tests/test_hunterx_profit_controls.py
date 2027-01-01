@@ -262,6 +262,19 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(engine.busy)  # Current cycle still owns the signer.
         worker.start.assert_called_once()
 
+    def test_cashout_queues_behind_read_only_route_scan(self):
+        engine = bare_engine()
+        engine.busy_reason = "ROUTE_SCAN"
+
+        with patch("hunterx_local_agent.threading.Thread") as thread_type:
+            worker = thread_type.return_value
+            result = Engine.cashout(engine)
+
+        self.assertTrue(result["queued"])
+        self.assertEqual(engine.cashout_status, "QUEUED")
+        self.assertEqual(engine.cashout_requested_entry_tx, "0xentry")
+        worker.start.assert_called_once()
+
     def test_cashout_queues_behind_position_exit_quote(self):
         engine = bare_engine()
         engine.busy_reason = "POSITION_EXIT_QUOTE"
