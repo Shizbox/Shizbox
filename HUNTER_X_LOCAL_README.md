@@ -1,74 +1,63 @@
-# HUNTER X 1.11.0 — PLS/WPLS Universal-Quote Adaptive Market Engine
+# HUNTER X 1.12.0 — Native PLS Multi-DEX Routing
 
-**Status: draft feature branch; validation required. Do not treat this build as proven profitable or production-ready.** The implementation is staged for review and CI. No live transaction or wallet operation was performed while preparing this branch.
+**Status: draft engineering branch. Automated CI and offline regression tests pass on source commit `c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a`; the Windows launcher is pinned to that exact tested source/dependency revision. Local AUTO-OFF paper verification is still required before considering any live use. Autopilot remains OFF by default. No wallet transaction was executed while building this release.**
 
-## What changes
+HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
-HUNTER X can evaluate five trade targets with quote-asset-aware accounting:
+## Funding and route graph
 
-| Trade target | Entry asset spent | Exit proceeds returned |
-|---|---|---|
-| PCOCK | WPLS (wrapped from native PLS when needed) | WPLS |
-| PNS | WPLS (wrapped from native PLS when needed) | WPLS |
-| DEX | WPLS (wrapped from native PLS when needed) | WPLS |
-| LEND | WPLS (wrapped from native PLS when needed) | WPLS |
-| HEX | WPLS (wrapped from native PLS when needed) | WPLS |
+Native PLS is the primary wallet funding and gas asset. The signer protects the existing **250,000 PLS reserve**. For direct Liberty V3 paths, PLS above that reserve is treated as WPLS-equivalent inventory and the signer wraps only the exact shortfall required for the ticket. For Umbra routes, the signer can send native PLS directly using the zero-address native-token convention, without first wrapping the entry amount.
 
-WPLS is the single quote asset for all five trade targets. Where a target has a direct WPLS pool, HUNTER X uses it; where a target is only paired with PCOCK, it can route WPLS → PCOCK → target and sell back along the reverse path. PCOCK is only an intermediate hop in that case; no PCOCK wallet balance is required. Native PLS above the protected 250,000 PLS reserve is counted as quote inventory at the 1:1 WPLS wrapping ratio. Before an entry, the signer wraps only the shortfall needed for that exact ticket, verifies the WPLS balance, and includes wrap gas in the round-trip cost model. The transaction sender verifies that wrap value plus gas leaves the protected reserve untouched. Returned sale proceeds stay in WPLS as the common quote inventory. Every pool leg must independently pass canonical Liberty V3 token, factory, fee-tier and Quoter checks. PulseX and 9mm are not executable until separate venue adapters are implemented and verified. No automatic unwrapping is performed.
+The configured trade targets remain **PCOCK, PNS, DEX, LEND and HEX**. For direct Liberty V3 execution, HUNTER X discovers eligible target pools quoted in WPLS, PCOCK or pDAI and also discovers WPLS/PCOCK and WPLS/pDAI bridge pools. Each direct Liberty leg must pass the existing canonical token, factory, fee-tier and Quoter verification. pDAI is treated as a route hub, not as a required wallet holding.
 
-Legacy position files without a `quote_asset` field are interpreted as PCOCK-quoted positions. Their saved quantity, entry cost, route, timestamp, transaction hash and recovery state are retained. A PCOCK target position must explicitly be WPLS-quoted.
+Umbra is added as a route challenger. Its routing engine can search supported PulseChain venues and intermediate assets, including PulseX, 9mm, LibertySwap and other supported sources. HUNTER X asks Umbra for a native-PLS-to-target quote for the strongest eligible market on each scan; the aggregator chooses its own full path and any supported split allocation. This is not a separate in-house adapter for each venue: direct execution remains Liberty V3, while non-Liberty venue coverage is supplied through Umbra. Unsupported or unverified routes stay unavailable.
 
-## Automatic market regimes
+**This version still trades only the five configured targets. It does not automatically import every new LibertyLaunch token address into the trading universe.** A new token must first be added to the configured/verified target set. The direct pool scanner recognizes WPLS, PCOCK and pDAI quote hubs for those targets.
 
-The local signer keeps a six-hour rolling market baseline in `regime-history.json`. It persists both aggregate market observations and per-pool samples: five-minute volume, liquidity, turnover, transaction count, buy count, buy pressure and price.
+## $0.05 route tournament
 
-The classifier has three states:
+For a given target, HUNTER X compares up to three strongest direct Liberty candidates with the Umbra challenger at the same input size. The comparison uses estimated reverse round-trip output after configured slippage, swap gas, token approval gas, and any required WPLS wrapping gas. Umbra's returned expected output is used as quoted net output after its own protocol fee; HUNTER X compares that with the direct route and separately accounts for gas.
 
-- **CALIBRATING:** it waits for at least 20 usable rolling observations. New entries are disabled while calibrating.
-- **NORMAL:** normal configured allocation and existing adaptive profit targets apply.
-- **LOW_VOLUME:** a sustained low-volume signal switches to smaller sequential entries. The state transition uses a three-scan confirmation streak and a higher recovery threshold to reduce mode-flapping.
+The route selector converts **$0.05 USD** into native PLS base units using the latest PLS/USD value. If Umbra's net round-trip advantage is below five cents, the simpler direct route wins. At or above five cents, the higher net-return Umbra route may win. If the PLS/USD conversion is unavailable, the direct verified route wins. The threshold is only a route-complexity tie-breaker; it is not a minimum-profit target and does not make an otherwise unprofitable trade eligible.
 
-Low-volume mode uses an 18% quote-inventory ticket, one tracked position at a time. Five completed low-volume round trips form the cycle/cadence objective; they are not five simultaneous positions and are not guaranteed to occur. The next ticket is opened only after the prior position has been fully exited and the next opportunity independently passes every gate.
+The existing market gates and risk settings are preserved. The 90% configured entry allocation remains subject to the 90% aggregate ceiling; low-volume mode continues using sequential 18% tickets; only one tracked position can be open. The liquidity, turnover, score, buy-flow, slippage, gas-conversion and flat-round-trip-friction controls are not loosened to create more trades.
 
-The low-volume candidate filters currently require at least $10 five-minute pool volume, two transactions, at least one target-side buy, at least 55% target-side buy pressure, at least 0.005% five-minute turnover and the existing $1,500 liquidity floor. The code normalizes buy/sell counts to the target token side of the pair.
+## Umbra execution safety
 
-## What the learning layer does — and does not do
+The local agent verifies PulseChain chain ID 369 and non-empty bytecode at the configured UmbraRouterV7 address. A quote is eligible only when Umbra reports a full ExecuteSim result; per-leg-only, quote-only or unverifiable statuses are rejected.
 
-The current learner retains rolling market-state observations and uses the aggregate history to switch between CALIBRATING, NORMAL and LOW_VOLUME. Per-pool observations are retained for later comparison and research. This version does **not** yet train its thresholds or strategy weights from realized win/loss outcomes, and it does not contain a full historical replay/backtest engine. The live P/L journal and replay validation are still required before calling this a self-improving, evidence-proven trading strategy. A longer memory file is not, by itself, proof of a profitable edge.
+For each swap the agent obtains a fresh quote, requests a fresh single-use build, and independently validates:
 
-## Execution and cost controls
+- The exact Umbra router address and calldata selector.
+- The ABI-decoded execute() parameters: recipient, input token, output token, exact amount, and minimum output.
+- Native PLS input/output flags, and exact transaction value for native PLS input.
+- A non-empty route path and equality between the response minimum output and the minimum embedded in signed calldata.
+- A local eth_call from the wallet immediately before the local signer broadcasts.
 
-Normal configured entry allocation remains 90% of the selected quote-asset balance, subject to the existing 90% deployment ceiling. Low-volume entries use 18%. Only one open tracked position is allowed, and a new order is blocked while an earlier transaction is uncertain.
+The private key remains in the local signer. It is not sent to Umbra, GitHub, the browser, or ChatGPT. Token approvals are spender-specific and limited to the selected router. The sender checks transaction value plus estimated gas against the protected PLS reserve.
 
-Before a route is eligible for ranking, the engine estimates the exact-size entry and reverse exit, approval gas, swap gas and PLS gas converted into the position's quote asset. It then measures flat-price round-trip friction after the configured slippage allowance. Current maximum flat-price friction limits are 250 bps in normal mode and 100 bps in low-volume mode. A route that cannot produce a verified quote-denominated gas estimate is rejected.
+**Important aggregator risk:** Umbra's published documentation describes a 0.25% protocol fee per swap, in addition to underlying pool fees. The returned quote is expected to include the fee; HUNTER X compares the returned net amount and separately accounts for gas. Umbra's published materials state that a professional external audit has not been completed. Its documentation also describes a possible concentrated-liquidity edge case where unspent input may remain in the router if a leg runs dry. The full simulation, minOut, fresh build and local call reduce risk but do not eliminate contract or execution risk. Keep AUTO OFF during paper verification and review the current Umbra contract/documentation before any live use.
 
-Low-volume adaptive exit goals are +0.50% or +1.00% **net of the estimated entry and exit gas burden**, depending on measured market strength. The configured normal-mode adaptive targets remain separate. These are thresholds, not promised profits. A position is sold only when the fresh reverse quote satisfies its after-cost threshold and the signer rechecks it before broadcast.
+## Entry, exits and legacy positions
 
-Confirmed transaction receipts record actual PLS gas paid. New positions preserve entry gas in quote units at entry time. Legacy positions attempt to recover the entry receipt; when conversion is unavailable, automatic profit-exit eligibility stays locked rather than showing invented net profit. Exit estimates are clearly labelled estimates. Realized gross and net proceeds are recorded separately after a confirmed sale.
+New Umbra entries can be funded directly with native PLS. The principal recorded for a native entry is measured from the wallet's actual PLS balance delta after subtracting gas paid. PLS and WPLS are treated 1:1 for position accounting, while the actual settlement asset is recorded in the trade journal.
 
-The protected **250,000 PLS** reserve remains reserved for gas. The signer independently checks the reserve before broadcast. Slippage remains a user profile setting; the default profile is 4 bps (0.04%).
+The saved route is retained with the position. On exit, HUNTER X compares current direct Liberty WPLS/PCOCK/pDAI paths with an Umbra token-to-native-PLS path, includes the selected router's approval and swap gas in the estimate, rechecks the chosen spender, obtains a fresh quote/build and locally simulates before signing. Manual cash-out uses the same route validation and leaves autopilot OFF.
 
-## Dashboard
+Existing legacy positions with PCOCK quote accounting retain that accounting and their saved reverse-route behavior. They are not silently converted to WPLS or PLS accounting.
 
-The five-asset cockpit uses one WPLS quote inventory across PCOCK, PNS, DEX, LEND and HEX, with quote-aware position and P/L labels, the automatic market-regime instrument, rolling-regime confidence, next 18% ticket, completed low-volume cycle count and five sequential ticket indicators. Reduced-motion preferences disable the decorative regime animation.
+## Market research and learning status
 
-The compact ChatGPT report identifies WPLS as the common quote asset, available native-plus-wrapped quote inventory, regime state, sample counts, candidate route, estimated flat-round-trip friction, gas-conversion readiness and realized gross/net quote-denominated P/L.
+The six-hour market-regime history and current market filters continue to operate. Market-board refreshes use a single background scan worker so HTTP status polling stays responsive; the dashboard reports scan activity, last duration and scan error. Direct on-chain pool verification is limited to Liberty V3; other DEX pools remain candidates for the Umbra route challenger. This release does **not** add an in-house WebSocket event indexer or a local Multicall implementation. Umbra uses its own route discovery/aggregation internally, which is separate from those local engine features.
 
-## Local install
+The market learner still classifies the current regime from rolling observations; 1.12.0 does **not** train strategy weights from a completed realized-profit journal, and does not include a full historical replay/backtest engine. Realized net PLS feedback, WSS-driven pool updates, local Multicall batching, split-route comparison against in-house venue adapters, and automated LibertyLaunch token-list discovery remain future engineering work. A full sample buffer is not a probability of winning, and longer observation history is not evidence of a positive edge by itself.
 
-Run `START_HUNTER_X_LOCAL.bat` on Windows. The launcher pins the backend and dashboard source versions, checks for Python 3.14, installs the requirements, and starts the local signer. Enter the wallet key only into the local terminal's hidden prompt. It is not sent to GitHub or ChatGPT.
+## Configuration and local run
 
-The user must separately hold:
-- Native PLS above the protected reserve as the common trading inventory; the signer wraps only each required ticket into WPLS.
-- Existing saved PCOCK-quoted positions retain their original quote accounting and verified reverse route until closed.
-- At least 250,000 native PLS must remain untouched for gas.
+The 1.12.0 launcher downloads the pinned agent, helper, dashboard and requirements. Run START_HUNTER_X_LOCAL.bat on Windows. Use the hidden terminal prompt to unlock the dedicated local wallet. Never paste a private key or recovery phrase into chat, the browser, a website, or a repository.
 
-Do not send private keys, recovery phrases or API credentials to chat, commit them to the repository, or put them in browser code.
+The default profile retains the existing 4 bps (0.04%) slippage setting and 250,000 PLS reserve. Confirm the actual saved profile in the local dashboard before testing. Keep **AUTO OFF** until the 1.12.0 branch passes CI, the 1.12.0 launcher is pinned to the tested commit, and the local report shows fresh verified routes and successful quote/simulation checks.
 
-## Validation still required before live use
+A local paper observation should establish that the agent sees correct PulseChain router code, gets full Umbra ExecuteSim quotes, calculates net route differences in PLS units using a fresh USD price, preserves the gas reserve, and can simulate entry and reverse exit. Do not regard a quote or an API-level simulation as proof of an on-chain fill or a profitable round trip.
 
-This is the first 1.11.0 universal-quote implementation candidate. The branch still requires passing CI, regression testing against current PulseChain contracts and fresh pool state, paper/replay testing that models WPLS as the shared quote asset and legacy PCOCK-quoted position exits, and measured forward observation. This branch does not yet include a full historical replay engine or proof of a repeatable positive edge.
-
-Keep autopilot off until code review and paper/replay evidence are complete. Even after that, begin with a small controlled amount. Never lower route verification, liquidity, volume, buy-flow, gas-conversion or friction gates just to force trade frequency.
-
-HUNTER X is a research and execution tool, not a guarantee of profit or a financial adviser.
+HUNTER X is software for market research and local execution. It does not guarantee returns.

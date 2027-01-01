@@ -529,7 +529,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
     </section>
    </aside>
   </div>
-  <footer class="foot"><span><strong>HUNTER X LOCAL</strong> · PNS / DEX / LEND / HEX candidates · PCOCK quote · local signer runs on this PC</span><span id="footerStatus">Local signer · encrypted keystore stays on this PC</span></footer>
+  <footer class="foot"><span><strong>HUNTER X LOCAL</strong> · PCOCK / PNS / DEX / LEND / HEX · native PLS + WPLS · multi-DEX routing</span><span id="footerStatus">Local signer · encrypted keystore stays on this PC</span></footer>
  </main>
 </div>
 <script>
@@ -546,11 +546,12 @@ const TOKENS={
  LEND:{address:"0xf49f8d574663b04b9510876e82c15eb10e8ee078",symbol:"LEND"},
  HEX:{address:"0x2b591e99afe9f32eaa6214f7b7629768c40eeb39",symbol:"HEX"},
  WPLS:{address:"0xa1077a294dde1b09bb078844df40758a5d0f9a27",symbol:"WPLS"},
- PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"}
+ PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"},
+ PDAI:{address:"0x6b175474e89094c44da98b954eededac495271d0f",symbol:"pDAI"}
 };
 const TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"];
 const QUOTE_ASSET_FOR_TARGET=t=>"WPLS";
-const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.WPLS,...TRADE_TARGETS.map(t=>TOKENS[t])];
+const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.PDAI,TOKENS.WPLS,...TRADE_TARGETS.map(t=>TOKENS[t])];
 // Runtime-verified Liberty Swap V3 deployment on PulseChain.
 const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
 const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
@@ -567,7 +568,9 @@ const state={
  marketCandidates:[],marketScanAt:0,activeTakeProfitBps:DEFAULT_TAKE_PROFIT_BPS,adaptiveTargetReason:"Waiting for signer market scan.",
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
- routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
+ routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
+ routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,
+ busyReason:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
@@ -780,7 +783,7 @@ function renderCockpitControls(){
   const verified=m&&state.verified[m.key]&&state.verified[m.key].ok;
   let meta=candidate?(candidate.routeName+" · "+fmtMoney(candidate.volume5m,0)+" 5m · "+fmtPct(candidate.r5)+" 5m · "+fmtMoney(candidate.liquidity,0)+" liq · Quoter live"):
    m?(m.signal+" · "+fmtMoney(m.volume5m,0)+" 5m · "+fmtPct(m.r5)+" 5m · "+fmtMoney(m.liquidity,0)+" liq"):
-   ref&&ref.available?(ref.dexId+" · "+ref.quoteSymbol+" reference · "+fmtMoney(ref.volume5m,0)+" 5m · "+fmtMoney(ref.liquidity,0)+" liq"):"No verified PCOCK or WPLS route";
+   ref&&ref.available?(ref.dexId+" · "+ref.quoteSymbol+" reference · "+fmtMoney(ref.volume5m,0)+" 5m · "+fmtMoney(ref.liquidity,0)+" liq"):"No verified WPLS / PCOCK / pDAI route";
   if(m&&!verified&&!candidate)meta+=" · pool route checking";
   setText(metaId,meta);
  });
@@ -804,7 +807,7 @@ function renderCockpitControls(){
  else if(Number(state.plsBalance)<state.gasReserve)hint="GAS RESERVE LOCK · PLS must remain above the protected reserve.";
  else if(!(Number(state.availableQuoteBalance)>0))hint="NO PLS/WPLS TRADING INVENTORY · native PLS above the protected reserve can fund the WPLS quote ticket.";
  else if(!selected)hint="AUTOPILOT IS THE DEFAULT · no manual asset selected. Arm autopilot and the signer independently picks the highest-ranked live verified route. Select a tile only to override ranking for one manual entry.";
- else if(candidate)hint="READY · "+candidate.routeName+" · Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta[quoteAsset]??18)),4)+" "+quoteAsset+". The signer rechecks route, gas and quote before signing.";
+ else if(candidate)hint="READY · "+candidate.routeName+" · Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta[selected]??18)),4)+" "+selected+". The signer rechecks the full route, reserve, gas and minOut before signing.";
  else if(!m)hint=selected+" has no fresh signer-verified "+quoteAsset+" entry route passing the current regime gates.";
  else if(!marketPass)hint=selected+" is visible but not execution-ready · check liquidity, five-minute turnover, transaction activity and canonical Liberty V3 pools.";
  else hint="READY · the local signer will compare direct PCOCK and WPLS routes and re-quote before signing.";
@@ -936,7 +939,7 @@ function renderAutoPanel(){
  const start=$("startAutoBtn"),stop=$("stopAutoBtn"),reg=state.marketRegime||{mode:"CALIBRATING",confidence:0,sampleCount:0,reason:"Waiting for rolling market data."};
  const freshEntryRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>{
   const qa=c.quoteAsset||QUOTE_ASSET_FOR_TARGET(c.target);
-  return c&&c.autoEligible&&Number(c.quoteOut)>0&&Number(state.balances[qa])>0&&Date.now()-Number(state.marketScanAt||0)<=60000;
+  return c&&c.autoEligible&&Number(c.quoteOut)>0&&Number(qa==="WPLS"?state.availableQuoteBalance:state.balances[qa])>0&&Date.now()-Number(state.marketScanAt||0)<=60000;
  });
  const mode=String(reg.mode||"CALIBRATING");
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
@@ -1281,9 +1284,13 @@ function renderExecutionGates(verifiedCount,pairCount){
  setText("gateWallet",connected?"CONNECTED":"NOT CONNECTED");setClass("gateWallet",connected?"ok":"warntext");
  setText("gateChain",chain?"369 VERIFIED":"NOT VERIFIED");setClass("gateChain",chain?"ok":"warntext");
  setText("gateGas",gas?"RESERVE SAFE":"LOW / UNKNOWN");setClass("gateGas",gas?"ok":"warntext");
- setText("gatePair",verifiedCount+" V3 pools · "+pairCount+" pair rows");setClass("gatePair",verifiedCount?"ok":"warntext");
- setText("gateRouter",state.routerVerified.ok?"ROUTER + FACTORY OK":"NOT VERIFIED");setClass("gateRouter",state.routerVerified.ok?"ok":"warntext");
- setText("gateQuoter",state.routerVerified.ok?"QUOTER + FACTORY OK":"NOT VERIFIED");setClass("gateQuoter",state.routerVerified.ok?"ok":"warntext");
+ setText("gatePair",verifiedCount+" Liberty V3 pools · "+pairCount+" pair rows");setClass("gatePair",verifiedCount?"ok":"warntext");
+ const anyRouter=!!state.routerVerified.ok;
+ const libertyOk=!!state.libertyRouterVerified||(!state.localMode&&!!state.routerVerified.ok);
+ setText("gateRouter",libertyOk?"LIBERTY V3 OK":state.umbraVerified?"UMBRA ROUTER CODE OK":"NOT VERIFIED");
+ setClass("gateRouter",anyRouter?"ok":"warntext");
+ setText("gateQuoter",libertyOk?"LIBERTY QUOTER OK":state.umbraVerified?"UMBRA EXECUTE SIM REQUIRED PER ROUTE":"NOT VERIFIED");
+ setClass("gateQuoter",anyRouter?"ok":"warntext");
  setText("gateSession",state.localMode?"LOCAL KEY UNLOCKED":"NOT CONNECTED");setClass("gateSession",state.localMode?"ok":"warntext");
  const signerOnline=connected&&chain&&gas&&state.routerVerified.ok&&state.localMode;
  const freshRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>c&&c.autoEligible&&Number(c.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
@@ -1307,8 +1314,15 @@ function applyAgentStatus(data){
  state.chainId=data.chainId===null?null:Number(data.chainId);
  state.balances=Object.fromEntries(Object.entries(data.balances||{}).map(([k,v])=>[k,Number(v)]));
  state.plsBalance=data.pls===null?null:Number(data.pls);state.gasReserve=Number(data.gasReserve||250000);
- state.routerVerified={ok:!!data.routerVerified,checkedAt:Date.now(),error:data.routerError||null};
- state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
+ state.routerVerified={ok:!!data.routerVerified,checkedAt:Date.now(),error:data.routerError||data.umbraError||null};
+ state.libertyRouterVerified=!!data.libertyRouterVerified;state.umbraVerified=!!data.umbraVerified;
+ state.routeGraph=data.routeGraph||null;state.routeToleranceUsd=String(data.routeToleranceUsd||"0.05");
+ state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
+ state.umbraApiError=data.umbraApiError||null;
+ state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;
+  state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
+  state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);
+  state.marketScanError=data.marketScanError||null;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,quoteAsset:data.position.quote_asset||"PCOCK",amountRaw:String(data.position.amount_raw),
   costQuoteRaw:String(data.position.cost_raw),costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,
@@ -1320,7 +1334,7 @@ function applyAgentStatus(data){
  state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
  state.agentStartedAt=state.startedAt;state.updatedAt=Number(data.updatedAt||0)*1000;
  state.quoteAsset=data.quoteAsset||"WPLS";
- state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["WPLS"];
+ state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["PLS","WPLS"];
  state.availableQuoteBalance=Number(data.availableQuoteBalance||0);
  state.tradeableAssets=Array.isArray(data.tradeableAssets)?data.tradeableAssets:TRADE_TARGETS.slice();
  state.marketModelVersion=data.marketModelVersion||null;
@@ -1748,28 +1762,31 @@ function buildChatReport(s,profile,browserMarkets){
   "enabled="+!!s.multicallTelemetry.enabled+" block="+clean(s.multicallTelemetry.blockNumber,20)+
   " hash="+clean(s.multicallTelemetry.blockHash,24)+" calls="+clean(s.multicallTelemetry.calls,12):
   "NOT_IMPLEMENTED";
- const graph=s.graphTelemetry&&typeof s.graphTelemetry==="object"?
-  "venues="+clean(s.graphTelemetry.venues,100)+" pools="+clean(s.graphTelemetry.pools,16)+
-  " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
-  "LIBERTY_V3_ONLY";
+ const graph=s.routeGraph?
+  clean(s.routeGraph,120)+" toleranceUsd="+clean(s.routeToleranceUsd||"0.05",8):
+  (s.graphTelemetry&&typeof s.graphTelemetry==="object"?
+   "venues="+clean(s.graphTelemetry.venues,100)+" pools="+clean(s.graphTelemetry.pools,16)+
+   " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
+   "LIBERTY_V3_ONLY");
  const noTrade=s.noTradeReasons&&typeof s.noTradeReasons==="object"?
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.11.0 ===",
+  "=== HUNTER X CHAT REPORT v1.12.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
-   " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
+   " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
+   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
-   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE"),
+   " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE"),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
   "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
    " age="+age(s.updatedAt)+" elapsed="+age(s.startedAt||s.agentStartedAt)+
    " lastCycle="+stamp(s.lastCycleAt)+" marketScan="+stamp(s.marketScanAt)+
-   " marketAge="+age(s.marketScanAt)+" historyPools="+clean(s.marketHistoryPools,12)+
+   " marketAge="+age(s.marketScanAt)+" scanActive="+!!s.marketScanActive+" scanDurationMs="+clean(s.marketScanDurationMs,12)+" scanError="+clean(s.marketScanError,90)+" historyPools="+clean(s.marketHistoryPools,12)+
    " historySamples="+clean(s.marketHistorySamples,12)+" historySaved="+stamp(s.marketHistorySavedAt),
-  "BALANCES PCOCK="+num(bal.PCOCK,6)+" WPLS="+num(bal.WPLS,6)+
+  "BALANCES PCOCK="+num(bal.PCOCK,6)+" PDAI="+num(bal.PDAI,6)+" WPLS="+num(bal.WPLS,6)+
    " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
    " HEX="+num(bal.HEX,6)+" PLS="+num(s.plsBalance,2)+" GAS_FLOOR="+num(s.gasReserve,0),
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
@@ -1809,6 +1826,7 @@ function buildChatReport(s,profile,browserMarkets){
   "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
   "BROWSER_MARKETS="+(marketRows.join(" || ")||"none"),
   "RESEARCH_STATE regimeLearner=6H_LOCAL_HISTORY | multicall="+multicall+" | routeGraph="+graph+
+   " | UmbraAPI="+clean(s.umbraApiStatus,28)+" | UmbraError="+clean(s.umbraApiError,90)+
    " | noTradeReasons="+noTrade+" | privateBundles=OFF | flashLoans=OFF",
   "PENDING_TX="+clean(s.pendingTxHash,80)+" | TX_UNCERTAIN="+!!s.txOutcomeUncertain+
    " | ERROR="+clean(s.lastError||s.positionError||s.valuationError,180)+

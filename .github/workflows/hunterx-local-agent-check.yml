@@ -2,13 +2,19 @@ name: HUNTER X local agent syntax check
 on:
   push:
     paths:
+      - ".github/workflows/hunterx-local-agent-check.yml"
       - "hunterx_local_agent.py"
+      - "hunterx_multidex.py"
+      - "tests/**"
       - "HUNTER_X_LOCAL.html"
       - "requirements_hunterx.txt"
       - ".github/workflows/hunterx-local-agent-check.yml"
   pull_request:
     paths:
+      - ".github/workflows/hunterx-local-agent-check.yml"
       - "hunterx_local_agent.py"
+      - "hunterx_multidex.py"
+      - "tests/**"
       - "HUNTER_X_LOCAL.html"
       - "requirements_hunterx.txt"
       - ".github/workflows/hunterx-local-agent-check.yml"
@@ -22,8 +28,10 @@ jobs:
           python-version: "3.11"
       - name: Install local agent dependencies
         run: python -m pip install -r requirements_hunterx.txt
-      - name: Compile local agent
-        run: python -m py_compile hunterx_local_agent.py
+      - name: Compile local agent and route helpers
+        run: python -m py_compile hunterx_local_agent.py hunterx_multidex.py
+      - name: Test route safety and five-cent selection
+        run: python -m unittest discover -s tests -v
       - name: Check dashboard JavaScript syntax
         run: |
           python - <<'PY'
@@ -34,7 +42,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.11.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.12.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -59,7 +67,9 @@ jobs:
           });
           const state = {
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
-            agentVersion: "1.10.0", localMode: true, routerVerified: { ok: true },
+            agentVersion: "1.12.0", localMode: true, routerVerified: { ok: true },
+            routeGraph: "UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT", routeToleranceUsd: "0.05",
+            libertyRouterVerified: true, umbraVerified: true, umbraApiStatus: "EXECUTE_SIM",
             autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com?apikey=DO_NOT_REPORT",
             rpcTelemetry: { updatedAt: Date.now(), headSkewBlocks: 1, sameHeightHashConflict: false,
               freshestHead: 123, providers: [{ name: "PublicNode", host: "pulsechain-rpc.publicnode.com",
@@ -78,6 +88,7 @@ jobs:
               autoEligible: true, liquidity: "130187", volume5m: "559", r1: 0.07, r5: 2.1,
               rankScore: "0.657", pairAddress: "0x55ad0000000000000000000000000000000080ce" }],
             pendingTxHash: null, txOutcomeUncertain: false, positionError: null,
+            busyReason: "ROUTE_SCAN", marketScanActive: true, marketScanDurationMs: 14500, marketScanError: null,
             valuationError: "Runtime transport error", activity: [{ at: Date.now(), kind: "good", msg: "Compact HUNTER X report text preserved" }]
           };
           const profile = { entryPct: 90, maxExposurePct: 90, minLiquidity: 1500,
@@ -104,7 +115,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v1.11.0"));
+            assert(report.includes("HUNTER X CHAT REPORT v1.12.0"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -113,7 +124,7 @@ jobs:
             assert(report.includes("RPC_TELEMETRY=updated="), "provider measurement time must be present");
             assert(report.includes("PublicNode@pulsechain-rpc.publicnode.com last=74ms p50=78 p95=96 head=123"), "RPC per-provider measurements must be present");
             assert(report.includes("multicall=NOT_IMPLEMENTED"), "unimplemented batching must not be implied");
-            assert(report.includes("routeGraph=LIBERTY_V3_ONLY"), "unimplemented multi-DEX graph must be explicit");
+            assert(report.includes("routeGraph=UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT toleranceUsd=0.05"), "multi-DEX route graph and five-cent tolerance must be explicit");
             assert(report.includes("=== END HUNTER X CHAT REPORT ==="), "report end marker must survive trimming");
             assert(report.includes("LAST_TRADE=CASH_OUT PNS"));
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
@@ -150,7 +161,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v1.11.0"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v1.12.0"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -221,7 +232,7 @@ jobs:
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.11.0"
+          assert h.AGENT_VERSION == "1.12.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
@@ -262,7 +273,7 @@ jobs:
           cost.market_regime = {"mode": "NORMAL"}
           cost.slippage_bps = 4
           cost.quote_route = lambda route, amount: (100, 100)
-          cost.approval_gas_estimate = lambda symbol, amount: 10
+          cost.approval_gas_estimate = lambda symbol, amount, spender=None: 10
           cost.balance = lambda symbol: 30 if symbol == "WPLS" else 0
           cost.estimate_wpls_wrap_gas = lambda amount: 150 if amount == 70 else (_ for _ in ()).throw(AssertionError("wrong wrap shortfall"))
           cost.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": 1, "gas_units": gas, "conversion":"PLS_WPLS_1_TO_1"}
@@ -271,32 +282,53 @@ jobs:
           # A PCOCK pool may be an intermediate hop while quote accounting stays WPLS.
           bridge = {"target":"WPLS","quoteSymbol":"PCOCK","pairAddress":"bridge-pool",
               "liquidity":__import__("decimal").Decimal("30000"),
-              "volume5m":__import__("decimal").Decimal("0")}
+              "volume5m":__import__("decimal").Decimal("0"),"dexId":"liberty-swap"}
           pns_pool = {"target":"PNS","quoteSymbol":"PCOCK","pairAddress":"pns-pool",
               "liquidity":__import__("decimal").Decimal("25000"),
-              "volume5m":__import__("decimal").Decimal("80")}
+              "volume5m":__import__("decimal").Decimal("80"),"dexId":"liberty-swap"}
+          pns_9mm = {"target":"PNS","quoteSymbol":"PCOCK","pairAddress":"pns-9mm-pool",
+              "liquidity":__import__("decimal").Decimal("90000"),
+              "volume5m":__import__("decimal").Decimal("200"),"dexId":"9mm"}
+          bridge_9mm = {"target":"WPLS","quoteSymbol":"PDAI","pairAddress":"bridge-9mm-pool",
+              "liquidity":__import__("decimal").Decimal("45000"),
+              "volume5m":__import__("decimal").Decimal("180"),"dexId":"9mm"}
           route_engine = object.__new__(h.Engine)
           route_engine.lock = threading.RLock()
+          route_engine.umbra_ok = False
+          route_engine.pls_usd_price = None
+          route_engine.pls = lambda: 300000 * 10**18
           route_engine.no_trade_reasons = {}
           route_engine.rejection_log_at = {}
           route_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
           route_engine.market_regime = {"mode":"NORMAL","updatedAt":__import__("time").time(),"sampleCount":20}
           route_engine.current_entry_pct = lambda: 90
           route_engine.quote_inventory_balance = lambda symbol: 1000 if symbol=="WPLS" else 0
-          route_engine.pair_rows = lambda symbol: [bridge] if symbol=="WPLS" else ([pns_pool] if symbol=="PNS" else [])
+          route_engine.pair_rows = lambda symbol: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
           route_engine.update_market_regime = lambda _rows: None
           route_engine.market_pool_eligible = lambda _row, require_buy_flow=True: True
-          route_engine.verify_pool = lambda pair, token_a, token_b: 500
+          verified_pairs = []
+          def verify_liberty_fixture(pair, token_a, token_b):
+              assert pair in ("bridge-pool", "pns-pool"), "non-Liberty pool reached direct verifier: "+str(pair)
+              verified_pairs.append(pair)
+              return 500
+          route_engine.verify_pool = verify_liberty_fixture
           route_engine.quote_route = lambda route, amount: (900, 200)
+          assert route_engine.is_liberty_v3_market({"dexId":"liberty-swap"})
+          assert not route_engine.is_liberty_v3_market({"dexId":"9mm"})
           route_rows = route_engine.verified_market_rows("PNS")
+          assert verified_pairs == ["bridge-pool", "pns-pool"]
           assert len(route_rows)==1
           assert route_rows[0]["quoteAsset"]=="WPLS"
           assert route_rows[0]["route"]["tokens"]==["WPLS","PCOCK","PNS"]
           assert route_rows[0]["route"]["pairs"]==["bridge-pool","pns-pool"]
-          assert route_rows[0]["routeName"]=="WPLS → PCOCK → PNS"
+          assert route_rows[0]["routeName"]=="WPLS → PCOCK → PNS · Liberty V3"
           # Exit the same lot back into WPLS on the reversed bridge route.
           exit_engine = object.__new__(h.Engine)
           exit_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
+          exit_engine.umbra_ok = False
+          exit_engine.pls_usd_price = None
+          exit_engine.approval_gas_estimate = lambda symbol, amount, spender=None: 10
+          exit_engine.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": gas, "conversion":"test"}
           exit_engine.pair_rows = route_engine.pair_rows
           exit_engine.verify_pool = route_engine.verify_pool
           exit_engine.quote_route = lambda route, amount: (875, 200)
@@ -306,7 +338,7 @@ jobs:
                        "pairs":["bridge-pool","pns-pool"]}})
           assert reverse_route["tokens"]==["PNS","PCOCK","WPLS"]
           assert reverse_route["pairs"]==["pns-pool","bridge-pool"]
-          assert reverse_name=="PNS → PCOCK → WPLS" and reverse_out==875
+          assert reverse_name=="PNS → PCOCK → WPLS · Liberty V3" and reverse_out==875
           regime = object.__new__(h.Engine)
           regime.entry_pct = 90
           regime.max_deployment_pct = 90
@@ -344,8 +376,10 @@ jobs:
           market_engine.current_entry_pct = lambda: 90
           market_engine.balance = lambda symbol: 100 if symbol == "WPLS" else 200
           market_engine.quote_inventory_balance = lambda symbol: 200
+          market_engine.pls_usd_price = None
           market_engine.estimate_round_trip_cost = lambda market, amount, quote: {
               "gas_cost_quote_raw": 1, "flat_roundtrip_loss_bps": 50,
+              "flat_roundtrip_net_quote_raw": 900,
               "max_flat_roundtrip_loss_bps": 250}
           market_engine.verified_market_rows = lambda: [
               {"target":"PNS","quoteOut":1000,"volume5m":__import__("decimal").Decimal("80"),
@@ -378,6 +412,8 @@ jobs:
           rejecting.quote_inventory_balance = lambda _symbol: 100
           rejecting.min_liquidity_usd = __import__("decimal").Decimal("1500")
           rejecting.min_score = __import__("decimal").Decimal("40")
+          rejecting.pls_usd_price = None
+          rejecting.umbra_ok = False
           rejecting.market_board = []
           rejecting.rejections = []
           rejecting.record_no_trade_reason = lambda target, reason: rejecting.rejections.append((target, reason))
@@ -396,6 +432,7 @@ jobs:
           # Existing target-token inventory must not block a new, separately tracked entry.
           preflight_engine = object.__new__(h.Engine)
           preflight_engine.verify_deployments = lambda: True
+          preflight_engine.verify_umbra_deployment = lambda: False
           preflight_engine.chain_check = lambda: None
           preflight_engine.pls = lambda: int(h.GAS_RESERVE * (10 ** 18))
           preflight_engine.position = None
@@ -609,7 +646,7 @@ jobs:
           diag.record_route_rejection("HEX","WPLS","0xpool",RuntimeError("Pool factory mismatch."))
           assert diag.no_trade_reasons["HEX:POOL_FACTORY_MISMATCH"] == 2
           assert len(diag.log_calls) == 1, "identical pool rejection warnings should be rate-limited"
-          assert '"WPLS",*TRADE_TARGETS' in open("hunterx_local_agent.py", encoding="utf-8").read()
+          assert 'for symbol in ("PCOCK","WPLS","PDAI",*TRADE_TARGETS)' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert '"dexId":str(p.get("dexId") or "unknown")' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert '"noTradeReasons":dict(self.no_trade_reasons)' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert "HOLD_MAX_SECONDS=1800" in open("hunterx_local_agent.py", encoding="utf-8").read()
