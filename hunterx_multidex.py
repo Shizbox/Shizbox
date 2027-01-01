@@ -193,6 +193,21 @@ def validate_umbra_build(
     encoded_recipient = params[6]
     encoded_flags = int(params[8])
     encoded_paths = params[9]
+    if not encoded_paths:
+        raise UmbraError("Umbra calldata contains no executable paths.")
+    portions = 0
+    for path in encoded_paths:
+        try:
+            portion_bps, hops = path
+        except (TypeError, ValueError):
+            raise UmbraError("Umbra calldata contains a malformed split path.")
+        if int(portion_bps) <= 0 or not hops:
+            raise UmbraError("Umbra calldata contains an empty or zero-allocation path.")
+        portions += int(portion_bps)
+        if str(hops[-1][2]).lower() != str(encoded_token_out).lower():
+            raise UmbraError("Umbra path does not terminate at the reviewed output token.")
+    if portions != 10000:
+        raise UmbraError("Umbra split-path allocations do not sum to 10000 bps.")
     if str(encoded_recipient).lower() != str(recipient).lower():
         raise UmbraError("Umbra calldata recipient does not match the local wallet.")
     if str(encoded_token_in).lower() != str(token_in).lower():
@@ -203,8 +218,6 @@ def validate_umbra_build(
         raise UmbraError("Umbra calldata amount does not match the exact reviewed input.")
     if int(encoded_min_out) < int(reviewed_min_out):
         raise UmbraError("Umbra calldata weakens the locally reviewed minOut.")
-    if not encoded_paths:
-        raise UmbraError("Umbra calldata contains no executable paths.")
     value = _int_field(payload, "value", positive=False)
     native_in = str(token_in).lower() == ZERO_ADDRESS.lower()
     native_out = str(token_out).lower() == ZERO_ADDRESS.lower()
