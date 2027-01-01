@@ -1057,7 +1057,8 @@ const state={
  pairs:{PCOCK:[],PNS:[],DEX:[],LEND:[],HEX:[]},lendWatch:null,hexWatch:null,pcockWatch:null,wplsWatch:null,
  marketCandidates:[],marketScanAt:0,activeTakeProfitBps:DEFAULT_TAKE_PROFIT_BPS,adaptiveTargetReason:"Waiting for signer market scan.",
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
- gasReserve:250000,activity:[],updatedAt:null,
+ gasReserve:250000,activity:[],updatedAt:null,walletUsdPrices:{},plsUsdUpdatedAt:0,
+ tradeHistoryRecords:[],tradeHistoryTotalCount:0,tradeHistoryCountExact:true,tradeHistoryTrackingSince:null,tradeHistoryTotalsByQuote:{},
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
  routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
  busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
@@ -1536,7 +1537,7 @@ function drawNexusFrame(now){
  c.textAlign="left";c.fillStyle="rgba(139,221,218,.45)";c.font="700 7px ui-monospace,Consolas,monospace";c.fillText("LIQUIDITY · MOMENTUM · BUY PRESSURE · VERIFIED ROUTES",18,22);
  c.textAlign="right";c.fillText("LIVE FIELD / INTERACTIVE",w-18,22);
 }
-function animateNexus(now){if(document.hidden){nexusFrame=0;return;}if(now-nexusLastFrame>=33){drawNexusFrame(now);nexusLastFrame=now;}nexusFrame=requestAnimationFrame(animateNexus);}
+function animateNexus(now){if(document.hidden){nexusFrame=0;return;}if(now-nexusLastFrame>=33){drawNexusFrame(now);drawTradeLedgerGraph(now);nexusLastFrame=now;}nexusFrame=requestAnimationFrame(animateNexus);}
 function initNexusExperience(){
  const canvas=$("nexusCanvas");if(!canvas)return;nexusCtx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!nexusCtx)return;
  canvas.addEventListener("pointermove",e=>{const r=canvas.getBoundingClientRect();nexusPointer.x=e.clientX-r.left;nexusPointer.y=e.clientY-r.top;nexusPointer.inside=true;},{passive:true});
@@ -1546,7 +1547,7 @@ function initNexusExperience(){
   if(node&&node.d<46){selectBuyTarget(node.target);setText("nexusCommand",node.target+" · MANUAL ENTRY STAGED · NO ORDER SUBMITTED");}
  });
  drawNexusFrame(performance.now());if(!reducedLiquidityMotion()&&!document.hidden&&!nexusFrame)nexusFrame=requestAnimationFrame(animateNexus);
- window.addEventListener("resize",()=>drawNexusFrame(performance.now()),{passive:true});
+ window.addEventListener("resize",()=>{drawNexusFrame(performance.now());drawTradeLedgerGraph(performance.now());},{passive:true});
  document.addEventListener("visibilitychange",()=>{if(document.hidden){if(nexusFrame)cancelAnimationFrame(nexusFrame);nexusFrame=0;}else{drawNexusFrame(performance.now());if(!reducedLiquidityMotion()&&!nexusFrame)nexusFrame=requestAnimationFrame(animateNexus);}});
 }
 function renderCashoutStage(){
@@ -2000,7 +2001,147 @@ function renderAll(){
  setText("enginePhase","CONTINUOUS AUTONOMOUS FIVE-ASSET MARKET RANKING");
  renderAutonomyBoard();
  setText("pairFeedState","DexScreener · WPLS→PCOCK plus PCOCK and WPLS target routes · local Quoter");setText("marketError",state.lastMarketError||"");
- renderPools();renderWallet();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
+ renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
+}
+const PORTFOLIO_ASSETS=["PLS","WPLS","PCOCK","PNS","DEX","LEND","HEX","PDAI"];
+let tradeLedgerGraphValues=[];
+function walletUsdMarks(s=state){
+ const balances=s.balances||{},prices=s.walletUsdPrices||{};
+ let totalUsd=0,pricedAssets=0,staleAssets=0,missingAssets=0,positiveAssets=0;
+ const holdings=PORTFOLIO_ASSETS.map(symbol=>{
+  const amount=symbol==="PLS"?num(s.plsBalance):num(balances[symbol]);
+  const qty=amount===null?0:amount,priceRow=prices[symbol]||null;
+  const price=priceRow?num(priceRow.priceUsd):null;
+  const updatedAt=priceRow?Number(priceRow.updatedAt||0):0;
+  const ageSeconds=updatedAt>0?Math.max(0,Date.now()/1000-updatedAt):null;
+  const stale=ageSeconds===null||ageSeconds>180;
+  const value=qty===0?0:(price!==null&&price>0?qty*price:null);
+  if(qty>0){
+   positiveAssets++;
+   if(value===null)missingAssets++;
+   else{pricedAssets++;totalUsd+=value;if(stale)staleAssets++;}
+  }
+  return {symbol,amount:qty,price,value,updatedAt,ageSeconds,stale,
+   source:priceRow&&priceRow.dexId||"n/a",pool:priceRow&&priceRow.pool||null,
+   basis:priceRow&&priceRow.basis||"n/a",liquidityUsd:priceRow&&priceRow.liquidityUsd||null};
+ });
+ return {holdings,totalUsd,pricedAssets,staleAssets,missingAssets,positiveAssets,
+  complete:missingAssets===0&&staleAssets===0,priceStatus:missingAssets?"PARTIAL":staleAssets?"STALE":positiveAssets?"FRESH":"NO_HOLDINGS"};
+}
+function renderPortfolioLedger(){
+ const marks=walletUsdMarks(),priceTotal=$("portfolioTotalUsd"),led=$("valuationLed");
+ const prefix=marks.missingAssets?">=":marks.staleAssets?"~":"";
+ if(priceTotal)priceTotal.textContent=marks.positiveAssets?prefix+fmtMoney(marks.totalUsd,2):"—";
+ setText("walletValueFreshness",marks.priceStatus==="FRESH"?"ALL HELD ASSETS MARKED":marks.priceStatus==="PARTIAL"?"PARTIAL · UNPRICED HOLDINGS":marks.priceStatus==="STALE"?"STALE PRICE INPUTS":"PRICE FEED UNAVAILABLE");
+ if(led)led.className=marks.priceStatus==="FRESH"?"live":marks.priceStatus==="STALE"||marks.priceStatus==="PARTIAL"?"stale":"";
+ setText("portfolioValueMeta",marks.complete?"All non-zero wallet balances have fresh USD marks · source pool prices":"Estimate only · "+marks.pricedAssets+"/"+marks.positiveAssets+" non-zero balances priced · stale/unpriced marks identified");
+ setText("holdingsMarkStamp",state.plsUsdUpdatedAt?"PLS/USD FEED · "+new Date(state.plsUsdUpdatedAt).toLocaleTimeString():"NO PRICE SNAPSHOT");
+ setText("portfolioMarkCoverage",marks.pricedAssets+"/"+marks.positiveAssets+" held assets marked");
+ setText("portfolioReserve",fmtQty(state.gasReserve,0)+" PLS");
+ const available=num(state.availableQuoteBalance);
+ setText("portfolioDeployable",available===null?"Deployable —":"Spendable PLS/WPLS "+fmtQty(available,2));
+ setText("portfolioReserveFoot","Protected reserve "+fmtQty(state.gasReserve,0)+" PLS · included in wallet equity, excluded from deployable quote inventory.");
+ const holdingRows=$("portfolioHoldingRows");
+ if(holdingRows){
+  holdingRows.innerHTML=marks.holdings.map(row=>{
+   const val=row.amount===0?fmtMoney(0,2):row.value===null?"—":(row.stale?"~":"")+fmtMoney(row.value,2);
+   const price=row.price===null?"—":fmtMoney(row.price,8);
+   const src=row.pool?row.source+" · "+short(row.pool):row.source;
+   const freshness=row.amount===0?"ZERO":row.stale?"STALE MARK":"LIVE MARK";
+   return "<div class='metal-holding-row'>"+
+    "<div class='metal-asset'>"+escapeHtml(row.symbol)+"<small>"+escapeHtml(src)+" · "+freshness+"</small></div>"+
+    "<div class='metal-number'>"+fmtQty(row.amount,row.symbol==="PLS"||row.symbol==="WPLS"?2:4)+"</div>"+
+    "<div class='metal-number'>"+price+"</div>"+
+    "<div class='metal-number value'>"+val+"</div></div>";
+  }).join("");
+ }
+ const totals=state.tradeHistoryTotalsByQuote||{},records=Array.isArray(state.tradeHistoryRecords)?state.tradeHistoryRecords:[];
+ const totalCount=Number(state.tradeHistoryTotalCount||records.length||0),exact=state.tradeHistoryCountExact!==false;
+ const countText=exact?String(totalCount):"≥"+String(totalCount);
+ setText("tradeTotalCount",countText);
+ const quoteKeys=Object.keys(totals);
+ let netQuoteParts=[],netUsd=0,usdPriced=0,recentWins=0,recentLosses=0;
+ quoteKeys.forEach(quote=>{
+  const item=totals[quote]||{},net=num(item.net);
+  if(net!==null)netQuoteParts.push((net>=0?"+":"")+fmtQty(net,2)+" "+quote);
+  const usd=num(item.usdNet);if(usd!==null){netUsd+=usd;usdPriced+=Number(item.usdPricedCount||0);}
+ });
+ setText("tradePnlQuote",netQuoteParts.length?netQuoteParts.join(" · "):"—");
+ setText("tradePnlUsd",usdPriced?((netUsd>=0?"+":"")+fmtMoney(netUsd,2)+" · "+usdPriced+"/"+totalCount+" USD marked"):"USD P/L unavailable · execution marks not recorded");
+ records.forEach(row=>{
+  const net=num(row.trade&&row.trade.realized_net_quote_profit);
+  if(net===null)return;if(net>0)recentWins++;else if(net<0)recentLosses++;
+ });
+ const pricedRows=recentWins+recentLosses;
+ setText("tradeWinRate",pricedRows?Math.round(recentWins/pricedRows*100)+"%":"—");
+ setText("tradeWinCoverage","Recent "+records.length+" detailed rows · "+recentWins+" wins / "+recentLosses+" losses");
+ const since=state.tradeHistoryTrackingSince?new Date(state.tradeHistoryTrackingSince).toLocaleDateString():"tracking baseline unavailable";
+ setText("tradeCoverage",(exact?"Exact since ":"At least "+totalCount+" since ")+since);
+ setText("tradeLedgerStamp",records.length+" DETAILED / "+countText+" TOTAL");
+ setText("tradeLedgerCoverage","Journal coverage "+since+" · "+(exact?"count exact":"older detail rows rolled off; cumulative count retained"));
+ setText("tradeLedgerFootnote","Last "+records.length+" completed positions · open positions are not counted as realized");
+ const rows=$("tradeLedgerRows");
+ if(rows){
+  if(!records.length){
+   rows.innerHTML="<div class='metal-empty'>No completed round trips have been recorded in this local journal yet. Pre-journal activity is not inferred.</div>";
+  }else{
+   rows.innerHTML=records.slice().reverse().map((row,index)=>{
+    const trade=row.trade||{},recorded=Number(row.recorded_at||0)*1000;
+    const when=recorded?new Date(recorded).toLocaleString():"time not captured";
+    const target=trade.target||"UNKNOWN",quote=trade.quote_asset||"WPLS";
+    const netQuote=num(trade.realized_net_quote_profit),netUsdValue=num(trade.realized_net_profit_usd);
+    const quotePnl=netQuote===null?"—":(netQuote>=0?"+":"")+fmtQty(netQuote,3)+" "+quote;
+    const usdPnl=netUsdValue===null?"USD n/a":(netUsdValue>=0?"+":"")+fmtMoney(netUsdValue,2);
+    const entryRoute=trade.entry_route&&Array.isArray(trade.entry_route.tokens)?trade.entry_route.tokens.join("→"):"entry route not captured";
+    const exitRoute=trade.route&&Array.isArray(trade.route.tokens)?trade.route.tokens.join("→"):"exit route not captured";
+    const id=trade.trade_number||Math.max(1,totalCount-records.length+index+1);
+    const tx=trade.tx||"";
+    return "<div class='metal-trade-row'>"+
+     "<div class='metal-trade-main'><b>#"+id+" · "+escapeHtml(trade.side||"CLOSED")+" "+escapeHtml(target)+" / "+escapeHtml(quote)+"</b>"+
+     "<small>"+escapeHtml(when)+" · "+escapeHtml(entryRoute)+" → "+escapeHtml(exitRoute)+" · "+escapeHtml(short(tx))+"</small></div>"+
+     "<div class='metal-trade-pnl "+(netQuote===null?"":netQuote>0?"positive":netQuote<0?"negative":"")+"'>"+escapeHtml(quotePnl)+"</div>"+
+     "<div class='metal-trade-pnl "+(netUsdValue===null?"":netUsdValue>0?"positive":netUsdValue<0?"negative":"")+"'>"+escapeHtml(usdPnl)+"</div>"+
+     "<div class='metal-trade-hash'>"+escapeHtml(trade.settlement_asset||quote)+"</div></div>";
+   }).join("");
+  }
+ }
+ tradeLedgerGraphValues=records.slice().map(row=>num(row.trade&&row.trade.realized_net_profit_usd)).filter(v=>v!==null);
+ let cumulative=0;tradeLedgerGraphValues=tradeLedgerGraphValues.map(v=>(cumulative+=v));
+ const end=tradeLedgerGraphValues.length?tradeLedgerGraphValues[tradeLedgerGraphValues.length-1]:null;
+ setText("tradeGraphEnd",end===null?"AWAITING USD-PRICED TRADES":(end>=0?"+":"")+fmtMoney(end,2));
+ drawTradeLedgerGraph(performance.now());
+}
+function drawTradeLedgerGraph(now=0){
+ const canvas=$("tradeLedgerCanvas");if(!canvas)return;
+ const rect=canvas.getBoundingClientRect(),width=Math.max(1,Math.floor(rect.width)),height=Math.max(1,Math.floor(rect.height));
+ if(!width||!height)return;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ if(canvas.width!==Math.floor(width*dpr)||canvas.height!==Math.floor(height*dpr)){
+  canvas.width=Math.floor(width*dpr);canvas.height=Math.floor(height*dpr);
+ }
+ const ctx=canvas.getContext("2d");if(!ctx)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ ctx.strokeStyle="rgba(210,179,123,.14)";ctx.lineWidth=1;
+ for(let i=1;i<=3;i++){const y=height*i/4;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+ const vals=tradeLedgerGraphValues;
+ if(!vals.length){
+  ctx.setLineDash([3,6]);ctx.strokeStyle="rgba(209,179,126,.45)";ctx.beginPath();ctx.moveTo(0,height*.66);ctx.lineTo(width,height*.66);ctx.stroke();ctx.setLineDash([]);
+  const scan=((now||0)/9000%1)*width,glow=ctx.createLinearGradient(scan-30,0,scan+30,0);
+  glow.addColorStop(0,"rgba(231,206,158,0)");glow.addColorStop(.5,"rgba(231,206,158,.65)");glow.addColorStop(1,"rgba(231,206,158,0)");
+  ctx.fillStyle=glow;ctx.fillRect(scan-30,height*.63,60,5);return;
+ }
+ const min=Math.min(0,...vals),max=Math.max(0,...vals),span=Math.max(.01,max-min),pad=12;
+ const x=i=>pad+(vals.length===1?0:i/(vals.length-1))*(width-pad*2);
+ const y=v=>height-pad-(v-min)/span*(height-pad*2);
+ const zero=y(0);
+ ctx.beginPath();vals.forEach((v,i)=>i?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v)));
+ const line=ctx.createLinearGradient(0,0,width,0);line.addColorStop(0,"#94764a");line.addColorStop(.45,"#f0dba9");line.addColorStop(1,"#b8c0c5");
+ ctx.strokeStyle=line;ctx.lineWidth=2;ctx.shadowColor="rgba(218,184,124,.45)";ctx.shadowBlur=9;ctx.stroke();ctx.shadowBlur=0;
+ ctx.lineTo(x(vals.length-1),zero);ctx.lineTo(x(0),zero);ctx.closePath();
+ const fill=ctx.createLinearGradient(0,0,0,height);fill.addColorStop(0,"rgba(207,174,115,.24)");fill.addColorStop(1,"rgba(207,174,115,.005)");
+ ctx.fillStyle=fill;ctx.fill();
+ const endX=x(vals.length-1),endY=y(vals[vals.length-1]),pulse=.5+.5*Math.sin((now||0)/330);
+ ctx.beginPath();ctx.arc(endX,endY,2.8+pulse*2,0,Math.PI*2);ctx.fillStyle="#f1dfb8";ctx.shadowColor="#d5b579";ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
 }
 function renderWallet(){
  const connected=!!state.address,chainOk=Number(state.chainId)===CHAIN;
@@ -2061,7 +2202,14 @@ function applyAgentStatus(data){
  state.routerVerified={ok:!!data.routerVerified,checkedAt:Date.now(),error:data.routerError||data.umbraError||null};
  state.libertyRouterVerified=!!data.libertyRouterVerified;state.umbraVerified=!!data.umbraVerified;
  state.routeGraph=data.routeGraph||null;state.routeToleranceUsd=String(data.routeToleranceUsd||"0.05");
- state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
+ state.plsUsd=data.plsUsd??null;state.plsUsdUpdatedAt=Number(data.plsUsdUpdatedAt||0)*1000;
+ state.walletUsdPrices=data.walletUsdPrices||{};
+ state.tradeHistoryRecords=Array.isArray(data.tradeHistoryRecords)?data.tradeHistoryRecords:[];
+ state.tradeHistoryTotalCount=Number(data.tradeHistoryTotalCount||state.tradeHistoryRecords.length||0);
+ state.tradeHistoryCountExact=data.tradeHistoryCountExact!==false;
+ state.tradeHistoryTrackingSince=Number(data.tradeHistoryTrackingSince||0)*1000||null;
+ state.tradeHistoryTotalsByQuote=data.tradeHistoryTotalsByQuote||{};
+ state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.positionAutoExitActive=!!data.positionAutoExitActive;state.positionReadOnlyValuation=!!data.positionReadOnlyValuation;state.cashoutRequested=!!data.cashoutRequested;
  state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;state.cashoutRequestedEntryTx=data.cashoutRequestedEntryTx||null;
