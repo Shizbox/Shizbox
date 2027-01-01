@@ -1962,6 +1962,8 @@ class Engine:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cash Out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
    if not self.position:raise RuntimeError("There is no tracked open position to cash out.")
+   if self.cashout_requested:
+    return {"queued":True,"message":"Cash Out is already queued; the existing request will be handled once the signer is free."}
    if self.busy:
     if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE"):
      raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current operation")+
