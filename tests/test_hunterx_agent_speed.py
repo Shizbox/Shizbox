@@ -8,7 +8,7 @@ from pathlib import Path
 from types import MethodType
 from decimal import Decimal
 
-from hunterx_local_agent import Engine, atomic_write_json, build_entry_audit, operative_exit_target_bps
+from hunterx_local_agent import Engine, atomic_write_json, build_entry_audit, operative_exit_target_bps, trade_entry_audit_fields
 
 
 class ParallelMarketFeedTests(unittest.TestCase):
@@ -96,7 +96,12 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
         self.assertTrue(audit["entry_autopilot_armed"])
         self.assertEqual(audit["entry_market_snapshot"]["liquidity"], "50000")
         self.assertEqual(audit["entry_market_snapshot"]["routePairs"], ["0xpool"])
-        json.dumps(audit)
+        persisted = trade_entry_audit_fields({**audit, "entry_tx": "0xentry",
+            "route": {"tokens": ["WPLS", "PCOCK"], "pairs": ["0xpool"], "fees": [2500]}})
+        self.assertEqual(persisted["entry_regime"], "NORMAL")
+        self.assertEqual(persisted["entry_tx"], "0xentry")
+        self.assertEqual(persisted["entry_route"]["tokens"], ["WPLS", "PCOCK"])
+        json.dumps(persisted)
 
     def test_exit_policy_reports_the_rule_that_actually_controls_the_floor(self):
         self.assertEqual(operative_exit_target_bps(
