@@ -1,21 +1,22 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/4dcc8ba6437eec415962c0bf4bfaf366b280adba/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/4dcc8ba6437eec415962c0bf4bfaf366b280adba/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/cf7484b044960695259d83ef93dcbeb4e9debaea/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/cf7484b044960695259d83ef93dcbeb4e9debaea/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/cf7484b044960695259d83ef93dcbeb4e9debaea/hunterx_multidex.py"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.11.0 - PLS/WPLS UNIVERSAL QUOTE ENGINE
+echo       HUNTER X 1.12.0 - NATIVE PLS MULTI-DEX ENGINE
 echo ==========================================
 echo.
 echo This installs the local trading process.
-echo Trade targets: PCOCK, PNS, DEX, LEND and HEX all use WPLS as the common quote asset.
-echo Direct WPLS pools are preferred; pools quoted in PCOCK can use a verified WPLS -> PCOCK -> target route. PCOCK is never required as wallet inventory.
-echo Native PLS above the 250,000 PLS reserve is wrapped only for the exact required WPLS ticket. Keep the protected reserve untouched.
+echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
+echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges the best market with native PLS routes across PulseX, 9mm and other supported DEX liquidity.
+echo Native PLS above the 250,000 PLS reserve can fund exact native Umbra swaps; direct Liberty routes wrap only the WPLS shortfall. Reserve protection stays active.
 echo RPC failover: PublicNode, LibertySwap RPC, PulseChain official RPC.
-echo Every pool leg must pass canonical Liberty V3 token, factory, fee-tier and fresh Quoter verification. PulseX and 9mm remain unsupported until separate venue adapters pass verification.
-echo Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets and +0.50% to +1.00% net targets only when costs allow. P&L is quote-asset denominated.
+echo Umbra execution requires full ExecuteSim, exact router/value/minOut validation, and a local eth_call before the signer broadcasts. Non-simulated routes are rejected. Umbra is not externally audited.
+echo Route competition compares net round-trip output after fees, gas, approvals and slippage; a more complex route must improve by at least $0.05 USD. Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets and +0.50% to +1.00% net targets only when costs allow. P&L is quote-asset denominated.
 echo No token is preselected; autopilot ranks five targets. One position at a time; 90% is the aggregate deployment ceiling, never 90% per lane.
 echo Existing target-token balances do not block new tracked entries.
 echo Evidence-rich ChatGPT report is capped at 7,200 characters; no private keys or provider API credentials are included.
@@ -43,6 +44,7 @@ if errorlevel 1 (
 echo Downloading pinned HUNTER X source files...
 curl.exe -fL "%AGENT%" -o "hunterx_local_agent.py" || goto :error
 curl.exe -fL "%DASH%" -o "HUNTER_X_LOCAL.html" || goto :error
+curl.exe -fL "%MULTIDEX%" -o "hunterx_multidex.py" || goto :error
 curl.exe -fL "%REQS%" -o "requirements_hunterx.txt" || goto :error
 echo.
 echo Installing required Python packages with Python 3.14...
