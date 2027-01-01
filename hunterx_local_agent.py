@@ -542,11 +542,13 @@ class Engine:
   except Exception as exc:
    self.log("Rolling market history cache ignored · "+str(exc)[:100],"warn")
  def persist_market_history(self,force=False):
-  guard=self.history_persist_lock
+  guard=getattr(self,"history_persist_lock",None)
+  if guard is None:
+   guard=threading.Lock();self.history_persist_lock=guard
   if not guard.acquire(blocking=False): return False
   try:
    now=time.time()
-   if not force and (now-float(self.history_saved_at)<60 or now<float(self.history_persist_retry_at)):
+   if not force and (now-float(getattr(self,"history_saved_at",0))<60 or now<float(getattr(self,"history_persist_retry_at",0))):
     return False
    cutoff=now-1800
    with self.lock:
@@ -590,12 +592,14 @@ class Engine:
   except Exception as exc:
    self.log("Saved regime history ignored · "+str(exc)[:100],"warn")
  def persist_market_regime(self,force=False):
-  guard=self.regime_persist_lock
+  guard=getattr(self,"regime_persist_lock",None)
+  if guard is None:
+   guard=threading.Lock();self.regime_persist_lock=guard
   if not guard.acquire(blocking=False): return False
   try:
    now=time.time()
    if not force and (now-float(getattr(self,"regime_last_saved_at",0) or 0)<REGIME_PERSIST_INTERVAL_SECONDS
-      or now<float(self.regime_persist_retry_at)):
+      or now<float(getattr(self,"regime_persist_retry_at",0))):
     return False
    with self.lock:
     data={"version":2,"savedAt":now,"samples":list(self.regime_history[-2160:]),
