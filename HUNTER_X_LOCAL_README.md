@@ -2,6 +2,18 @@
 
 **Status: 2.1.4 engineering update. This release repairs dashboard-to-agent position audit mapping, exposes the operative recovery/breakeven threshold separately from the adaptive market signal, adds entry-time allocation/regime/market provenance, hardens atomic history persistence against concurrent writers and transient Windows file locks, distinguishes expected PulseX generation mismatches from router failures, and suppresses routine browser-disconnect tracebacks. CI and live-wallet verification are pending for this revision. AUTO remains OFF by default.**
 
+## HUNTER X 2.2.0 · Aurelion liquid-metal cockpit and verified trade ledger
+
+Version 2.2.0 introduces a continuous obsidian-glass instrument-panel design with brushed champagne-metal edges, restrained gold reflections, animated market/portfolio telemetry, and a dedicated holdings / completed-trade ledger. The structure avoids repeated card grids and adapts to narrower screens.
+
+The wallet section marks each non-zero holding in USD from the best available live PulseChain spot pool. PLS and WPLS use a WPLS market price proxy; target assets use a live PulseChain token/pool mark. Each mark records its source pool, venue, liquidity and timestamp. Prices older than three minutes are labelled stale; missing prices are not fabricated. Portfolio equity shows a partial/stale qualifier when not every non-zero balance can be marked.
+
+The local trade journal now stores a wallet-scoped cumulative completed-round-trip count and realized quote/USD P/L aggregates, plus the latest 50 detailed trade records. The all-time count and aggregates are persisted independently of the rolling detail rows. Each completed sale records trade size, quote spent/received, gross/net quote P/L, execution-time USD mark (when fresh), entry regime/allocation, entry route/market evidence, exit route and transaction references. If a legacy journal has already rolled past its retained window, the UI/report labels the count as a lower bound and P/L detail as partial. Trades from before the journal existed are not inferred; a missing historical USD mark remains unavailable rather than being backfilled at today's price.
+
+The copied ChatGPT report now includes total/partial completed round-trip count, per-quote realized P/L aggregates, all retained trade rows, wallet holdings with USD values and source/age, total marked wallet equity, reserve vs. spendable inventory, and the same data-coverage flags displayed by the cockpit. The report limit is 18,000 characters to allow a useful transaction ledger while keeping a clear end marker.
+
+No strategy or transaction safety settings were loosened: the 250,000 PLS reserve, 4-bps slippage, execution simulations, exact-approval rules, strict router/pool verification, one-position limit, and AUTO OFF startup default remain unchanged. This release has not been live-trade validated; CI only validates code and test behavior.
+
 ## HUNTER X 2.1.4 · trade audit, recovery clarity and Windows persistence
 
 The 2.1.3 live report confirmed that Cash Out had completed on-chain, but exposed presentation and reliability gaps. Version 2.1.4 maps the backend position fields into dashboard state without dropping entry regime, percentage, gas basis, route and market evidence. The copied report includes the verified wallet token balance and shortfall. New entries persist an audit envelope containing trigger type, whether autopilot was armed, the regime, actual allocation, quote inventory before entry, venue/pool, liquidity, five-minute volume, transaction counts, momentum, pressure, score, and route legs. Legacy positions that lack these fields are explicitly reported as not recorded; the release does not invent missing historical facts.
