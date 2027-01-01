@@ -346,7 +346,7 @@ The report must let the next analysis answer: what did the agent observe, at wha
 
 Every proposed optimization gets a stable hypothesis ID, version, exact change, baseline/control, observation interval, eligible pairs/venues, sample count, success metric, stop condition and evidence link. Change one material variable at a time where possible. A higher trade count is not proof of greater edge. Keep hypotheses such as provider race, WSS block-edge response, Multicall batching, low-volume 18% tickets, SPFA cycle discovery, state overrides and PHUX flash loans separate so we can tell which one helped or hurt.
 
-**1.9.2 implementation note:** the current report-only increment captures fields already available from the 1.9.1 state and explicitly marks the new RPC, WSS, Multicall3 and graph telemetry as unavailable. Sections 13–15 describe future 1.10 work; they do not claim that those modules already exist or that the next 1.9.2 run measures them.
+**1.9.2 implementation note:** the current increment adds parallel, read-only HTTP probes every 60 seconds for PublicNode, LibertySwap, official PulseChain and PulseChainStats, plus optional Dwellir/SwiftNodes endpoints supplied through local HTTPS environment variables. The report carries per-provider chain/head identity, latency, rolling p50/p95, head lag/skew and error/429/timeout counters. These probes do not change the signer execution RPC or route selection. WSS delivery/reconnect metrics, Multicall3 snapshots, cross-DEX graph cycles and structured no-trade rejection counters remain future 1.10 work and are explicitly marked unavailable. Do not infer these modules already exist or that any measured RPC is automatically trusted for execution.
 
 ### 14.1 Source references for this research addendum
 
