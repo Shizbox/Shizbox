@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.1.1"
+AGENT_VERSION="2.1.2"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -346,6 +346,7 @@ class Engine:
   self.cashout_requested=False
   self.cashout_requested_entry_tx=None
   self.cashout_thread=None
+  self.cashout_broadcast_pending=False
   self.cashout_status="IDLE"
   self.cashout_stage="IDLE"
   self.cashout_error=None
@@ -1514,6 +1515,10 @@ class Engine:
   self.pending_tx_hash=Web3.keccak(raw).hex()
   self.tx_outcome_uncertain=True
   try:
+   if getattr(self,"cashout_broadcast_pending",False):
+    self._cashout_stage("BROADCAST_AND_RECEIPT",
+     "Local route simulation, gas checks and signing passed; transaction submission is beginning.")
+    self.cashout_broadcast_pending=False
    txh=self.w3.eth.send_raw_transaction(raw)
    self.pending_tx_hash=txh.hex()
    self.log(label+" broadcast · "+txh.hex()+" · +10% gas-price premium","info")
@@ -2278,8 +2283,11 @@ class Engine:
     raise RuntimeError("Native PLS Cash Out blocked: protected gas reserve check failed.")
    stage="LOCAL_SWAP_SIMULATION";self._cashout_stage(stage,"Simulating the exact sell calldata locally before signing.")
    before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
-   stage="BROADCAST_AND_RECEIPT";self._cashout_stage(stage,"Submitting the full-position sale through the local signer.")
-   tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT "+target+" → "+quote_asset+" via "+route_name)
+   self.cashout_broadcast_pending=True
+   try:
+    tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT "+target+" → "+quote_asset+" via "+route_name)
+   finally:
+    self.cashout_broadcast_pending=False
    actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
    stage="VERIFY_WALLET_DELTAS";self._cashout_stage(stage,"Receipt confirmed; verifying target sold and quote received.")
    received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
@@ -2318,6 +2326,7 @@ class Engine:
     " · autopilot remains OFF.","good")
    return tx
   except Exception as exc:
+   stage=str(self.cashout_stage or stage)
    message=(str(exc) or type(exc).__name__)[:240]
    with self.lock:
     self.cashout_status="FAILED";self.cashout_stage="FAILED"
@@ -2327,6 +2336,7 @@ class Engine:
    raise RuntimeError("Cash Out failed at "+stage+": "+message) from exc
   finally:
    with self.lock:
+    self.cashout_broadcast_pending=False
     self.busy=False;self.busy_reason=None;self.cashout_requested=False;self.cashout_requested_entry_tx=None;self.last_update=time.time()
 
  def reconcile_partial_sale(self):
