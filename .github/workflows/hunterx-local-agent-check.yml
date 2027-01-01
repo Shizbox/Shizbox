@@ -304,7 +304,7 @@ jobs:
           assert h.SLIPPAGE_MIN_BPS == 4
           assert h.SLIPPAGE_MAX_BPS == 500
           assert h.SLIPPAGE_STEP_BPS == 1
-          assert h.SETTINGS_SCHEMA_VERSION == 3
+          assert h.SETTINGS_SCHEMA_VERSION == 4
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
@@ -323,7 +323,7 @@ jobs:
           assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
           assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
           assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
-          assert h.AGENT_VERSION == "2.3.1"
+          assert h.AGENT_VERSION == "2.4.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
