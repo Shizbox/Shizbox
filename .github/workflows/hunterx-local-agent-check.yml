@@ -118,7 +118,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v1.8.3"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v1.9.0"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
