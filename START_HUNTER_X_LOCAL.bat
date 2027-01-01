@@ -1,12 +1,12 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/7b2d27f4fd0e8ff3f240335ed8000ff502e562a7/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/c09919c02f31e4bc2b8913fa70514fccc887897f/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/0bdafe77eb6e383e43ff23a68b73e2c1b81c2ad0/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/4c7f85387513592c15d6dc3d711c1cea3b84309b/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.8.3 - LOCAL AUTO SIGNER
+echo       HUNTER X 1.9.0 - AUTONOMOUS MARKET INTELLIGENCE
 echo ==========================================
 echo.
 echo This installs the local trading process.
@@ -14,6 +14,8 @@ echo Targets: PNS, DEX, LEND and HEX, using PCOCK inventory.
 echo Direct PCOCK and PCOCK-to-WPLS-to-target routes are compared.
 echo WPLS is an intermediate route asset; PLS remains gas-only.
 echo Exit goals adapt to live market flow; maximum hold is 30 minutes.
+echo No token is preselected; autopilot ranks the four requested assets from live market data.
+echo Existing target-token balances do not block new tracked entries.
 echo Compact ChatGPT report copy is capped at 3,600 characters.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Autopilot cannot arm until a fresh fully verified route is available.
