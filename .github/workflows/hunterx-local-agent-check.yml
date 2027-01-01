@@ -306,7 +306,7 @@ jobs:
           route_engine.market_regime = {"mode":"NORMAL","updatedAt":__import__("time").time(),"sampleCount":20}
           route_engine.current_entry_pct = lambda: 90
           route_engine.quote_inventory_balance = lambda symbol: 1000 if symbol=="WPLS" else 0
-          route_engine.pair_rows = lambda symbol: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
+          route_engine.pair_rows = lambda symbol, session=None: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
           route_engine.update_market_regime = lambda _rows: None
           route_engine.market_pool_eligible = lambda _row, require_buy_flow=True: True
           verified_pairs = []
