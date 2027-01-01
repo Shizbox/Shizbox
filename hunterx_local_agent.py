@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.8.1"
+AGENT_VERSION="1.9.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
@@ -58,6 +58,7 @@ APP_DIR=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"HunterX"
 KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
 POSITION_PATH=APP_DIR/"position.json"
 SETTINGS_PATH=APP_DIR/"settings.json"
+HISTORY_PATH=APP_DIR/"market-history.json"
 HTML_PATH=Path(__file__).with_name("HUNTER_X_LOCAL.html")
 HOST="127.0.0.1"
 PORT=8765
@@ -81,6 +82,41 @@ def address_word(raw):
  return Web3.to_checksum_address("0x"+h[-40:])
 def units(raw,decimals=18):
  return format(Decimal(raw)/(Decimal(10)**decimals),"f")
+
+def market_intelligence_score(m,max_volume,min_liquidity):
+ """Transparent 0..1 score from live volume, turnover, multi-horizon trend, buy pressure, activity and depth."""
+ def clamp(value,low=0.0,high=1.0):
+  return max(low,min(high,float(value)))
+ volume=max(0.0,float(m.get("volume5m") or 0))
+ volume_ceiling=max(0.000001,float(max_volume or 0))
+ relative_volume=clamp(volume/volume_ceiling)
+ turnover_pct=max(0.0,float(m.get("turnover") or 0)*100)
+ turnover_strength=clamp(turnover_pct/0.50)
+ r1=float(m.get("r1") or 0)
+ r5=float(m.get("r5") or 0)
+ r15=float(m.get("r15") or 0)
+ acceleration=m.get("acceleration")
+ acceleration=float(acceleration) if acceleration is not None else (r1-r5/5 if m.get("r1") is not None and m.get("r5") is not None else 0.0)
+ def momentum(value,limit):
+  return clamp(0.5+0.5*clamp(value/limit,-1.0,1.0))
+ momentum_strength=(momentum(r1,2.0)*0.40+momentum(r5,8.0)*0.30+
+  momentum(r15,20.0)*0.18+momentum(acceleration,2.0)*0.12)
+ pressure=clamp(m.get("pressure",0.5))
+ transactions=max(0,int(m.get("txns") or 0))
+ transaction_confidence=clamp(transactions/20.0)
+ liquidity=max(0.0,float(m.get("liquidity") or 0))
+ liquidity_floor=max(1.0,float(min_liquidity or MIN_LIQ))
+ depth_strength=clamp(liquidity/(liquidity_floor*8.0))
+ components={
+  "volume":round(relative_volume,4),
+  "turnover":round(turnover_strength,4),
+  "momentum":round(momentum_strength,4),
+  "buyPressure":round(pressure,4),
+  "transactionConfidence":round(transaction_confidence,4),
+  "depth":round(depth_strength,4)}
+ score=(relative_volume*0.30+turnover_strength*0.24+momentum_strength*0.22+
+  pressure*0.14+transaction_confidence*0.06+depth_strength*0.04)
+ return Decimal(str(round(clamp(score),6))),components
 
 def gas_price_with_premium(base_gas_price):
  base=int(base_gas_price)
@@ -154,6 +190,8 @@ class Engine:
   self.last_exit_log=0
   self.events=[]
   self.history={}
+  self.history_saved_at=0
+  self.load_market_history()
   self.decimals={}
   self.adaptive_market_cache={"at":0,"target":None,"metrics":None}
   self.market_board=[]
@@ -176,6 +214,44 @@ class Engine:
   return {"entryPct":self.entry_pct,"maxDeploymentPct":self.max_deployment_pct,
    "minLiquidityUSD":str(self.min_liquidity_usd),"min5mTurnoverPct":str(self.min_5m_turnover_pct),
    "minScore":str(self.min_score),"maxSlippagePct":format(Decimal(self.slippage_bps)/Decimal(100),".2f"),"slippageBps":self.slippage_bps}
+ def load_market_history(self):
+  try:
+   if not HISTORY_PATH.exists(): return
+   saved=json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+   if not isinstance(saved,dict): return
+   cutoff=time.time()-1800
+   for key,items in list(saved.items())[-600:]:
+    if not isinstance(key,str) or not isinstance(items,list): continue
+    rows=[]
+    for item in items[-160:]:
+     if not isinstance(item,(list,tuple)) or len(item)!=2: continue
+     try: at=float(item[0]); price=float(item[1])
+     except (TypeError,ValueError,OverflowError): continue
+     if at>=cutoff and at<=time.time()+5 and price>0: rows.append((at,price))
+    if rows: self.history[key.lower()]=rows
+   self.history_saved_at=time.time()
+  except Exception as exc:
+   self.log("Rolling market history cache ignored · "+str(exc)[:100],"warn")
+ def persist_market_history(self,force=False):
+  now=time.time()
+  if not force and now-float(getattr(self,"history_saved_at",0))<60: return
+  cutoff=now-1800
+  saved={}
+  for key,items in list(self.history.items())[-600:]:
+   rows=[]
+   for item in items:
+    try: at=float(item[0]); price=float(item[1])
+    except (TypeError,ValueError,OverflowError,IndexError): continue
+    if at>=cutoff and price>0: rows.append([at,price])
+   if rows: saved[str(key).lower()]=rows[-160:]
+  try:
+   APP_DIR.mkdir(parents=True,exist_ok=True)
+   tmp=HISTORY_PATH.with_suffix(".tmp")
+   tmp.write_text(json.dumps(saved,separators=(",",":")),encoding="utf-8")
+   tmp.replace(HISTORY_PATH)
+   self.history_saved_at=now
+  except Exception as exc:
+   self.log("Could not persist rolling market history · "+str(exc)[:100],"warn")
  def persist_settings(self):
   APP_DIR.mkdir(parents=True,exist_ok=True)
   data={"schema_version":SETTINGS_SCHEMA_VERSION,"take_profit_bps":self.take_profit_bps,
@@ -405,15 +481,19 @@ class Engine:
    pressure=Decimal(buys)/Decimal(total) if total else Decimal("0.5")
    key=str(p["pairAddress"]).lower(); now=time.time()
    hist=self.history.setdefault(key,[])
-   hist.append((now,float(target_usd))); hist[:]=[x for x in hist if now-x[0]<=600]
-   prior=next((x for x in reversed(hist[:-1]) if now-x[0]>=55),None)
-   r1=((float(target_usd)/prior[1]-1)*100) if prior and prior[1]>0 else None
+   hist.append((now,float(target_usd))); hist[:]=[x for x in hist if now-x[0]<=1800]
+   prior1=next((x for x in reversed(hist[:-1]) if now-x[0]>=55),None)
+   prior15=next((x for x in reversed(hist[:-1]) if now-x[0]>=900),None)
+   r1=((float(target_usd)/prior1[1]-1)*100) if prior1 and prior1[1]>0 else None
+   r15=((float(target_usd)/prior15[1]-1)*100) if prior15 and prior15[1]>0 else None
    changes=p.get("priceChange") or {}
    r5=float(changes["m5"]) if changes.get("m5") is not None else None
+   acceleration=(r1-r5/5) if r1 is not None and r5 is not None else None
    turnover=vol/liq if liq>0 else Decimal("0")
    rows.append({"target":target,"quoteSymbol":quote_symbol,"pairAddress":Web3.to_checksum_address(p["pairAddress"]),
     "priceUsd":str(target_usd),"liquidity":liq,"volume5m":vol,"buys":buys,"sells":sells,
-    "txns":total,"pressure":pressure,"turnover":turnover,"r1":r1,"r5":r5})
+    "txns":total,"pressure":pressure,"turnover":turnover,"r1":r1,"r5":r5,"r15":r15,"acceleration":acceleration})
+   self.persist_market_history()
   return rows
  def encode_route_path(self,route):
   symbols=list(route.get("tokens") or [])
@@ -520,26 +600,33 @@ class Engine:
   max_vol=max(m["volume5m"] for m in rows)
   ranked=[]
   for m in rows:
-   vol=m["volume5m"]/max_vol if max_vol>0 else Decimal("0")
-   trend=max(Decimal("0"),min(Decimal("1"),
-    Decimal(str(max(0,m["r1"] or 0)))*Decimal("0.18")+
-    Decimal(str(max(0,m["r5"] or 0)))*Decimal("0.045")))
-   score=vol*Decimal("0.60")+trend*Decimal("0.25")+m["pressure"]*Decimal("0.15")
+   score,components=market_intelligence_score(m,max_vol,self.min_liquidity_usd)
    m["rankScore"]=score
+   m["scoreComponents"]=components
    m["volumeLeader"]=m["volume5m"]==max_vol
-   m["upward"]=(m["r1"] is not None and m["r1"]>0) or (m["r5"] is not None and m["r5"]>0)
-   m["autoEligible"]=bool(score*100>=self.min_score and (m["volumeLeader"] or m["upward"]))
+   m["upward"]=any(value is not None and value>0 for value in (m.get("r1"),m.get("r5"),m.get("r15")))
+   m["autoEligible"]=bool(score*100>=self.min_score)
    if m["autoEligible"]: ranked.append(m)
-  ranked.sort(key=lambda x:x["rankScore"],reverse=True)
+   r1=float(m.get("r1") or 0);r5=float(m.get("r5") or 0)
+   if r1>0 and r5>0 and m["pressure"]>=Decimal("0.55") and score>=Decimal("0.72"):
+    m["signal"]="SURGE"
+   elif r1>0 or r5>0 or (m.get("r15") is not None and m["r15"]>0):
+    m["signal"]="BUILD"
+   elif r1<0 and r5<0 and m["pressure"]<Decimal("0.50"):
+    m["signal"]="COOLING"
+   else:
+    m["signal"]="WATCH"
+  ranked.sort(key=lambda x:(x["rankScore"],x["volume5m"],x["liquidity"]),reverse=True)
   self.market_board=[{
    "target":m["target"],"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
    "pairAddress":m["pairAddress"],"priceUsd":str(m["priceUsd"]),"quoteSymbol":m["quoteSymbol"],
    "route":m["route"],"liquidity":str(m["liquidity"]),
    "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
-   "r1":m["r1"],"r5":m["r5"],"pressure":str(m["pressure"]),
+   "r1":m["r1"],"r5":m["r5"],"r15":m.get("r15"),"acceleration":m.get("acceleration"),
+   "pressure":str(m["pressure"]),"scoreComponents":m["scoreComponents"],
    "rankScore":str(m["rankScore"]),"autoEligible":m["autoEligible"],
-   "signal":"BUILD" if m["upward"] else "WATCH"
-  } for m in rows]
+   "volumeLeader":m["volumeLeader"],"upward":m["upward"],"signal":m["signal"]
+  } for m in sorted(rows,key=lambda x:(x["rankScore"],x["volume5m"],x["liquidity"]),reverse=True)]
   self.market_board_at=time.time()
   return ranked
  def quote(self,token_in,token_out,amount,fee):
@@ -622,9 +709,7 @@ class Engine:
    self.verify_route(route)
    self.quote_route(self.reverse_route(route),int(self.position["amount_raw"]))
   else:
-   for symbol in TRADE_TARGETS:
-    if self.balance(symbol)>0:
-     raise RuntimeError("An untracked "+symbol+" balance exists. Reconcile it before arming the one-position rotation engine.")
+   # Existing target-token inventory is kept outside the new tracked lot; enter() records only its acquired balance delta.
    markets=self.markets()
    if not markets: raise RuntimeError("No eligible factory-verified direct PCOCK or PCOCK→WPLS→target Liberty V3 route (PNS, DEX, LEND or HEX) has sufficient liquidity and recent activity.")
    amount=self.balance("PCOCK")*min(self.entry_pct,self.max_deployment_pct)//100
@@ -696,7 +781,7 @@ class Engine:
   spent=before_pcock-self.balance("PCOCK"); bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   self.position={"wallet":self.address,"target":m["target"],"amount_raw":str(bought),"cost_raw":str(spent),
-   "pair":m["pairAddress"],"fee":m["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time())}
+   "baseline_target_balance_raw":str(before_target),"pair":m["pairAddress"],"fee":m["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time())}
   self.exit_status=None; self.valuation_error=None
   self.save_position(); self.last_trade={"side":"BUY","target":m["target"],"tx":tx,"route":route}
   self.last_trade_at=time.time()
@@ -729,9 +814,7 @@ class Engine:
    self.chain_check()
    if self.pls()<int(GAS_RESERVE*(Decimal("10")**18)):
     raise RuntimeError("Force Buy blocked: protected PLS gas reserve is not available.")
-   for symbol in TRADE_TARGETS:
-    if self.balance(symbol)>0:
-     raise RuntimeError("Force Buy blocked: wallet already contains untracked "+symbol+" inventory. Reconcile that balance before opening a new tracked lot.")
+   # Existing target-token balances are not an entry veto; only the post-swap balance delta is tracked and sold.
    rows=self.verified_market_rows(target)
    if not rows:
     raise RuntimeError("Force Buy blocked: no "+target+" direct PCOCK or PCOCK→WPLS→"+target+" route passed canonical Liberty V3, $1,500 liquidity, active-liquidity, five-minute turnover and transaction checks.")
@@ -751,7 +834,7 @@ class Engine:
    if spent<=0 or bought<=0:
     raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the transaction and wallet before retrying.")
    self.position={"wallet":self.address,"target":target,"amount_raw":str(bought),"cost_raw":str(spent),
-    "pair":market["pairAddress"],"fee":market["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time())}
+    "baseline_target_balance_raw":str(before_target),"pair":market["pairAddress"],"fee":market["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time())}
    self.exit_status=None; self.valuation_error=None
    self.save_position()
    self.last_trade={"side":"FORCE_BUY","target":target,"tx":tx,"route":route}
@@ -1112,6 +1195,7 @@ class Engine:
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
     "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"PCOCK","routeQuoteAssets":["PCOCK","WPLS"],
+    "marketModelVersion":"2.0","marketHistorySeconds":1800,
     "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,
     "marketCandidates":self.market_board,"marketScanAt":self.market_board_at,
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
