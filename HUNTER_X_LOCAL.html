@@ -1441,6 +1441,9 @@ function renderAutoPanel(){
   return c&&c.autoEligible&&Number(c.quoteOut)>0&&Number(qa==="WPLS"?state.availableQuoteBalance:state.balances[qa])>0&&Date.now()-Number(state.marketScanAt||0)<=60000;
  });
  const mode=String(reg.mode||"CALIBRATING");
+ const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.1.0 build. Trading controls remain locked until they match.");}
+ renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
  setText("regimeReason",String(reg.reason||"Learning live market conditions.")+" · "+Number(reg.sampleCount||0)+" samples");
@@ -1451,14 +1454,15 @@ function renderAutoPanel(){
  setText("allocationBadge",mode==="LOW_VOLUME"?"18% MICRO TICKET":(state.currentEntryPct||90)+"% · 90% CAP");
  for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
- if(status){status.textContent=state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
+ if(status){status.textContent=!backendVersionOk&&state.localMode?"BACKEND VERSION MISMATCH":state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
   state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
-  freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
- if(start)start.disabled=state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
+  freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=!backendVersionOk&&state.localMode||state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
+ if(start)start.disabled=!backendVersionOk||state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
- const cashoutQueueAllowed=state.autoBusy&&state.busyReason==="AUTOPILOT_CYCLE";
- if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||(state.autoBusy&&!cashoutQueueAllowed)||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ const cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE"].includes(state.busyReason);
+ if(cashOut){cashOut.disabled=!backendVersionOk||!state.localMode||!state.position||state.positionBalanceMismatch||(state.autoBusy&&!cashoutQueueAllowed)||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+  cashOut.textContent=state.cashoutRequested?"Cash Out queued…":state.cashoutStatus==="RUNNING"?"Cash Out in progress…":"Cash out position";}
  const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
  const saveProfileButton=$("saveStrategyBtn"),resetProfileButton=$("resetStrategyBtn");
  if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
@@ -1822,6 +1826,8 @@ function applyAgentStatus(data){
  state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.cashoutRequested=!!data.cashoutRequested;
+ state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;
+ state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
   state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
   state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);state.marketFeedDurationMs=Number(data.marketFeedDurationMs||0);
   state.marketScanError=data.marketScanError||null;
@@ -2053,27 +2059,29 @@ async function reconcilePartialSale(){
 }
 async function cashOutPosition(){
  const p=state.position;
+ if(state.agentVersion!==HUNTER_X_BUILD_VERSION){setText("walletError","Cash Out locked: local agent version "+String(state.agentVersion||"unknown")+" does not match dashboard "+HUNTER_X_BUILD_VERSION+". Close the old signer terminal and launch the new pinned build.");return;}
  if(!state.localMode||!p){setText("walletError","No tracked open position is available for Cash Out.");return;}
- if(state.cashoutRequested){setText("walletError","Cash Out is already queued with the local signer.");return;}
+ if(state.cashoutRequested||state.cashoutStatus==="RUNNING"){setText("walletError","Cash Out is already queued or running with the local signer.");return;}
  const qa=p.quoteAsset||"WPLS",willQueue=state.autoBusy;
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will select a fresh verified Liberty V3 or full ExecuteSim Umbra reverse route and apply the configured "+slippagePctText(state.slippageBps)+" maximum slippage. Proceeds will return in "+qa+" (not necessarily PCOCK).\n\n"+(willQueue?"Autopilot will stop now. Cash Out will queue behind the current safe quote/read cycle and begin once the signer is free. If a transaction is pending or uncertain, the request will be blocked rather than risking a duplicate.":"Autopilot will remain OFF after Cash Out.")+"\n\nEntry/exit gas is deducted only when quote conversion is available.";
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" profit target and may realize a loss. The local signer checks Liberty V3, PulseX v2 fee-on-transfer-safe routing and Umbra ExecuteSim, then selects a fresh verified reverse route with "+slippagePctText(state.slippageBps)+" maximum slippage. Proceeds return in "+qa+".\n\n"+(willQueue?"Autopilot stops now. Cash Out queues behind the current safe operation, including POSITION_EXIT_QUOTE. It cannot interrupt a pending or uncertain transaction.":"Autopilot remains OFF after Cash Out.")+"\n\nFee-on-transfer routes must pass read-only output simulation before a sell is signed.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
- setText("walletError",willQueue?"CASH OUT QUEUED · stopping autopilot and waiting for the current safe cycle to release the signer…":"Manual Cash Out in progress · local signer is quoting and preparing the full-position sale.");
+ setText("walletError",willQueue?"CASH OUT QUEUED · waiting for safe signer release…":"CASH OUT · verifying routes and simulating full-position sell…");
  try{
   const result=await localApi("/cashout","POST");
   if(result.status)applyAgentStatus(result.status);
   await refreshLocalAgent();
-  if(result.queued&&state.position&&state.position.target===p.target){
-   setText("walletError","CASH OUT QUEUED · local signer will sell the tracked "+p.target+" position after the current safe cycle. Autopilot is OFF.");
-   log("Manual Cash Out queued · waiting for safe signer release; no sell has been broadcast yet.","warn");
+  if(result.queued){
+   setText("walletError","CASH OUT QUEUED · local signer will start after the current safe operation. Autopilot is OFF.");
+   log("Manual Cash Out queued · no sell has been broadcast yet.","warn");
   }else{
-   log("Manual Cash Out confirmed · position closed · autopilot remains OFF.","good");
+   log("Manual Cash Out API reports receipt-verified sale · review the position and transaction report.","good");
    setText("walletError","");
   }
  }catch(e){
-  const msg=String(e.message||e).slice(0,180);setText("walletError",msg);
-  log("Manual Cash Out failed · "+msg,"bad");await refreshLocalAgent();
+  const msg=String(e.message||e).slice(0,240);setText("walletError",msg);
+  log("Manual Cash Out failed · "+msg,"bad");
+  await refreshLocalAgent();
  }finally{renderAutoPanel();}
 }
 async function quoteSellState(metric,position){
@@ -2277,14 +2285,14 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.0.1 ===",
+  "=== HUNTER X CHAT REPORT v2.1.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
-   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
+   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | PULSEX_V2="+(s.pulsexV2Verified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
    " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE")+
-   " | CASHOUT_QUEUED="+!!s.cashoutRequested,
+   " | CASHOUT_QUEUED="+!!s.cashoutRequested+" | CASHOUT_STATUS="+clean(s.cashoutStatus,16)+" | CASHOUT_STAGE="+clean(s.cashoutStage,28)+" | CASHOUT_ERROR="+clean(s.cashoutError,120),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
   "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
