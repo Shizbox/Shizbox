@@ -11,6 +11,8 @@ on:
   pull_request:
     paths:
       - "hunterx_local_agent.py"
+      - "hunterx_multidex.py"
+      - "tests/**"
       - "HUNTER_X_LOCAL.html"
       - "requirements_hunterx.txt"
       - ".github/workflows/hunterx-local-agent-check.yml"
