@@ -24,6 +24,7 @@ from hunterx_local_agent import (
     TRAIL_GIVEBACK_BPS,
     TRAIL_LOCK_PROFIT_BPS,
     TRAIL_START_PROFIT_BPS,
+    taper_take_profit_for_hold,
     Engine,
 )
 
@@ -60,7 +61,7 @@ def bare_engine():
 
 class ProfitChasingControlsTests(unittest.TestCase):
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.2.0")
+        self.assertEqual(AGENT_VERSION, "2.3.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
@@ -73,6 +74,18 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(TRAIL_START_PROFIT_BPS, 300)
         self.assertEqual(TRAIL_GIVEBACK_BPS, 100)
         self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 150)
+
+    def test_time_taper_holds_then_halves_at_15m_and_reaches_half_percent_at_30m(self):
+        self.assertEqual(taper_take_profit_for_hold(10300, None), (10300, "NO_HOLD_TIMER"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 0), (10300, "BASE_TO_10M"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 600), (10300, "BASE_TO_10M"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 750), (10225, "TAPER_10_TO_15M"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 900), (10150, "TAPER_15_TO_30M"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 1350), (10100, "TAPER_15_TO_30M"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 1800), (10050, "30M_RECOVERY"))
+        self.assertEqual(taper_take_profit_for_hold(10300, 2400), (10050, "30M_RECOVERY"))
+        # A weak-flow +1.00% adaptive base is never allowed to decay below +0.50%.
+        self.assertEqual(taper_take_profit_for_hold(10100, 900), (10050, "TAPER_15_TO_30M"))
 
     def test_legacy_one_percent_ceiling_is_upgraded_but_higher_custom_goal_is_preserved(self):
         old_app_dir, old_settings_path = agent_module.APP_DIR, agent_module.SETTINGS_PATH
