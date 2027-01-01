@@ -50,9 +50,9 @@ The protected **250,000 PLS** reserve remains reserved for gas. The signer indep
 
 ## Dashboard
 
-The five-asset cockpit includes a distinct PCOCK/WPLS target tile, quote-aware position and P/L labels, the automatic market-regime instrument, rolling-regime confidence, next 18% ticket, completed low-volume cycle count and five sequential ticket indicators. Reduced-motion preferences disable the decorative regime animation.
+The five-asset cockpit uses one WPLS quote inventory across PCOCK, PNS, DEX, LEND and HEX, with quote-aware position and P/L labels, the automatic market-regime instrument, rolling-regime confidence, next 18% ticket, completed low-volume cycle count and five sequential ticket indicators. Reduced-motion preferences disable the decorative regime animation.
 
-The compact ChatGPT report identifies the quote asset, regime state, sample counts, candidate route, estimated flat-round-trip friction, gas-conversion readiness and realized gross/net quote-denominated P/L.
+The compact ChatGPT report identifies WPLS as the common quote asset, available native-plus-wrapped quote inventory, regime state, sample counts, candidate route, estimated flat-round-trip friction, gas-conversion readiness and realized gross/net quote-denominated P/L.
 
 ## Local install
 
@@ -67,7 +67,7 @@ Do not send private keys, recovery phrases or API credentials to chat, commit th
 
 ## Validation still required before live use
 
-This is a first 1.10.0 implementation candidate. The branch still requires passing CI, regression testing against current PulseChain contracts and fresh pool state, paper/replay testing that models both quote assets, and measured forward observation. This branch does not yet include a full historical replay engine or proof of a repeatable positive edge.
+This is the first 1.11.0 universal-quote implementation candidate. The branch still requires passing CI, regression testing against current PulseChain contracts and fresh pool state, paper/replay testing that models WPLS as the shared quote asset and legacy PCOCK-quoted position exits, and measured forward observation. This branch does not yet include a full historical replay engine or proof of a repeatable positive edge.
 
 Keep autopilot off until code review and paper/replay evidence are complete. Even after that, begin with a small controlled amount. Never lower route verification, liquidity, volume, buy-flow, gas-conversion or friction gates just to force trade frequency.
 
