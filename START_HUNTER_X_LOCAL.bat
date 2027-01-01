@@ -1,12 +1,12 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/7ed9c45414dba08214c32a3146133ab7e07673ca/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/4b16826a60b1208046cec9fb5b7126673a395798/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/319c4fbb6a1e00a1cacc7e68bb256098096bdf72/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/23ea0e34c1981f8e9fb6dc19919928b5ea7135ff/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.9.1 - AUTONOMOUS MARKET INTELLIGENCE
+echo       HUNTER X 1.9.2 - AUTONOMOUS MARKET INTELLIGENCE
 echo ==========================================
 echo.
 echo This installs the local trading process.
@@ -18,7 +18,7 @@ echo Every RPC must pass chain 369 and Liberty deployment verification before us
 echo Exit goals adapt to live market flow; maximum hold is 30 minutes.
 echo No token is preselected; autopilot ranks the four requested assets from live market data.
 echo Existing target-token balances do not block new tracked entries.
-echo Compact ChatGPT report copy is capped at 3,600 characters.
+echo Evidence-rich ChatGPT report is capped at 7,200 characters; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Autopilot cannot arm until a fresh fully verified route is available.
 echo Your wallet key is entered only in this terminal's hidden prompt.
