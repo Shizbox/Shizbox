@@ -675,7 +675,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
  </header>
  <div class="version-gate" id="versionGate" role="alert" hidden><b>LOCAL ENGINE VERSION MISMATCH</b><span id="versionGateText">Waiting for the correct local signer build.</span></div>
  <div class="snapshot-fallback" id="snapshotFallbackWrap" aria-live="polite">
-  <b>Chat report ready</b><div class="tiny">Only the HUNTER X evidence report is shown here. It is capped at 7,200 characters so you can paste it into this chat. Press Ctrl+C if automatic copying is blocked.</div>
+  <b>Chat report ready</b><div class="tiny">Only the HUNTER X evidence report is shown here. It is capped at 14,000 characters so you can paste it into this chat. Press Ctrl+C if automatic copying is blocked.</div>
   <textarea id="snapshotFallback" readonly spellcheck="false"></textarea>
  </div>
  <main class="shell">
@@ -2005,6 +2005,7 @@ function renderAll(){
  setText("pairFeedState","DexScreener · WPLS→PCOCK plus PCOCK and WPLS target routes · local Quoter");setText("marketError",state.lastMarketError||"");
  renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
 }
+const CHAT_REPORT_MAX_CHARS=14000;
 const PORTFOLIO_ASSETS=["PLS","WPLS","PCOCK","PNS","DEX","LEND","HEX","PDAI"];
 let tradeLedgerGraphValues=[];
 function walletUsdMarks(s=state){
@@ -2835,7 +2836,7 @@ function buildChatReport(s,profile,browserMarkets){
   "RECENT_EVENTS="+(events.join(" || ")||"none"),
   "=== END HUNTER X CHAT REPORT ==="
  ];
- const maxChars=14000;
+ const maxChars=CHAT_REPORT_MAX_CHARS-64;
  let out=lines.join("\n");
  if(out.length>maxChars){
   const trim=(prefix,count)=>{const i=lines.findIndex(x=>x.startsWith(prefix));if(i>=0)lines[i]=lines[i].slice(0,Math.max(20,count))+"…[ROWS TRIMMED]";};
@@ -2888,7 +2889,7 @@ async function copySnapshot(event){
    if(actualLength===reportedLength)break;
    reportedLength=actualLength;
   }
-  if(report.length>7200)throw new Error("Chat report exceeded its hard 7,200-character limit.");
+  if(report.length>CHAT_REPORT_MAX_CHARS)throw new Error("Chat report exceeded its hard 14,000-character limit.");
   if(Number((report.match(/REPORT_CHARS=(\d+)\n=== END HUNTER X CHAT REPORT ===$/)||[])[1])!==report.length)
    throw new Error("Chat report length footer did not validate.");
   area.value=report;
@@ -2906,7 +2907,7 @@ async function copySnapshot(event){
   }
   if(copied){
    if(wrap)wrap.style.display="none";
-   setText("footerStatus","CHAT REPORT COPIED · "+report.length+"/7,200 characters · paste directly into ChatGPT.");
+   setText("footerStatus","CHAT REPORT COPIED · "+report.length+"/14,000 characters · paste directly into ChatGPT.");
    log("HUNTER X evidence report copied · "+report.length+" characters. No page text or secrets included.","good");
   }else{
    if(wrap)wrap.style.display="block";
@@ -2915,9 +2916,11 @@ async function copySnapshot(event){
    log("Clipboard copy was blocked. The report—not the page—has been selected below. "+cleanClipboardError(copyError),"warn");
   }
  }catch(err){
+  const message=String(err&&err.message||err).replace(/[\r\n]+/g," ").slice(0,180);
+  if(area)area.value="HUNTER X CHAT REPORT ERROR\n"+message+"\n\nThe report was not copied. Check the footer status and local dashboard log, then retry.";
   if(wrap)wrap.style.display="block";
-  setText("footerStatus","CHAT REPORT ERROR · "+String(err&&err.message||err).slice(0,130));
-  log("Chat report could not be built · "+String(err&&err.message||err).slice(0,160),"bad");
+  setText("footerStatus","CHAT REPORT ERROR · "+message.slice(0,130));
+  log("Chat report could not be built · "+message,"bad");
  }finally{
   if(button){button.disabled=false;button.textContent=originalLabel;}
  }
