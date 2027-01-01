@@ -1,6 +1,19 @@
-# HUNTER X 2.3.1 — NEXUS Pulse Matrix + Aurelion Liquid-Metal Cockpit
+# HUNTER X 2.4.0 — Global Asset Controls + Timestamped Execution Audit
 
 **Status: HUNTER X 2.3.1 engineering release. GitHub Actions run #542 passed Python compilation, all 58 unit tests, route-safety checks, dashboard JavaScript syntax, five-asset Pulse Matrix normalization, clipboard success/fallback including oversized reports, optional market-tile DOM and strategy/reserve smoke tests. No live wallet transaction or profitability validation is claimed. AUTO remains OFF by default.**
+
+## HUNTER X 2.4.0 · global asset controls and evidence-grade trade reporting
+
+The cockpit now exposes one global ON/OFF switch for each trade target: PCOCK, PNS, DEX, LEND and HEX. All five default ON for a fresh install or a legacy settings migration. The selection is persisted by the local signer in the existing settings file and restored after restart. Turn four assets OFF to focus the autonomous ranking on one asset, or use any combination.
+
+An OFF asset is excluded from automatic route construction and manual Force Buy. The dashboard continues monitoring it and retaining market history for comparison and the Pulse Matrix. Switching an asset OFF does not close an existing position and does not disable its Cash Out, adaptive exit or reconciliation path. The signer checks the setting again immediately before a new buy is broadcast. A toggle made after a transaction has already been broadcast cannot cancel that transaction.
+
+Market observations now carry a local observation timestamp and source through the entry-market snapshot and signer candidate report. The copied report prints the historical entry observation time/age separately from the latest market-scan time/age, so different readings at entry and report time are not mistaken for simultaneous data. Pulse Matrix report diagnostics include sample count, relative change, observation age and FRESH/STALE/INSUFFICIENT status for each of the five assets.
+
+Trade-report accounting now labels aggregate USD P/L as unavailable unless every trade in that quote-asset total has a fresh USD mark. Any partial USD sum is shown separately with its priced-trade coverage, avoiding the appearance that one marked trade represents a fully marked ledger. Detailed rows add settlement asset, proceeds, entry/exit routes, pool addresses, fees and recorded gas fields.
+
+No entry/exit strategy threshold or execution tolerance was loosened in this update: the +3.00% ceiling, age taper, 0.04% slippage, 250,000 PLS reserve, current route comparison and single-position limit remain intact. AUTO remains OFF by default. Software regression tests do not prove live fills or profitable trading.
+
 
 ## HUNTER X 2.3.1 · NEXUS live Pulse Matrix
 
