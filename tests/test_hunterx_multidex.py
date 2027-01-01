@@ -128,7 +128,7 @@ class UmbraBuildValidationTests(unittest.TestCase):
             validate_umbra_build(
                 self.build(calldata=self.calldata(recipient="0x00000000000000000000000000000000000000bb")),
                 5 * 10**18, ZERO_ADDRESS, 900,
-                "0x00000000000000000000000000000000000000aa"
+                "0x00000000000000000000000000000000000000aa", self.token_out
             )
 
     def test_rejects_unexpected_router(self):
@@ -160,8 +160,9 @@ class UmbraBuildValidationTests(unittest.TestCase):
             )
 
     def test_erc20_build_must_not_attach_native_value(self):
-        payload = self.build(value="0", nativeIn=False)
-        parsed = validate_umbra_build(payload, 5 * 10**18, "0x0000000000000000000000000000000000000010", 900, "0x00000000000000000000000000000000000000aa")
+        erc20_input = "0x0000000000000000000000000000000000000010"
+        payload = self.build(calldata=self.calldata(token_in=erc20_input), value="0", nativeIn=False)
+        parsed = validate_umbra_build(payload, 5 * 10**18, erc20_input, 900, self.recipient, self.token_out)
         self.assertEqual(parsed["value"], 0)
         self.assertFalse(parsed["nativeIn"])
 
