@@ -16,6 +16,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
+# 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
 AGENT_VERSION="1.10.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
