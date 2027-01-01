@@ -188,7 +188,7 @@ def decode_rpc_probe_response(payload):
  for request_id in (1,2):
   row=by_id.get(request_id)
   if not row: raise RuntimeError("RPC batch response missing id "+str(request_id))
-  if row.get("error"): raise RuntimeError("RPC "+str(request_id)+" error: "+str(row["error"].get("message","unknown"))[:90])
+  if row.get("error"): raise RuntimeError("RPC_"+str(request_id)+"_ERROR_"+str(row["error"].get("code","unknown"))[:20])
  chain=rpc_hex_int(by_id[1].get("result"))
  block=by_id[2].get("result")
  if not isinstance(block,dict): raise RuntimeError("RPC latest block response is missing.")
@@ -250,7 +250,7 @@ def probe_rpc_endpoint(name,url):
   return row
  except Exception as exc:
   row["lastMs"]=round((time.monotonic()-started)*1000,1)
-  row["status"]="INVALID_RESPONSE";row["lastError"]=str(exc)[:100]
+  row["status"]="INVALID_RESPONSE";row["lastError"]=type(exc).__name__
   return row
 
 class Engine:
