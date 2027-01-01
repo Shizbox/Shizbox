@@ -62,6 +62,12 @@ def bare_engine():
 
 
 class ProfitChasingControlsTests(unittest.TestCase):
+    def test_uninitialized_engine_filter_defaults_to_enabled(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        self.assertTrue(Engine.asset_enabled(engine, "DEX"))
+        self.assertFalse(Engine.asset_enabled(engine, "UNKNOWN"))
+
     def test_asset_allowlist_defaults_on_and_ignores_invalid_persisted_values(self):
         self.assertEqual(
             normalize_enabled_assets(),
