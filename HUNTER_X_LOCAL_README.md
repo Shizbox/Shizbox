@@ -48,7 +48,7 @@ Existing legacy positions with PCOCK quote accounting retain that accounting and
 
 ## Market research and learning status
 
-The six-hour market-regime history and current market filters continue to operate. HUNTER X still uses periodic market scans; this release does **not** add an in-house WebSocket event indexer or a local Multicall implementation. Umbra uses its own route discovery/aggregation internally, which is separate from those local engine features.
+The six-hour market-regime history and current market filters continue to operate. Market-board refreshes use a single background scan worker so HTTP status polling stays responsive; the dashboard reports scan activity, last duration and scan error. Direct on-chain pool verification is limited to Liberty V3; other DEX pools remain candidates for the Umbra route challenger. This release does **not** add an in-house WebSocket event indexer or a local Multicall implementation. Umbra uses its own route discovery/aggregation internally, which is separate from those local engine features.
 
 The market learner still classifies the current regime from rolling observations; 1.12.0 does **not** train strategy weights from a completed realized-profit journal, and does not include a full historical replay/backtest engine. Realized net PLS feedback, WSS-driven pool updates, local Multicall batching, split-route comparison against in-house venue adapters, and automated LibertyLaunch token-list discovery remain future engineering work. A full sample buffer is not a probability of winning, and longer observation history is not evidence of a positive edge by itself.
 
