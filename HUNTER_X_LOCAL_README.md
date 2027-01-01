@@ -1,6 +1,12 @@
-# HUNTER X 2.3.0 — Aurelion Liquid-Metal Cockpit + Time-Decaying Exit Targets
+# HUNTER X 2.3.1 — NEXUS Pulse Matrix + Aurelion Liquid-Metal Cockpit
 
-**Status: 2.3.0 engineering release + clipboard hotfix. GitHub Actions run #520 passed Python compilation, all 58 unit tests, dashboard JavaScript syntax, optional market-tile DOM, strategy/reserve smoke tests, and the report-copy regression including an 8,000-character report with clipboard permission denied. No new live trade or on-chain execution validation is claimed. AUTO remains OFF by default.**
+**Status: HUNTER X 2.3.1 engineering update. Adds a live normalized-price Pulse Matrix and regression coverage. No trading decision, route, sizing or execution setting is changed. Profitability and live execution are not validated by this visual-only update. AUTO remains OFF by default.**
+
+## HUNTER X 2.3.1 · NEXUS live Pulse Matrix
+
+The cockpit adds a five-lane relative-price trace for PCOCK, PNS, DEX, LEND and HEX. It uses only the dashboard's existing locally sampled, pool-address-keyed price history. Each lane is normalized to its own first sample within the rolling 25-minute view (index 100), so assets with different nominal prices can be compared by relative movement. The readout shows coverage and sample counts; a lane with fewer than two valid local observations is not drawn. The display identifies its source as the best currently indexed pool for each watched asset.
+
+The chart makes no OHLCV reconstruction, does not infer missing samples, and does not create an entry/exit signal. It reuses existing DexScreener market refreshes and localStorage history; it adds no API/RPC request and makes no changes to the signer, route optimizer, PLS/WPLS quote selection, PCOCK bridge routing, position sizing, 0.04% slippage, take-profit taper, Cash Out or protected 250,000 PLS gas reserve. Reduced-motion users still receive an updated chart when new market data is rendered.
 
 ## Clipboard hotfix · report length guard and visible fallback
 
