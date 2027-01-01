@@ -1251,13 +1251,17 @@ class Engine:
   tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
   spent=before_quote-self.balance(quote_asset); bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
+  entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
   self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,"entry_regime":self.market_regime.get("mode","NORMAL"),
    "amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m["pairAddress"],"fee":m["fee"],
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
+   "entry_gas_quote_raw":str(entry_gas_quote) if entry_gas_quote is not None else None,
+   "entry_gas_quote_basis":"ENTRY_TIME_QUOTE_CONVERSION" if entry_gas_quote is not None else "PENDING_CONVERSION",
    "entry_gas_estimate_units":int(entry_gas),
-   "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"])}
+   "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
+   "flat_roundtrip_loss_bps":int(cost_model["flat_roundtrip_loss_bps"])}
   self.exit_status=None; self.valuation_error=None
   self.save_position()
   self.last_trade={"side":"BUY","target":m["target"],"quote_asset":quote_asset,"tx":tx,"route":route,
@@ -1308,11 +1312,16 @@ class Engine:
    tx=self.swap_route(route,amount,min_out,"FORCE BUY "+target+" via "+market["routeName"])
    spent=before_quote-self.balance(quote_asset); bought=self.balance(target)-before_target
    if spent<=0 or bought<=0: raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
+   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
    self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,"entry_regime":self.market_regime.get("mode","NORMAL"),
     "amount_raw":str(bought),"cost_raw":str(spent),"baseline_target_balance_raw":str(before_target),
     "pair":market["pairAddress"],"fee":market["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time()),
-    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),"entry_gas_estimate_units":int(entry_gas),
-    "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"])}
+    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
+    "entry_gas_quote_raw":str(entry_gas_quote) if entry_gas_quote is not None else None,
+    "entry_gas_quote_basis":"ENTRY_TIME_QUOTE_CONVERSION" if entry_gas_quote is not None else "PENDING_CONVERSION",
+    "entry_gas_estimate_units":int(entry_gas),
+    "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
+    "flat_roundtrip_loss_bps":int(cost_model["flat_roundtrip_loss_bps"])}
    self.exit_status=None; self.valuation_error=None; self.save_position()
    self.last_trade={"side":"FORCE_BUY","target":target,"quote_asset":quote_asset,"tx":tx,"route":route}
    self.last_trade_at=time.time()
@@ -1542,7 +1551,7 @@ class Engine:
   received=self.balance(quote_asset)-before_quote; sold=before_target-self.balance(target)
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
   actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
-  entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(p.get("entry_gas_pls_raw","0") or 0))
+  entry_gas_quote=self.ensure_entry_gas_basis(p)
   if received<min_out or sold<amount: raise RuntimeError("Sell confirmed but configured quote output/full quantity was not verified.")
   if actual_exit_gas_quote is None or entry_gas_quote is None:
    net_profit=None
@@ -1591,7 +1600,7 @@ class Engine:
    received=self.balance(quote_asset)-before_quote; sold=before_target-self.balance(target)
    actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
    actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
-   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(p.get("entry_gas_pls_raw","0") or 0))
+   entry_gas_quote=self.ensure_entry_gas_basis(p)
    if received<min_out or sold<amount:
     raise RuntimeError("Cash-out transaction confirmed but quote output / full quantity could not be verified; position retained for reconciliation.")
    gross_profit=received-cost
