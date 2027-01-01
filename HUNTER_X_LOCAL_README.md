@@ -1,6 +1,16 @@
-# HUNTER X 2.1.1 — NEXUS Cockpit + Dual-Generation Tax-Aware Cash Out
+# HUNTER X 2.1.4 — NEXUS Cockpit + Trade Audit / Recovery Clarity / Persistence Repair
 
-**Status: draft engineering branch, updated to 2.1.1. Includes the NEXUS interactive cockpit, strict backend/dashboard version lock, Cash Out queueing across safe read-only stages, asynchronous exit valuation, independently verified PulseX v1 and v2 fee-on-transfer-aware exits, and staged Cash Out diagnostics. GitHub CI is green. This has not been validated against the user's live wallet; Autopilot remains OFF by default and no live swap was executed while preparing this release.**
+**Status: 2.1.4 engineering update. This release repairs dashboard-to-agent position audit mapping, exposes the operative recovery/breakeven threshold separately from the adaptive market signal, adds entry-time allocation/regime/market provenance, hardens atomic history persistence against concurrent writers and transient Windows file locks, distinguishes expected PulseX generation mismatches from router failures, and suppresses routine browser-disconnect tracebacks. CI and live-wallet verification are pending for this revision. AUTO remains OFF by default.**
+
+## HUNTER X 2.1.4 · trade audit, recovery clarity and Windows persistence
+
+The 2.1.3 live report confirmed that Cash Out had completed on-chain, but exposed presentation and reliability gaps. Version 2.1.4 maps the backend position fields into dashboard state without dropping entry regime, percentage, gas basis, route and market evidence. The copied report includes the verified wallet token balance and shortfall. New entries persist an audit envelope containing trigger type, whether autopilot was armed, the regime, actual allocation, quote inventory before entry, venue/pool, liquidity, five-minute volume, transaction counts, momentum, pressure, score, and route legs. Legacy positions that lack these fields are explicitly reported as not recorded; the release does not invent missing historical facts.
+
+The exit display distinguishes the adaptive market target from the threshold actually controlling an exit. After the 30-minute hold threshold, an underwater position enters recovery mode and the +0.50% net-of-gas recovery floor is shown as the operative rule; a position at or above entry economics is shown with its breakeven-after-gas rule. There is no forced loss liquidation. Confirmed manual Cash Out is reported as a realized result, not as a stale live quote.
+
+Market-history files use unique temporary names, in-process writer locks, atomic replacement retries and a 30-second retry backoff after file-lock failures. This prevents same-process threads from colliding on a shared temporary file and reduces transient Windows/OneDrive sharing-lock failures; persistent external locks still produce a visible warning and a later retry. Local HTTP responses tolerate normal browser navigation/refresh disconnects without printing server tracebacks. PulseX pair-generation mismatches remain strictly rejected, but are reported as a candidate not belonging to that factory generation, with the factory-returned pair address for diagnosis.
+
+AUTO remains explicitly OFF unless the user arms it. A disarmed instance may refresh markets and value a restored position, but it does not autonomously open trades. The successful 2.1.3 Cash Out in the user's supplied report is historical confirmation only; 2.1.4 does not submit any transaction during build or CI.
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
