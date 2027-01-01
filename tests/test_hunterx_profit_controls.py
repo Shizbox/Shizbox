@@ -185,7 +185,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 persisted = json.loads(agent_module.SETTINGS_PATH.read_text(encoding="utf-8"))
                 self.assertEqual(engine.take_profit_bps, 10300)
                 self.assertEqual(persisted["take_profit_bps"], 10300)
-                self.assertEqual(persisted["schema_version"], 3)
+                self.assertEqual(persisted["schema_version"], 4)
 
                 agent_module.SETTINGS_PATH.write_text(
                     json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4}),
