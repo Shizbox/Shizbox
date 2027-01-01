@@ -1,17 +1,17 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/2e374639a79958828e9fb6bd0a2ddf81cf184ee4/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/2e374639a79958828e9fb6bd0a2ddf81cf184ee4/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/2e374639a79958828e9fb6bd0a2ddf81cf184ee4/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/2e374639a79958828e9fb6bd0a2ddf81cf184ee4/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/f1c2237e11110860cdffd6f1b0c8e059a1eef76f/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/f1c2237e11110860cdffd6f1b0c8e059a1eef76f/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/f1c2237e11110860cdffd6f1b0c8e059a1eef76f/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/f1c2237e11110860cdffd6f1b0c8e059a1eef76f/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 2.3.0 - NEXUS COCKPIT / DUAL-GENERATION TAX-AWARE CASH OUT
+echo       HUNTER X 2.3.1 - NEXUS COCKPIT / DUAL-GENERATION TAX-AWARE CASH OUT
 echo ==========================================
 echo.
-echo This installs the HUNTER X 2.3.0 local trading process.
-echo NEXUS cockpit: animated interactive five-node orbital market field; node clicks only stage manual selection and never submit a trade.
+echo This installs the HUNTER X 2.3.1 local trading process.
+echo NEXUS cockpit: animated interactive five-node orbital market field plus a 25-minute normalized five-asset Pulse Matrix using local pool history; nodes only stage manual selection.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
 echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges native-PLS routes across PulseX, 9mm and other supported DEX liquidity.
 echo PulseX v1 and v2 exits are challenged separately with generation-specific Router02/Factory/pair checks, exact allowance and read-only fee-on-transfer output simulation before signing. V1 is legacy; it is only used if the on-chain route and simulation pass.
@@ -21,7 +21,7 @@ echo Umbra execution requires full ExecuteSim, exact router/value/minOut validat
 echo Route competition compares net round-trip output after fees, gas, approvals and slippage; a more complex route must improve by at least $0.05 USD. Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets. Normal entries use up to 90% of available PLS/WPLS quote inventory, subject to the 90% aggregate deployment cap. Default profit ceiling +3.00%; hold the market-adjusted goal to 10m, taper to 50% by 15m, then to +0.50% net by 30m; after 30m, breakeven/recovery applies with no forced loss sale.
 echo No token is preselected; autopilot ranks five targets. This release still tracks one open position at a time; multi-token concurrent positions are not enabled. The 90% ceiling applies to the single active entry, not 90% per asset.
 echo Existing target-token balances do not block new tracked entries.
-echo Evidence-rich HUNTER X 2.3.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
+echo Evidence-rich HUNTER X 2.3.1 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it is tied to the original position and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification.
 echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
