@@ -1,20 +1,20 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/49524735c479ecd01e93f0fa7c9719bcc241b2d3/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/1b0948290700098325a1a8964b38861184fe5c27/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/4dcc8ba6437eec415962c0bf4bfaf366b280adba/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/4dcc8ba6437eec415962c0bf4bfaf366b280adba/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.10.0 - FIVE-ASSET ADAPTIVE MARKET ENGINE
+echo       HUNTER X 1.11.0 - PLS/WPLS UNIVERSAL QUOTE ENGINE
 echo ==========================================
 echo.
 echo This installs the local trading process.
-echo Trade targets: PCOCK (funded with WPLS), PNS, DEX, LEND and HEX (funded with PCOCK).
-echo PCOCK uses WPLS -> PCOCK and PCOCK exits to WPLS; other targets use PCOCK quote routes.
-echo Native PLS is gas-only; keep the protected 250,000 PLS reserve untouched. Fund WPLS separately for PCOCK trades.
+echo Trade targets: PCOCK, PNS, DEX, LEND and HEX all use WPLS as the common quote asset.
+echo Direct WPLS pools are preferred; pools quoted in PCOCK can use a verified WPLS -> PCOCK -> target route. PCOCK is never required as wallet inventory.
+echo Native PLS above the 250,000 PLS reserve is wrapped only for the exact required WPLS ticket. Keep the protected reserve untouched.
 echo RPC failover: PublicNode, LibertySwap RPC, PulseChain official RPC.
-echo Every RPC must pass chain 369 and Liberty deployment verification before use.
+echo Every pool leg must pass canonical Liberty V3 token, factory, fee-tier and fresh Quoter verification. PulseX and 9mm remain unsupported until separate venue adapters pass verification.
 echo Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets and +0.50% to +1.00% net targets only when costs allow. P&L is quote-asset denominated.
 echo No token is preselected; autopilot ranks five targets. One position at a time; 90% is the aggregate deployment ceiling, never 90% per lane.
 echo Existing target-token balances do not block new tracked entries.
