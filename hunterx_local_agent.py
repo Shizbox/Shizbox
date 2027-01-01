@@ -2592,6 +2592,8 @@ class Engine:
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
+    "positionAutoExitActive":bool(self.armed and self.position),
+    "positionReadOnlyValuation":bool(self.position and not self.armed),
     "cashoutRequested":self.cashout_requested,"cashoutRequestedEntryTx":self.cashout_requested_entry_tx,
     "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
     "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
