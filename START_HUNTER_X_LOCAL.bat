@@ -1,16 +1,16 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/27db2c6ef1b8d6dfaa564e630e6cdd7a3b37a173/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/27db2c6ef1b8d6dfaa564e630e6cdd7a3b37a173/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/27db2c6ef1b8d6dfaa564e630e6cdd7a3b37a173/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/27db2c6ef1b8d6dfaa564e630e6cdd7a3b37a173/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.12.0 - NATIVE PLS MULTI-DEX ENGINE
+echo       HUNTER X 2.0.0 - LIQUID GLASS AUTOPILOT
 echo ==========================================
 echo.
-echo This installs the local trading process.
+echo This installs the HUNTER X 2.0 local trading process.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
 echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges the best market with native PLS routes across PulseX, 9mm and other supported DEX liquidity.
 echo Native PLS above the 250,000 PLS reserve can fund exact native Umbra swaps; direct Liberty routes wrap only the WPLS shortfall. Reserve protection stays active.
@@ -19,10 +19,10 @@ echo Umbra execution requires full ExecuteSim, exact router/value/minOut validat
 echo Route competition compares net round-trip output after fees, gas, approvals and slippage; a more complex route must improve by at least $0.05 USD. Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets and +0.50% to +1.00% net targets only when costs allow. P&L is quote-asset denominated.
 echo No token is preselected; autopilot ranks five targets. One position at a time; 90% is the aggregate deployment ceiling, never 90% per lane.
 echo Existing target-token balances do not block new tracked entries.
-echo Evidence-rich ChatGPT report is capped at 7,200 characters; no private keys or provider API credentials are included.
+echo Evidence-rich HUNTER X 2.0 ChatGPT report is capped at 7,200 characters; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Autopilot cannot arm until a fresh, verified route passes quote inventory, reverse quote, gas conversion and flat-round-trip friction checks.
-echo Your wallet key is entered only in this terminal's hidden prompt.
+echo Your wallet key and keystore password are entered only in this terminal's hidden prompts.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
 where py >nul 2>nul
