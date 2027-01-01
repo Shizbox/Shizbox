@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.1.0 · NEXUS Cockpit</title>
+<title>HUNTER X 2.1.1 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -813,7 +813,7 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10300,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
-const HUNTER_X_BUILD_VERSION="2.1.0";
+const HUNTER_X_BUILD_VERSION="2.1.1";
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
@@ -1444,7 +1444,7 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.1.0 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.1.1 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -1829,6 +1829,7 @@ function applyAgentStatus(data){
  state.umbraApiError=data.umbraApiError||null;
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.cashoutRequested=!!data.cashoutRequested;
  state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;state.cashoutRequestedEntryTx=data.cashoutRequestedEntryTx||null;
+ state.pulsexV1Verified=!!data.pulsexV1Verified;state.pulsexV1Error=data.pulsexV1Error||null;
  state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
   state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
   state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);state.marketFeedDurationMs=Number(data.marketFeedDurationMs||0);
@@ -2066,7 +2067,7 @@ async function cashOutPosition(){
  if(!state.localMode||!p){setText("walletError","No tracked open position is available for Cash Out.");return;}
  if(state.cashoutRequested||state.cashoutStatus==="RUNNING"){setText("walletError","Cash Out is already queued or running with the local signer.");return;}
  const qa=p.quoteAsset||"WPLS",willQueue=state.autoBusy;
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" profit target and may realize a loss. The local signer checks Liberty V3, PulseX v2 fee-on-transfer-safe routing and Umbra ExecuteSim, then selects a fresh verified reverse route with "+slippagePctText(state.slippageBps)+" maximum slippage. Proceeds return in "+qa+".\n\n"+(willQueue?"Autopilot stops now. Cash Out queues behind the current safe operation, including POSITION_EXIT_QUOTE. It cannot interrupt a pending or uncertain transaction.":"Autopilot remains OFF after Cash Out.")+"\n\nFee-on-transfer routes must pass read-only output simulation before a sell is signed.";
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" profit target and may realize a loss. The local signer checks Liberty V3, PulseX v1/v2 fee-on-transfer-safe routing and Umbra ExecuteSim, then selects a fresh verified reverse route with "+slippagePctText(state.slippageBps)+" maximum slippage. Proceeds return in "+qa+".\n\n"+(willQueue?"Autopilot stops now. Cash Out queues behind the current safe operation, including POSITION_EXIT_QUOTE. It cannot interrupt a pending or uncertain transaction.":"Autopilot remains OFF after Cash Out.")+"\n\nFee-on-transfer routes must pass read-only output simulation before a sell is signed.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
  setText("walletError",willQueue?"CASH OUT QUEUED · waiting for safe signer release…":"CASH OUT · verifying routes and simulating full-position sell…");
@@ -2288,11 +2289,11 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.1.0 ===",
+  "=== HUNTER X CHAT REPORT v2.1.1 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
-   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | PULSEX_V2="+(s.pulsexV2Verified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
+   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | PULSEX_V1="+(s.pulsexV1Verified?"OK":"NO")+" | PULSEX_V2="+(s.pulsexV2Verified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
    " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE")+
    " | CASHOUT_QUEUED="+!!s.cashoutRequested+" | CASHOUT_STATUS="+clean(s.cashoutStatus,16)+" | CASHOUT_STAGE="+clean(s.cashoutStage,28)+" | CASHOUT_ERROR="+clean(s.cashoutError,120),
