@@ -1,6 +1,6 @@
-# HUNTER X 2.0.1 — Liquid Glass Autopilot + Adaptive Exit Controls
+# HUNTER X 2.1.0 — NEXUS Cockpit + Tax-Aware Cash Out
 
-**Status: draft engineering branch, now updated to 2.0.1. This update adds queued manual Cash Out during a safe autopilot read/quote cycle, separates exit-market analysis from entry buy-flow filters, raises the default profit ceiling to +3.00%, adds adaptive +1.50% / +2.50% targets and a +1.50% trailing-profit lock after a +3.00% peak with a 1.00% giveback. The full cockpit now has a page-wide glass treatment and animated ambient field. CI and local AUTO-OFF observation are still required; this is not production-validated and no live transaction was executed while preparing it.**
+**Status: draft engineering branch, now updated to 2.1.0. This release adds a large interactive Canvas NEXUS cockpit, an explicit backend/dashboard version lock, queued Cash Out across safe read-only stages, asynchronous exit valuation, verified PulseX v2 fee-on-transfer-aware exits and staged Cash Out diagnostics. CI is green, but this is not yet validated against the user's live wallet. Autopilot remains OFF by default; no live swap was sent while preparing this release.**
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
@@ -112,3 +112,33 @@ The full dashboard—not only the liquidity vials—now shares the obsidian/liqu
 The copied report includes the queued-Cash-Out state and the engine reports version 2.0.1. Tests cover the new queue lockout, entry-independent exit-market analysis, adaptive target selection, trailing-profit trigger and prior route-safety protections.
 
 **Activation boundary:** this is still a draft branch. A green CI run only establishes that the automated code checks pass. The launcher must be pinned to the final tested commit, then the user should perform an AUTO-OFF observation run and verify the button/queue on their own machine before any explicit live arming. Do not merge or replace the working launcher based on CI alone.
+
+
+## HUNTER X 2.1.0 — NEXUS and Cash Out repair
+
+### Why Cash Out was unavailable
+The observed local report reported `AGENT=2.0.0`, even though the copied report's heading said 2.0.1. The old dashboard also disabled Cash Out for `POSITION_EXIT_QUOTE`, the exact busy stage in the report. The old Umbra reverse route had been excluded because Umbra flagged transfer tax without measuring it. Its exact-token approval succeeded, but the logs contained no subsequent sale transaction. Approval is not a sell.
+
+The 2.1.0 dashboard verifies `agentVersion === "2.1.0"` before enabling any trade controls. If a stale signer process is still running, a prominent version mismatch banner is shown and the order controls remain locked. The new backend checks whether port 8765 is already occupied before prompting for the keystore; it refuses to start a second signer on the same local dashboard port.
+
+The local HTTP server is already a `ThreadingHTTPServer`. The actual lock path is at the engine level: Cash Out now queues behind `AUTOPILOT_CYCLE`, `POSITION_EXIT_QUOTE` and `ROUTE_SCAN`, while leaving pending transactions and other signing operations uninterrupted. Queue requests are idempotent and bind to the original position's `entry_tx`; if that position changes before the signer is free, the request is cancelled rather than selling a different lot.
+
+### PulseX v2 transfer-tax-aware exit
+Cash Out's route challenger now includes a direct PulseX v2 option for target/WPLS pools. It is not trusted merely because a pool appears in the market feed. Router bytecode, router.factory(), Factory02.getPair(), pair.factory(), token0 and token1 are verified on-chain on PulseChain 369.
+
+The exit path uses Router02's fee-on-transfer-supporting method. After exact token approval, the agent finds a conservative recipient-output minimum using read-only `eth_call` simulations against the actual swap method, then re-simulates the exact final call immediately before local signing. If a route cannot be verified or simulation cannot prove a positive output, it will not broadcast a swap. A router/pair may fail verification, and a tax-token may still have no executable route; in that case the Cash Out panel reports the failing stage and message.
+
+The Cash Out status and stage are now separate fields: `QUEUED`, `RUNNING`, `CONFIRMED`, `FAILED`, `BLOCKED` or `CANCELLED`, with stages for route discovery, pre-approval quote, exact approval, transfer-tax simulation, local swap simulation, broadcast/receipt and wallet-delta verification. A sale is only recorded as complete when a receipt is confirmed and the full tracked token amount is sold with the output balance change verified. If post-transaction verification fails, the original position record is retained for reconciliation.
+
+### Responsive exit valuation
+Position valuation is now performed by a dedicated worker rather than executing the reverse route directly inside the status request. The worker marks `POSITION_EXIT_QUOTE`, snapshots the tracked position, performs RPC/quote work without holding the main state lock, and rechecks the position identity before publishing its result. This leaves the Cash Out API able to receive a request during that read-only valuation.
+
+### NEXUS visual cockpit
+The former small ambient field is no longer the primary visual experience. The dashboard now contains a large, high-DPI Canvas NEXUS view: rotating orbital tracks, five independently colored market nodes, animated route particles, score rings, instrument ticks, a reactor core showing the current leader/position and live net estimate, and pointer-reactive parallax. Clicking a node stages that asset for manual entry only; it never submits an order. The rest of the cockpit has a consistent deep-glass/obsidian palette, luminous edges, redesigned stat cards, controls, market tiles and cash-out stage panel. Animations pause when the tab is hidden and respect reduced-motion settings.
+
+### Verification status and boundaries
+- GitHub Actions push run **#379** and pull-request run **#380** both passed on source commit `45d2e06179d1dc065953ea88ae1e3b2625674336`.
+- Automated tests include the Cash Out queue paths (including `POSITION_EXIT_QUOTE` and `ROUTE_SCAN`), original-position identity guard, status/stage separation, asynchronous valuation worker, PulseX exact-allowance guard, read-only fee-on-transfer simulation, route-selection safety, market-feed concurrency, dashboard JavaScript syntax and chat-report copy/fallback.
+- CI does not test the live PCOCK position against PulseChain's actual selected pool or wallet state. This release has **not** made a live sale. The local user must verify the displayed 2.1.0 version, existing PCOCK position and actual PulseX route verification before pressing Cash Out. If the actual pool is PulseX v1, not v2, or a non-WPLS pair, the new path will not force it; the engine must prove a verified supported route.
+- Keep the protected 250,000 PLS gas reserve, 0.04% configured slippage, local encrypted keystore, local-only signing and 90% normal-mode deployment cap. LOW_VOLUME entries remain sequential 18% tickets. One open position remains the supported accounting model.
+- PR #7 remains a draft stacked on the 1.12 branch. No merge, production activation or live trade is implied by passing CI.
