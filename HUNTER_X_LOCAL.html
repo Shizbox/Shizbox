@@ -934,20 +934,32 @@ function renderTargetMarketCue(){
  }
 }
 function renderAutoPanel(){
- const start=$("startAutoBtn"),stop=$("stopAutoBtn");
- const freshEntryRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>c&&c.autoEligible&&Number(c.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
+ const start=$("startAutoBtn"),stop=$("stopAutoBtn"),reg=state.marketRegime||{mode:"CALIBRATING",confidence:0,sampleCount:0,reason:"Waiting for rolling market data."};
+ const freshEntryRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>{
+  const qa=c.quoteAsset||QUOTE_ASSET_FOR_TARGET(c.target);
+  return c&&c.autoEligible&&Number(c.quoteOut)>0&&Number(state.balances[qa])>0&&Date.now()-Number(state.marketScanAt||0)<=60000;
+ });
+ const mode=String(reg.mode||"CALIBRATING");
+ const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
+ setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
+ setText("regimeReason",String(reg.reason||"Learning live market conditions.")+" · "+Number(reg.sampleCount||0)+" samples");
+ setText("regimeConfidence",Number(reg.confidence||0).toFixed(0)+"%");
+ const lowEntry=Number(reg.lowVolumeEntryPct||18),ticket=Number(state.lowVolumeTicket||reg.lowVolumeTicket||1);
+ setText("regimeTicket",mode==="LOW_VOLUME"?lowEntry+"%":mode==="NORMAL"?state.currentEntryPct+"%":"—");
+ setText("regimeCycles",String(Number(state.lowVolumeRoundTrips||0))+" / 5");
+ setText("allocationBadge",mode==="LOW_VOLUME"?"18% MICRO TICKET":(state.currentEntryPct||90)+"% · 90% CAP");
+ for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
  if(status){status.textContent=state.autoBusy?(state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
-  state.autoArmed?"ARMED · LOCAL SIGNER":!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
+  state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
   freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.autoArmed?"armed":"";}
- if(start)start.disabled=state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)||!freshEntryRoute));
+ if(start)start.disabled=state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
  if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
  const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
  const saveProfileButton=$("saveStrategyBtn"),resetProfileButton=$("resetStrategyBtn");
- if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;
- if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
+ if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
  const reconcile=$("reconcilePartialSaleBtn");
  if(reconcile){reconcile.hidden=!state.positionBalanceMismatch;reconcile.disabled=!state.localMode||!state.position||!state.positionBalanceMismatch||state.autoArmed||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN;}
  const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));
@@ -960,46 +972,51 @@ function renderAutoPanel(){
  const pnlEl=$("livePnl"),pnlPct=$("livePnlPct"),exitEl=$("liveExitValue"),costEl=$("liveEntryCost"),qtyEl=$("livePositionQty"),qtySymbol=$("livePositionSymbol"),bar=$("livePnlBar");
  if(!panel)return;const lines=[];
  if(state.position){
-  const p=state.position,costRaw=BigInt(p.costPcockRaw),qtyRaw=BigInt(p.amountRaw);
-  const decimals=state.tokenMeta[p.target]??18,pcockDecimals=state.tokenMeta.PCOCK??18;
-  const cost=Number(formatUnits(costRaw,pcockDecimals)),qty=Number(formatUnits(qtyRaw,decimals));
+  const p=state.position,quoteAsset=p.quoteAsset||"PCOCK";
+  const costRaw=BigInt(p.costQuoteRaw||p.costPcockRaw||"0"),qtyRaw=BigInt(p.amountRaw||"0");
+  const tokenDecimals=state.tokenMeta[p.target]??18,quoteDecimals=state.tokenMeta[quoteAsset]??18;
+  const cost=Number(formatUnits(costRaw,quoteDecimals)),qty=Number(formatUnits(qtyRaw,tokenDecimals));
   const x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
-  const threshold=costRaw*BigInt(activeTarget)/10000n;
-  if(market)setText("positionMarket",p.target+" / "+(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):"PCOCK"));
-  if(sub){const held=x&&x.hold_seconds!==null&&x.hold_seconds!==undefined?Number(x.hold_seconds):(p.openedAt?Math.max(0,Math.floor((Date.now()-p.openedAt)/1000)):null);setText("positionSub","Tracked lot open · "+(held===null?"hold time unknown":"held "+formatDuration(held)+" / "+formatDuration(state.maxHoldSeconds)) +" · signer "+(state.agentVersion||"connecting"));}
-  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":x?(x.eligible?"EXIT READY":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":x&&x.eligible?"":!x?" warn":"");}
-  if(x&&x.exit_reason)setText("liveTargetStamp",x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_EXIT"?"30M MAX HOLD · BREAKEVEN EXIT":x.exit_reason==="RECOVERY_PLUS_0_50_AFTER_30M"?"30M+ RECOVERY · EXIT AT +0.50%":"ADAPTIVE EXIT · "+targetPctText(activeTarget));
-  if(pnlEl){const profit=x?num(x.estimated_profit_pcock):null;pnlEl.textContent=profit===null?"— PCOCK":(profit>0?"+":"")+fmtQty(profit,4)+" PCOCK";pnlEl.className="pnl-number "+(profit===null?"":profit>=0?"up":"down");}
-  if(pnlPct){const pct=x?num(x.estimated_net_pct):null;pnlPct.textContent=pct===null?"Quote pending":(pct>0?"+":"")+pct.toFixed(3)+"% vs actual cost · PLS gas excluded";}
-  if(exitEl)exitEl.textContent=x?fmtQty(Number(x.slippage_adjusted_pcock),4):"—";
-  if(costEl)costEl.textContent=fmtQty(cost,4);if(qtyEl)qtyEl.textContent=fmtQty(qty,4);if(qtySymbol)setText("livePositionSymbol",p.target+" inventory");
-  if(bar){const pct=x?num(x.estimated_net_pct):0,goal=Math.max(.01,(activeTarget-10000)/100);bar.style.width=Math.max(0,Math.min(100,(pct/goal)*100))+"%";bar.className=pct<0?"negative":"";}
-  setText("liveQuoteStamp",x?"QUOTER UPDATE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+(state.valuationError?" · last refresh error":" · gas excluded"):"LIVE QUOTE · waiting for local signer valuation");
-  lines.push("OPEN POSITION · "+p.target+"/PCOCK");
-  lines.push("Tracked quantity: "+fmtQty(qty,4)+" "+p.target+" · actual PCOCK cost: "+fmtQty(cost,4));
-  lines.push("Exit floor: "+(x&&x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_EXIT"?"breakeven after 30-minute cap":x&&x.exit_reason==="RECOVERY_PLUS_0_50_AFTER_30M"?"+0.50% recovery after 30-minute underwater period":targetPctText(activeTarget)+" adaptive live target")+" · "+fmtQty(Number(x?x.required_pcock:formatUnits(threshold,pcockDecimals)),4)+" PCOCK.");
-  if(state.positionBalanceMismatch)lines.push("BALANCE MISMATCH · wallet is short by "+state.positionShortfall+" "+p.target+" versus the saved tracked quantity. Cash-out and re-arming are blocked.");
-  if(x)lines.push("Latest estimated net value: "+fmtQty(Number(x.slippage_adjusted_pcock),4)+" PCOCK · estimated P/L "+fmtQty(Number(x.estimated_profit_pcock),4)+" PCOCK ("+Number(x.estimated_net_pct).toFixed(3)+"%).");
-  else lines.push("LIVE QUOTE: no successful Quoter valuation reported yet.");
-  if(x)lines.push("Quote timestamp: "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+" · estimate deducts the configured "+slippagePctText(state.slippageBps)+" slippage buffer but excludes PLS gas.");
-   if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
-   if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · all proceeds are returned to PCOCK.");
+  const netValue=x?num(x.net_after_gas_quote):null,slipValue=x?num(x.slippage_adjusted_quote):null;
+  const profit=x?num(x.estimated_profit_quote):null,required=x?num(x.required_quote):null,pct=x?num(x.estimated_net_pct):null;
+  if(market)setText("positionMarket",p.target+" / "+quoteAsset+" · "+(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):quoteAsset+" route"));
+  if(sub){const held=x&&x.hold_seconds!==null&&x.hold_seconds!==undefined?Number(x.hold_seconds):(p.openedAt?Math.max(0,Math.floor((Date.now()-p.openedAt)/1000)):null);setText("positionSub","Tracked lot · "+(held===null?"hold time unknown":"held "+formatDuration(held)+" / "+formatDuration(state.maxHoldSeconds))+" · quote asset "+quoteAsset+" · signer "+(state.agentVersion||"connecting"));}
+  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":x?(x.eligible?"EXIT READY":x.gas_conversion_ready===false?"GAS CONVERSION LOCK":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":x&&x.eligible?"":!x?" warn":"");}
+  if(x&&x.exit_reason)setText("liveTargetStamp","ADAPTIVE EXIT · "+targetPctText(activeTarget));
+  if(pnlEl){pnlEl.textContent=profit===null?"— "+quoteAsset:(profit>0?"+":"")+fmtQty(profit,4)+" "+quoteAsset;pnlEl.className="pnl-number "+(profit===null?"":profit>=0?"up":"down");}
+  if(pnlPct)pnlPct.textContent=pct===null?"Gas quote pending":(pct>0?"+":"")+pct.toFixed(3)+"% net estimate · entry + exit PLS gas included";
+  if(exitEl)exitEl.textContent=netValue===null?"—":fmtQty(netValue,4);
+  if(costEl)costEl.textContent=fmtQty(cost,4)+" "+quoteAsset;
+  if(qtyEl)qtyEl.textContent=fmtQty(qty,4);if(qtySymbol)setText("livePositionSymbol",p.target+" inventory");
+  if(bar){const progress=pct===null?0:pct,goal=Math.max(.01,(activeTarget-10000)/100);bar.style.width=Math.max(0,Math.min(100,(progress/goal)*100))+"%";bar.className=progress<0?"negative":"";}
+  setText("liveQuoteStamp",x?"QUOTER UPDATE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString()+(x.gas_conversion_ready?" · gas-costed":" · gas unavailable"):"LIVE QUOTE · waiting for local signer valuation");
+  lines.push("OPEN POSITION · "+p.target+" / "+quoteAsset);
+  lines.push("Tracked quantity: "+fmtQty(qty,4)+" "+p.target+" · actual entry cost: "+fmtQty(cost,4)+" "+quoteAsset);
+  lines.push("Exit floor: "+(x&&required!==null?fmtQty(required,4)+" "+quoteAsset:targetPctText(activeTarget))+" · adaptive target "+targetPctText(activeTarget)+".");
+  if(state.positionBalanceMismatch)lines.push("BALANCE MISMATCH · wallet is short by "+state.positionShortfall+" "+p.target+"; cash-out and re-arming are blocked.");
+  if(x)lines.push("Latest estimate: "+(netValue===null?"net quote unavailable":fmtQty(netValue,4)+" "+quoteAsset)+" · estimated net P/L "+(profit===null?"unavailable":fmtQty(profit,4)+" "+quoteAsset)+" ("+(pct===null?"n/a":pct.toFixed(3)+"%")+")");
+  else lines.push("LIVE QUOTE: no successful full reverse-route Quoter valuation reported yet.");
+  if(x)lines.push("Gas: entry "+String(x.entry_gas_quote||"unavailable")+" "+quoteAsset+" · exit estimate "+String(x.estimated_exit_gas_quote||"unavailable")+" "+quoteAsset+" · PLS gas reserve untouched.");
+  if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
+  if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · proceeds return to "+quoteAsset+".");
   if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
-  if(x&&x.eligible)lines.push("TAKE-PROFIT CONDITION MET · local agent is checking the exit cycle.");
+  if(x&&x.eligible)lines.push("TAKE-PROFIT CONDITION MET · local agent will re-quote before signing.");
   if(p.owner.toLowerCase()!==String(state.address||"").toLowerCase())lines.push("WALLET MISMATCH · automation paused");
  }else{
   if(market)setText("positionMarket","NO ACTIVE POSITION");
-  const winner=chooseLeader();if(sub)setText("positionSub",winner?"Watching "+winner.m.target+" via "+(winner.m.routeName||"best verified route")+" · "+fmtMoney(winner.m.volume5m,0)+" 5m volume · "+fmtPct(winner.m.r1)+" 1m / "+fmtPct(winner.m.r5)+" 5m":"Scanning four assets across direct PCOCK and WPLS routes.");
-  if(signal){signal.textContent=state.autoArmed?"ARMED · SCANNING":"SCANNING";signal.className="console-state warn";}
-  if(pnlEl){pnlEl.textContent="— PCOCK";pnlEl.className="pnl-number";}if(pnlPct)pnlPct.textContent="No open tracked position";
+  const winner=chooseLeader();
+  if(sub)setText("positionSub",winner?"Watching "+winner.m.target+" via "+(winner.m.routeName||"verified route")+" · "+fmtMoney(winner.m.volume5m,0)+" 5m volume · "+fmtPct(winner.m.r1)+" 1m / "+fmtPct(winner.m.r5)+" 5m":"Scanning five trade assets with quote-aware routes.");
+  if(signal){signal.textContent=state.autoArmed?"ARMED · "+mode:"SCANNING";signal.className="console-state warn";}
+  if(pnlEl){pnlEl.textContent="—";pnlEl.className="pnl-number";}if(pnlPct)pnlPct.textContent="No open tracked position";
   if(exitEl)exitEl.textContent="—";if(costEl)costEl.textContent="—";if(qtyEl)qtyEl.textContent="—";if(qtySymbol)setText("livePositionSymbol","Target inventory");
   if(bar){bar.style.width="0%";bar.className="";}setText("liveQuoteStamp","LIVE QUOTE · waiting for open position");
-  lines.push(winner?"LEADER · "+winner.m.target+"/PCOCK · rank "+winner.score.toFixed(3)+" · 5m "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5):
-   "No verified volume / upward-momentum leader yet. Waiting for pair activity and canonical V3 pool checks.");
+  lines.push(winner?"LEADER · "+winner.m.target+"/"+(winner.m.quoteAsset||QUOTE_ASSET_FOR_TARGET(winner.m.target))+" · rank "+winner.score.toFixed(3)+" · 5m "+fmtMoney(winner.m.volume5m,2)+" · 1m "+fmtPct(winner.m.r1)+" · 5m "+fmtPct(winner.m.r5):
+   "No eligible route in the current mode. Watching all five assets without forcing an entry.");
+  lines.push("REGIME · "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(state.currentEntryPct||90)+"% entry allocation.");
  }
  lines.push("LOCAL AGENT: "+(state.agentVersion||"legacy / version not reported")+(state.rpcUrl?" · RPC "+state.rpcUrl:" · RPC not reported"));
  lines.push("LAST ENGINE CYCLE: "+(state.lastCycleAt?new Date(state.lastCycleAt*1000).toLocaleTimeString():"not reported"));
- if(state.exitStatus&&state.exitStatus.manual)lines.push("LAST MANUAL CASH OUT · "+state.exitStatus.target+" · realized "+Number(state.exitStatus.estimated_net_pct).toFixed(3)+"% versus cost.");
+ if(state.exitStatus&&state.exitStatus.manual)lines.push("LAST MANUAL CASH OUT · "+state.exitStatus.target+" · "+state.exitStatus.quote_asset+" proceeds.");
  if(state.pendingTxHash||state.txOutcomeUncertain)lines.push("TRANSACTION STATUS UNCERTAIN · "+String(state.pendingTxHash||"pending hash unavailable")+" · reconcile before any new order");
  if(state.positionError)lines.push("ENGINE ERROR: "+state.positionError);
  panel.textContent=lines.join("\n");renderTargetMarketCue();
