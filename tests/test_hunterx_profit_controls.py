@@ -188,7 +188,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 self.assertEqual(persisted["schema_version"], 4)
 
                 agent_module.SETTINGS_PATH.write_text(
-                    json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4}),
+                    json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4, "enabled_assets": {"DEX": False}}),
                     encoding="utf-8",
                 )
                 custom = Engine.__new__(Engine)
@@ -202,6 +202,8 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 custom.log = lambda *_args, **_kwargs: None
                 Engine.load_settings(custom)
                 self.assertEqual(custom.take_profit_bps, 10500)
+                self.assertFalse(custom.enabled_assets["DEX"])
+                self.assertTrue(custom.enabled_assets["PNS"])
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
 
