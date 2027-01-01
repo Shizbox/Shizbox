@@ -49,25 +49,45 @@ def choose_route_candidate(
     net_field: str = "netRoundtripRaw",
     tolerance_raw: int | None = None,
 ) -> dict[str, Any] | None:
-    """Pick best net route; keep direct routing when Umbra's edge is under $0.05."""
+    """Maximize net return, preferring simpler verified routes within five cents."""
     if not candidates:
         return None
+
     direct = [c for c in candidates if (c.get("route") or {}).get("kind") != "umbra"]
     aggregate = [c for c in candidates if (c.get("route") or {}).get("kind") == "umbra"]
-    best_direct = max(direct, key=lambda c: int(c.get(net_field, 0) or 0), default=None)
-    best_aggregate = max(aggregate, key=lambda c: int(c.get(net_field, 0) or 0), default=None)
+    get_net = lambda c: int(c.get(net_field, 0) or 0)
+    best_direct = max(direct, key=get_net, default=None)
+    best_aggregate = max(aggregate, key=get_net, default=None)
     if best_direct is None:
-        return best_aggregate or max(candidates, key=lambda c: int(c.get(net_field, 0) or 0))
-    if best_aggregate is None:
-        return best_direct
+        return best_aggregate or max(candidates, key=get_net)
     tolerance = tolerance_raw if tolerance_raw is not None else route_tolerance_pls_raw(pls_usd)
-    # Unknown PLS/USD means the USD tolerance cannot be calculated safely.
-    # In that case the simpler, locally verified direct route wins.
-    if tolerance is None:
+
+    def prefer_simple_near_best(group: list[dict[str, Any]]) -> dict[str, Any]:
+        best = max(group, key=get_net)
+        if tolerance is None or int(tolerance) <= 0:
+            return best
+        best_net = get_net(best)
+        near = [c for c in group if best_net - get_net(c) < int(tolerance)]
+        def route_cost(c: dict[str, Any]) -> tuple[int, int, int]:
+            route = c.get("route") or {}
+            tokens = route.get("tokens") or []
+            hops = max(0, len(tokens) - 1) if tokens else int(route.get("hops", 999))
+            gas = c.get("gasEstimate", c.get("totalGasEstimate", c.get("estimatedGas", 2**63 - 1)))
+            try:
+                gas_value = int(gas)
+            except (TypeError, ValueError, OverflowError):
+                gas_value = 2**63 - 1
+            return hops, gas_value, -get_net(c)
+        return min(near, key=route_cost)
+
+    direct_choice = prefer_simple_near_best(direct)
+    if best_aggregate is None:
+        return direct_choice
+    if tolerance is None or int(tolerance) <= 0:
         return best_direct
-    direct_net = int(best_direct.get(net_field, 0) or 0)
-    aggregate_net = int(best_aggregate.get(net_field, 0) or 0)
-    return best_aggregate if aggregate_net - direct_net >= int(tolerance) else best_direct
+    # Switch away from the simpler direct execution path only for a material
+    # (>= $0.05 USD) net round-trip improvement.
+    return best_aggregate if get_net(best_aggregate) - get_net(best_direct) >= int(tolerance) else direct_choice
 
 
 def _int_field(payload: dict[str, Any], key: str, *, positive: bool = True) -> int:
