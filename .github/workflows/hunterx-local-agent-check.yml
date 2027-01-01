@@ -137,7 +137,7 @@ jobs:
             let testCode = code;
             if (padding > 0) {
               const needle = "const reportBase=buildChatReport(state,strategy,browserMarkets);";
-              const replacement = 'const reportBase=buildChatReport(state,strategy,browserMarkets).replace("=== END HUNTER X CHAT REPORT ===", "X".repeat(' + padding + ') + "\\n=== END HUNTER X CHAT REPORT ===");';
+              const replacement = 'const seedReport=buildChatReport(state,strategy,browserMarkets); const reportPadding=Math.max(0,8000-seedReport.length); const reportBase=seedReport.replace("=== END HUNTER X CHAT REPORT ===", "X".repeat(reportPadding) + "\\n=== END HUNTER X CHAT REPORT ===");';
               assert(code.includes(needle), "oversized-report regression hook must remain present");
               testCode = code.replace(needle, replacement);
             }
