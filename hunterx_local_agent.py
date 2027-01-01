@@ -332,6 +332,13 @@ class Engine:
   self.adaptive_market_cache={"at":0,"target":None,"metrics":None}
   self.market_board=[]
   self.market_board_at=0
+  self.busy_reason=None
+  self.market_scan_active=False
+  self.market_scan_started_at=0
+  self.market_scan_completed_at=0
+  self.market_scan_duration_ms=0
+  self.market_scan_error=None
+  self.market_scan_thread=None
   self.active_take_profit_bps=TP_BPS
   self.adaptive_target_reason="Waiting for live market metrics."
   self.session=requests.Session()
@@ -1093,6 +1100,44 @@ class Engine:
   data=sel("0xc04b8d59",["(bytes,address,uint256,uint256,uint256)"],[params])
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
+ def is_liberty_v3_market(self,market):
+  dex=str(market.get("dexId") or "").strip().lower().replace("-","").replace("_","").replace(" ","")
+  return dex in ("libertyswap","libertyswapv3")
+ def start_market_scan_if_due(self):
+  with self.lock:
+   if (self.position or self.busy or self.tx_outcome_uncertain or self.market_scan_active or
+       not (self.router_ok or self.umbra_ok) or time.time()-self.market_board_at<12):
+    return False
+   self.market_scan_active=True
+   self.market_scan_started_at=time.time()
+   self.market_scan_error=None
+   self.busy=True
+   self.busy_reason="ROUTE_SCAN"
+   worker=threading.Thread(target=self._market_scan_worker,name="HUNTERX-route-scan",daemon=True)
+   self.market_scan_thread=worker
+   worker.start()
+   return True
+ def _market_scan_worker(self):
+  started=time.monotonic()
+  error=None
+  try:
+   self.markets()
+  except Exception as exc:
+   error=(str(exc) or type(exc).__name__)[:220]
+   with self.lock:
+    self.last_error=("Market scan: "+error)[:220]
+    self.market_board=[]
+  finally:
+   duration=max(0,int((time.monotonic()-started)*1000))
+   with self.lock:
+    self.market_scan_duration_ms=duration
+    self.market_scan_completed_at=time.time()
+    self.market_scan_error=error
+    self.market_scan_active=False
+    if self.busy_reason=="ROUTE_SCAN":
+     self.busy=False
+     self.busy_reason=None
+    self.last_update=time.time()
  def verified_market_rows(self,target=None):
   self.reset_no_trade_reasons()
   if target is not None and target not in TRADE_TARGETS:
@@ -1102,9 +1147,8 @@ class Engine:
   target_feed={symbol:self.pair_rows(symbol) for symbol in targets}
   if target is None:
    # Regime percentiles measure target-token market activity only.
-   # PLS/PCOCK and PLS/pDAI bridge pools are routing infrastructure, not target demand.
    raw_rows=[]
-   for values in target_feed.values(): raw_rows.extend(values)
+   for values in target_feed.values():raw_rows.extend(values)
    self.update_market_regime(raw_rows)
   pls_prices=[m for m in bridge_feed if Decimal(str(m.get("priceUsd") or "0"))>0]
   if pls_prices:
@@ -1112,18 +1156,20 @@ class Engine:
    self.pls_usd_price=Decimal(str(best_pls["priceUsd"]))
   hubs=("PCOCK","PDAI")
   verified_bridges={name:[] for name in hubs}
-  for bridge in sorted(bridge_feed,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
+  # The local direct verifier supports Liberty V3 only. Other venues stay
+  # discoverable for Umbra and must never be probed against the Liberty factory.
+  liberty_bridges=[m for m in bridge_feed if self.is_liberty_v3_market(m)]
+  for bridge in sorted(liberty_bridges,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:8]:
    hub=bridge.get("quoteSymbol")
-   if hub not in verified_bridges: continue
+   if hub not in verified_bridges:continue
    if bridge["liquidity"]<self.min_liquidity_usd:
     self.record_no_trade_reason("WPLS",hub+"_BRIDGE_LOW_LIQUIDITY")
     continue
    try:
-    fee=self.verify_pool(bridge["pairAddress"],"WPLS",hub)
-    verified_bridges[hub].append((bridge,fee))
+    verified_bridges[hub].append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS",hub)))
    except Exception as exc:
     self.record_route_rejection("WPLS",hub,bridge["pairAddress"],exc)
-  candidates=[]; quote_asset="WPLS"
+  candidates=[];quote_asset="WPLS"
   amount=self.quote_inventory_balance(quote_asset)*self.current_entry_pct()//100
   if amount<=0:
    for symbol in targets:self.record_no_trade_reason(symbol,"NO_WPLS_QUOTE_INVENTORY")
@@ -1132,9 +1178,13 @@ class Engine:
   all_eligible=[]
   for symbol in targets:
    target_rows=[m for m in target_feed[symbol] if self.market_pool_eligible(m)]
-   target_rows=sorted(target_rows,key=lambda x:(x.get("volume5m",Decimal("0")),x.get("liquidity",Decimal("0")),x.get("pressure",Decimal("0.5"))),reverse=True)[:8]
-   all_eligible.extend(target_rows);found_route=False
-   for market in target_rows:
+   target_rows=sorted(target_rows,key=lambda x:(x.get("volume5m",Decimal("0")),
+    x.get("liquidity",Decimal("0")),x.get("pressure",Decimal("0.5"))),reverse=True)[:8]
+   all_eligible.extend(target_rows)
+   # Only quote the three strongest direct Liberty markets for this token.
+   direct_rows=[m for m in target_rows if self.is_liberty_v3_market(m)][:3]
+   found_route=False
+   for market in direct_rows:
     hub=market.get("quoteSymbol")
     if hub=="WPLS":
      try:
@@ -1144,15 +1194,15 @@ class Engine:
       item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":out,"gasEstimate":gas,
        "quoteAsset":"WPLS","inputAmountRaw":amount,"routeName":"WPLS → "+symbol+" · Liberty V3"})
       candidates.append(item);found_route=True
-     except Exception as exc:
-      self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
+     except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
     elif hub in verified_bridges:
      try:target_fee=self.verify_pool(market["pairAddress"],symbol,hub)
      except Exception as exc:
       self.record_route_rejection(symbol,hub,market["pairAddress"],exc);continue
      if not verified_bridges[hub]:
-      self.record_no_trade_reason(symbol,"NO_VERIFIED_WPLS_"+hub+"_BRIDGE");continue
-     for bridge,bridge_fee in verified_bridges[hub][:4]:
+      self.record_no_trade_reason(symbol,"NO_VERIFIED_WPLS_"+hub+"_BRIDGE")
+      continue
+     for bridge,bridge_fee in verified_bridges[hub][:3]:
       route={"tokens":["WPLS",hub,symbol],"fees":[bridge_fee,target_fee],
        "pairs":[bridge["pairAddress"],market["pairAddress"]]}
       try:
@@ -1163,13 +1213,13 @@ class Engine:
        candidates.append(item);found_route=True
       except Exception as exc:
        self.record_route_rejection(symbol,"WPLS via "+hub,market["pairAddress"],exc)
-   if not found_route and not target_rows:
+   if not found_route and not direct_rows and not target_rows:
     self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_PCOCK_OR_PDAI_POOL")
-  # Umbra searches the complete PulseChain venue graph (including split paths).
-  # Only one top-ranked candidate is challenged per market scan to keep API load bounded.
   reserve=int(GAS_RESERVE*(Decimal(10)**18))
   native_available=max(0,self.pls()-reserve)
   if self.umbra_ok and native_available>=amount and all_eligible:
+   # Challenge the strongest currently eligible target; Umbra searches its
+   # complete PulseChain graph and may return a split route.
    market=max(all_eligible,key=lambda x:(x["volume5m"],x["liquidity"],x["pressure"]))
    route={"kind":"umbra","tokens":["PLS",market["target"]],"fees":[],"pairs":[]}
    try:
@@ -1187,8 +1237,7 @@ class Engine:
   return candidates
 
  def markets(self):
-  verified=self.verified_market_rows()
-  grouped={}
+  verified=self.verified_market_rows();grouped={}
   for market in verified:grouped.setdefault(market["target"],[]).append(market)
   selected=[]
   for symbol,options in grouped.items():
@@ -1934,29 +1983,17 @@ class Engine:
   finally:
    with self.lock: self.busy=False; self.last_update=time.time()
  def snapshot(self):
-  scan_market_board=False
-  with self.lock:
-   if (not self.position and not self.busy and not self.tx_outcome_uncertain and (self.router_ok or self.umbra_ok) and
-       time.time()-self.market_board_at>=12):
-    self.busy=True
-    scan_market_board=True
-  if scan_market_board:
-   try:
-    self.markets()
-   except Exception as exc:
-    self.last_error=("Market scan: "+str(exc))[:220]
-    self.market_board=[]
-   finally:
-    with self.lock:
-     self.busy=False
-     self.last_update=time.time()
+  # Market-board refresh runs outside the HTTP request so the dashboard remains
+  # responsive and cannot mistake a concurrent status poll for a new scan.
+  self.start_market_scan_if_due()
   try:
    self.chain_check()
-   balances={symbol:units(self.balance(symbol),self.decimals_for(symbol)) for symbol in ("PCOCK","WPLS","PDAI",*TRADE_TARGETS)}
-   pls=units(self.pls(),18); chain=CHAIN_ID
+   balances={symbol:units(self.balance(symbol),self.decimals_for(symbol))
+    for symbol in ("PCOCK","WPLS","PDAI",*TRADE_TARGETS)}
+   pls=units(self.pls(),18);chain=CHAIN_ID
   except Exception as exc:
-   balances={}; pls=None; chain=None; self.last_error=str(exc)[:220]
-  position_balance_raw=None; position_shortfall_raw=0
+   balances={};pls=None;chain=None;self.last_error=str(exc)[:220]
+  position_balance_raw=None;position_shortfall_raw=0
   if self.position:
    try:
     position_balance_raw=self.balance(self.position["target"])
@@ -1973,61 +2010,62 @@ class Engine:
     self.valuation_error=("Tracked "+self.position["target"]+" position exceeds wallet balance by "+
      units(position_shortfall_raw,self.decimals_for(self.position["target"]))+" tokens. Reconcile before any sale.")
    elif self.position and not self.busy and not self.tx_outcome_uncertain and (self.router_ok or self.umbra_ok):
-    valuation_position=dict(self.position)
-    self.busy=True
+    valuation_position=dict(self.position);self.busy=True;self.busy_reason="POSITION_EXIT_QUOTE"
   if valuation_position:
    try:
-    route,quote,route_name=self.best_exit_route(valuation_position["target"],int(valuation_position["amount_raw"]),valuation_position)
+    route,quote,route_name=self.best_exit_route(valuation_position["target"],
+     int(valuation_position["amount_raw"]),valuation_position)
     with self.lock:
      current=self.position
      if current and current.get("amount_raw")==valuation_position.get("amount_raw") and current.get("cost_raw")==valuation_position.get("cost_raw"):
       self.record_exit_check(valuation_position["target"],quote,int(valuation_position["cost_raw"]))
-      if self.exit_status:
-       self.exit_status["route"]=route
-       self.exit_status["route_name"]=route_name
+      if self.exit_status:self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
       self.valuation_error=None
    except Exception as exc:
-    with self.lock:
-     self.exit_status=None
-     self.valuation_error=str(exc)[:180]
+    with self.lock:self.exit_status=None;self.valuation_error=str(exc)[:180]
    finally:
     with self.lock:
-     self.busy=False
+     self.busy=False;self.busy_reason=None
   with self.lock:
-   return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,"availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),"quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],
-    "gasReserve":str(GAS_RESERVE),"routerVerified":bool(self.router_ok or self.umbra_ok),"routerError":self.router_error,
+   return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,
+    "availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),
+    "quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],"gasReserve":str(GAS_RESERVE),
+    "routerVerified":bool(self.router_ok or self.umbra_ok),"routerError":self.router_error,
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
     "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
-    "autoArmed":self.armed,"autoBusy":self.busy,"position":self.position,"lastTrade":self.last_trade,
-    "lastError":self.last_error,"updatedAt":self.last_update,"events":self.events[:10],
-    "agentVersion":AGENT_VERSION,"startedAt":self.started_at,"lastCycleAt":self.last_update,
-    "rpcUrl":self.rpc_url,"exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
-    "allocationPct":self.current_entry_pct(),"profile":self.profile_snapshot(),"takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
-    "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,"slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,"txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
+    "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
+    "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
+    "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
+    "marketScanError":self.market_scan_error,
+    "position":self.position,"lastTrade":self.last_trade,"lastError":self.last_error,
+    "updatedAt":self.last_update,"events":self.events[:10],"agentVersion":AGENT_VERSION,
+    "startedAt":self.started_at,"lastCycleAt":self.last_update,"rpcUrl":self.rpc_url,
+    "exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
+    "allocationPct":self.current_entry_pct(),"profile":self.profile_snapshot(),
+    "takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
+    "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,
+    "slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,
+    "txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
     "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),
     "positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
-    "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
-    "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
-    "tradeableAssets":list(TRADE_TARGETS),
+    "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"]))
+     if position_balance_raw is not None else "unknown") if self.position else "0",
+    "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,
+    "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
     "marketRegime":dict(self.market_regime),"regimePairHistoryPools":len(self.regime_pair_history),
     "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
-    "currentEntryPct":self.current_entry_pct(),
-    "normalEntryPct":min(self.entry_pct,self.max_deployment_pct),
+    "currentEntryPct":self.current_entry_pct(),"normalEntryPct":min(self.entry_pct,self.max_deployment_pct),
     "lowVolumeEntryPct":LOW_VOLUME_ENTRY_PCT,"lowVolumeRoundTrips":self.low_volume_round_trips,
     "lowVolumeTicket":(self.low_volume_round_trips%5)+1,"aggregateDeploymentCapPct":self.max_deployment_pct,
-    "marketHistoryPools":len(self.history),
-    "marketHistorySamples":sum(len(rows) for rows in self.history.values()),
-    "marketHistorySavedAt":self.history_saved_at,
-    "marketCandidatesCount":len(self.market_board),
+    "marketHistoryPools":len(self.history),"marketHistorySamples":sum(len(rows) for rows in self.history.values()),
+    "marketHistorySavedAt":self.history_saved_at,"marketCandidatesCount":len(self.market_board),
     "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,
     "marketCandidates":self.market_board,"marketScanAt":self.market_board_at,
-    "noTradeReasons":dict(self.no_trade_reasons),
-    "rpcTelemetry":self.rpc_health_snapshot(),
+    "noTradeReasons":dict(self.no_trade_reasons),"rpcTelemetry":self.rpc_health_snapshot(),
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
-
 def main():
  APP_DIR.mkdir(parents=True,exist_ok=True)
  account=load_account()
