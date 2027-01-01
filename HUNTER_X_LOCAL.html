@@ -242,7 +242,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
  </div>
  <main class="shell">
   <section class="mission">
-   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Compound in PLS.</h2><p>Scan PCOCK, PNS, DEX, LEND and HEX for live volume. All new trades use verified direct WPLS quote pools. Native PLS is wrapped only for the required trade amount, while 250,000 PLS stays protected for gas.</p></div>
+   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Compound in PLS.</h2><p>Scan PCOCK, PNS, DEX, LEND and HEX for live volume. All new trades use WPLS-quoted routes: direct when available, or through a verified WPLS → PCOCK → target path. Native PLS is wrapped only for the required trade amount, while 250,000 PLS stays protected for gas.</p></div>
    <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
   </section>
   <section class="section cockpit-hero" id="cockpitHero">
@@ -518,7 +518,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="profit-ladder">
       <b>One-position rinse / repeat rule</b>
       <div class="ladder-row"><span>Entry</span><strong>90% PCOCK per trade</strong><span>Exit</span><strong>Live adjustable target</strong></div>
-      <div class="tiny">Buy the strongest qualified PCOCK, PNS, DEX, LEND or HEX direct WPLS market using 5m volume, upward movement and buy pressure. Native PLS above the protected reserve is wrapped only as required to fund a WPLS ticket. Hold the tracked lot until the fresh on-chain sell quote, after slippage and gas, clears the selected profit target. Sell the full tracked lot, return WPLS to the shared quote inventory, then select the next leader. No stop-loss is used.</div>
+      <div class="tiny">Buy the strongest qualified PCOCK, PNS, DEX, LEND or HEX on direct WPLS or verified two-hop routes, ranked by 5m volume, upward movement and buy pressure. Native PLS above the protected reserve is wrapped only as required to fund a WPLS ticket. Hold the tracked lot until the fresh on-chain sell quote, after slippage and gas, clears the selected profit target. Sell the full tracked lot, return WPLS to the shared quote inventory, then select the next leader. No stop-loss is used.</div>
      </div>
      <div class="auto-actions">
       <button class="btn primary" id="saveStrategyBtn" type="button">Save signer profile</button>
