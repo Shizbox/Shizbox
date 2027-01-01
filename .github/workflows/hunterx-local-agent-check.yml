@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.10.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.10.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -125,6 +125,8 @@ jobs:
               "report must include an exact self-reported character count");
             assert(report.includes("SESSION start="), "run timing and data freshness must be present");
             assert(report.includes("historyPools=4 historySamples=120"), "saved local market-history sample counts must be present");
+            assert(report.includes("REGIME mode="), "automatic regime must appear in report");
+            assert(report.includes("targets=PCOCK,PNS,DEX,LEND,HEX"), "all five quote-aware assets must appear");
             assert(report.includes("gasReady=false"), "quoted P/L must be clearly identified as pre-gas");
             assert(report.endsWith("=== END HUNTER X CHAT REPORT ==="), "report end marker must be the final line");
             assert(report.includes("SIGNER_CANDIDATES="), "signer route evidence must be present");
@@ -182,6 +184,25 @@ jobs:
           assert h.RECOVERY_PROFIT_BPS == 10050
           assert h.AGENT_VERSION == "1.10.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
+          assert h.quote_asset_for_target("PCOCK") == "WPLS"
+          assert h.quote_asset_for_target("PNS") == "PCOCK"
+          assert h.quote_asset_for_target("DEX") == "PCOCK"
+          regime = object.__new__(h.Engine)
+          regime.entry_pct = 90
+          regime.max_deployment_pct = 90
+          regime.market_regime = {"mode":"CALIBRATING"}
+          assert regime.current_entry_pct() == 0
+          regime.market_regime = {"mode":"NORMAL"}
+          assert regime.current_entry_pct() == 90
+          regime.market_regime = {"mode":"LOW_VOLUME"}
+          assert regime.current_entry_pct() == 18
+          assert h.LOW_VOLUME_SWITCH_STREAK == 3
+          assert h.LOW_VOLUME_MIN_SAMPLES == 20
+          assert h.LOW_VOLUME_HISTORY_SECONDS == 21600
+          assert h.LOW_VOLUME_ENTRY_PCT == 18
+          assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10050
+          assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10100
+
           # Multi-factor market score and rolling local history persistence.
           sample_score, sample_parts = h.market_intelligence_score({
               "volume5m": 80, "turnover": __import__("decimal").Decimal("0.004"),
