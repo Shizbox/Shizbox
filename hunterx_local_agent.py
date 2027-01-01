@@ -1537,79 +1537,104 @@ class Engine:
      self.thread=threading.Thread(target=self.loop,daemon=True);thread=self.thread
     thread.start()
  def best_exit_route(self,target,amount,fallback_position=None):
-  quote_asset=(fallback_position or self.position or {}).get("quote_asset",quote_asset_for_target(target))
-  feed_errors=[]; candidates=[]
-  try: rows=self.pair_rows(target)
-  except Exception as exc: rows=[]; feed_errors.append("target pools: "+str(exc)[:100])
+  position=fallback_position or self.position or {}
+  quote_asset=position.get("quote_asset",quote_asset_for_target(target))
+  feed_errors=[];candidates=[]
   if quote_asset=="WPLS":
-   if target=="PCOCK":
-    for market in rows:
-     if market.get("quoteSymbol")!="WPLS": continue
-     try:
-      fee=self.verify_pool(market["pairAddress"],"PCOCK","WPLS")
-      route={"tokens":["PCOCK","WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
+   try:rows=self.pair_rows(target)
+   except Exception as exc:rows=[];feed_errors.append("target pools: "+str(exc)[:100])
+   try:bridge_rows=self.pair_rows("WPLS")
+   except Exception as exc:bridge_rows=[];feed_errors.append("WPLS hub pools: "+str(exc)[:100])
+   verified_bridges={"PCOCK":[],"PDAI":[]}
+   for bridge in sorted(bridge_rows,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
+    hub=bridge.get("quoteSymbol")
+    if hub not in verified_bridges or bridge["liquidity"]<self.min_liquidity_usd:continue
+    try:verified_bridges[hub].append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS",hub)))
+    except Exception as exc:self.record_route_rejection("WPLS",hub,bridge["pairAddress"],exc)
+   for market in rows:
+    try:
+     hub=market.get("quoteSymbol")
+     if hub=="WPLS":
+      fee=self.verify_pool(market["pairAddress"],target,"WPLS")
+      route={"tokens":[target,"WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
       out,gas=self.quote_route(route,amount)
-      candidates.append((int(out),int(gas),route,"PCOCK → WPLS"))
-     except Exception as exc:self.record_route_rejection("PCOCK","WPLS",market["pairAddress"],exc)
-   else:
-    try: bridge_rows=self.pair_rows("WPLS")
-    except Exception as exc: bridge_rows=[]; feed_errors.append("WPLS/PCOCK bridge pools: "+str(exc)[:100])
-    bridges=[]
-    for bridge in sorted(bridge_rows,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
-     if bridge["liquidity"]<self.min_liquidity_usd: continue
-     try: bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
-     except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
-    for market in rows:
-     try:
-      if market.get("quoteSymbol")=="WPLS":
-       fee=self.verify_pool(market["pairAddress"],target,"WPLS")
-       route={"tokens":[target,"WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
+      gas_quote=self.gas_cost_in_quote("WPLS",gas)
+      if gas_quote:
+       candidates.append({"route":route,"out":int(out),"gas":int(gas),
+        "name":target+" → WPLS · Liberty V3","netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+     elif hub in verified_bridges:
+      target_fee=self.verify_pool(market["pairAddress"],target,hub)
+      for bridge,bridge_fee in verified_bridges[hub][:4]:
+       route={"tokens":[target,hub,"WPLS"],"fees":[target_fee,bridge_fee],
+        "pairs":[market["pairAddress"],bridge["pairAddress"]]}
        out,gas=self.quote_route(route,amount)
-       candidates.append((int(out),int(gas),route,target+" → WPLS"))
-      elif market.get("quoteSymbol")=="PCOCK":
-       target_fee=self.verify_pool(market["pairAddress"],target,"PCOCK")
-       for bridge,bridge_fee in bridges:
-        route={"tokens":[target,"PCOCK","WPLS"],"fees":[target_fee,bridge_fee],
-         "pairs":[market["pairAddress"],bridge["pairAddress"]]}
-        out,gas=self.quote_route(route,amount)
-        candidates.append((int(out),int(gas),route,target+" → PCOCK → WPLS"))
-     except Exception as exc:self.record_route_rejection(target,market.get("quoteSymbol"),market["pairAddress"],exc)
+       gas_quote=self.gas_cost_in_quote("WPLS",gas)
+       if gas_quote:
+        candidates.append({"route":route,"out":int(out),"gas":int(gas),
+         "name":target+" → "+hub+" → WPLS · Liberty V3",
+         "netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+    except Exception as exc:
+     self.record_route_rejection(target,market.get("quoteSymbol"),market.get("pairAddress"),exc)
+   if self.umbra_ok:
+    try:
+     route={"kind":"umbra","tokens":[target,"PLS"],"fees":[],"pairs":[]}
+     out,gas=self.quote_route(route,amount)
+     gas_quote=self.gas_cost_in_quote("WPLS",gas)
+     if gas_quote:
+      venues=list((self.umbra.last_quote or {}).get("venues") or [])
+      candidates.append({"route":route,"out":int(out),"gas":int(gas),
+       "name":target+" → PLS · Umbra "+("/".join(venues) if venues else "multi-DEX"),
+       "netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+    except Exception as exc:
+     self.log_rejection_once("UMBRA_EXIT:"+target+":"+str(type(exc).__name__),
+      "Umbra exit quote unavailable for "+target+" · "+str(exc)[:100],interval=60)
+   chosen=choose_route_candidate(candidates,self.pls_usd_price,net_field="netOutRaw")
+   if chosen is not None:
+    self.current_exit_gas_estimate=int(chosen["gas"])
+    self.current_exit_spender=UMBRA_ROUTER if chosen["route"].get("kind")=="umbra" else ROUTER
+    return chosen["route"],int(chosen["out"]),chosen["name"]
   else:
-   # Legacy positions that were entered with PCOCK retain their old quote route.
-   try: bridge_rows=self.pair_rows("WPLS")
-   except Exception as exc: bridge_rows=[]; feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
+   # Preserve original PCOCK-denominated positions without silently re-denominating them.
+   try:rows=self.pair_rows(target)
+   except Exception as exc:rows=[];feed_errors.append("target pools: "+str(exc)[:100])
+   try:bridge_rows=self.pair_rows("WPLS")
+   except Exception as exc:bridge_rows=[];feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
    bridges=[]
    for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]:
-    if bridge.get("liquidity",0)<self.min_liquidity_usd: continue
-    try: bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
+    if bridge.get("quoteSymbol")!="PCOCK" or bridge["liquidity"]<self.min_liquidity_usd:continue
+    try:bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
     except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
    for market in rows:
     try:
-     if market["quoteSymbol"]=="PCOCK":
+     if market.get("quoteSymbol")=="PCOCK":
       fee=self.verify_pool(market["pairAddress"],target,"PCOCK")
       route={"tokens":[target,"PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
       out,gas=self.quote_route(route,amount)
-      candidates.append((int(out),int(gas),route,target+" → PCOCK"))
-     elif market["quoteSymbol"]=="WPLS":
+      candidates.append({"route":route,"out":int(out),"gas":int(gas),"name":target+" → PCOCK","netOutRaw":int(out)})
+     elif market.get("quoteSymbol")=="WPLS":
       target_fee=self.verify_pool(market["pairAddress"],target,"WPLS")
       for bridge,bridge_fee in bridges:
        route={"tokens":[target,"WPLS","PCOCK"],"fees":[target_fee,bridge_fee],
         "pairs":[market["pairAddress"],bridge["pairAddress"]]}
        out,gas=self.quote_route(route,amount)
-       candidates.append((int(out),int(gas),route,target+" → WPLS → PCOCK"))
-    except Exception as exc:self.record_route_rejection(target,market.get("quoteSymbol"),market["pairAddress"],exc)
-  if candidates:
-   out,gas,route,name=max(candidates,key=lambda x:x[0])
-   self.current_exit_gas_estimate=gas
-   return route,out,name
+       candidates.append({"route":route,"out":int(out),"gas":int(gas),
+        "name":target+" → WPLS → PCOCK","netOutRaw":int(out)})
+    except Exception as exc:
+     self.record_route_rejection(target,market.get("quoteSymbol"),market.get("pairAddress"),exc)
+   if candidates:
+    chosen=max(candidates,key=lambda x:int(x["netOutRaw"]))
+    self.current_exit_gas_estimate=int(chosen["gas"]);self.current_exit_spender=ROUTER
+    return chosen["route"],int(chosen["out"]),chosen["name"]
   if fallback_position:
    saved=self.reverse_route(self.route_for_position(fallback_position))
    self.verify_route(saved)
    out,gas=self.quote_route(saved,amount)
    self.current_exit_gas_estimate=int(gas)
-   self.log("No new alternative exit pool qualified for "+target+"; using the saved reverse route after fresh pool verification and Quoter output. "+("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
+   self.current_exit_spender=UMBRA_ROUTER if saved.get("kind")=="umbra" else ROUTER
+   self.log("No new alternative exit route qualified for "+target+"; using saved reverse route after fresh verification and quote. "+
+    ("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
-  raise RuntimeError("No fresh canonical Liberty V3 exit route is available for "+target+" in quote asset "+quote_asset+".")
+  raise RuntimeError("No fresh executable exit route is available for "+target+" in quote asset "+quote_asset+".")
  def adaptive_exit_target(self,target):
   now=time.time()
   cached=self.adaptive_market_cache
@@ -1691,7 +1716,7 @@ class Engine:
   slip_net=int(quote)*(10000-self.slippage_bps)//10000
   amount=int(position.get("amount_raw",0))
   entry_gas_quote=self.ensure_entry_gas_basis(position)
-  try: approval_gas=self.approval_gas_estimate(target,amount)
+  try: approval_gas=self.approval_gas_estimate(target,amount,getattr(self,"current_exit_spender",ROUTER))
   except Exception: approval_gas=0
   try:
    prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
@@ -1727,6 +1752,7 @@ class Engine:
    "entry_gas_quote":units(int(entry_gas_quote),self.decimals_for(quote_asset)) if entry_gas_quote is not None else "unavailable",
    "net_after_gas_quote":units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
    "required_quote":units(threshold,self.decimals_for(quote_asset)),
+   "required_quote_raw":str(int(threshold)),
    "estimated_profit_quote":units(profit,self.decimals_for(quote_asset)) if profit is not None else "unavailable",
    "estimated_net_pct":format(pct,".3f") if gas_ready else "unavailable",
    "gas_conversion_ready":gas_ready,"eligible":eligible,"updatedAt":time.time(),
@@ -1752,77 +1778,97 @@ class Engine:
     "good" if eligible else "info")
   return net_after_exit_gas,threshold
  def manage_exit(self):
-  p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
+  p=self.position;target=p["target"];amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
   quote_asset=p.get("quote_asset","PCOCK")
-  if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
+  if self.balance(target)<amount:raise RuntimeError("Tracked target balance is below the saved position.")
   exit_route,quote,route_name=self.best_exit_route(target,amount,p)
-  net_quote,threshold=self.record_exit_check(target,quote,cost)
-  if not (self.exit_status or {}).get("eligible"): return
-  self.operation_gas_cost_pls_raw=0
-  self.exit_approval_gas_pls_raw=0
-  self.approve_exact(target,amount)
-  self.exit_approval_gas_pls_raw=int(self.operation_gas_cost_pls_raw)
-  if not self.armed: return
+  self.record_exit_check(target,quote,cost)
+  if not (self.exit_status or {}).get("eligible"):return
+  self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
+  native_output=exit_route.get("kind")=="umbra" and exit_route["tokens"][-1]=="PLS"
+  before_quote=self.pls() if native_output else self.balance(quote_asset)
+  before_target=self.balance(target)
+  approved_spender=self.current_exit_spender
+  self.approve_exact(target,amount,approved_spender)
+  if not self.armed:return
   fresh_route,fresh,route_name=self.best_exit_route(target,amount,p)
-  net_quote,threshold=self.record_exit_check(target,fresh,cost)
-  if not (self.exit_status or {}).get("eligible"): return
+  if self.current_exit_spender.lower()!=approved_spender.lower():
+   self.approve_exact(target,amount,self.current_exit_spender)
+  self.exit_approval_gas_pls_raw=int(self.operation_gas_cost_pls_raw)
+  self.record_exit_check(target,fresh,cost)
+  if not (self.exit_status or {}).get("eligible"):return
   exit_gas_quote=int(self.exit_status.get("estimated_exit_gas_quote_raw",0) or 0)
   prep_gas_quote=int(self.exit_status.get("exit_prep_gas_quote_raw",0) or 0)
-  min_out=threshold+exit_gas_quote+prep_gas_quote
-  before_quote=self.balance(quote_asset); before_target=self.balance(target)
-  reason=(self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")
-  tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+reason)
-  received=self.balance(quote_asset)-before_quote; sold=before_target-self.balance(target)
+  min_out=threshold=int(self.exit_status.get("required_quote_raw",0) or 0)
+  if min_out<=0:
+   # Backward-compatible conversion for old snapshots which did not retain raw threshold.
+   min_out=int(Decimal(str(self.exit_status.get("required_quote","0")))*(Decimal(10)**self.decimals_for(quote_asset)))
+  min_out+=exit_gas_quote+prep_gas_quote
+  native_output=fresh_route.get("kind")=="umbra" and fresh_route["tokens"][-1]=="PLS"
+  if native_output and not (self.pls()>=int(GAS_RESERVE*(Decimal(10)**18))):
+   raise RuntimeError("Native PLS exit blocked: protected gas reserve check failed.")
+  tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")))
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
+  received=(self.pls()-before_quote+actual_exit_gas_pls if native_output
+   else self.balance(quote_asset)-before_quote)
+  sold=before_target-self.balance(target)
   actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
   entry_gas_quote=self.ensure_entry_gas_basis(p)
-  if received<min_out or sold<amount: raise RuntimeError("Sell confirmed but configured quote output/full quantity was not verified.")
-  if actual_exit_gas_quote is None or entry_gas_quote is None:
-   net_profit=None
-  else:
-   net_profit=received-cost-int(actual_exit_gas_quote)-int(entry_gas_quote)
+  if received<min_out or sold<amount:
+   raise RuntimeError("Sell confirmed but configured quote output/full quantity was not verified.")
+  net_profit=(received-cost-int(actual_exit_gas_quote)-int(entry_gas_quote)
+   if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
   gross_profit=received-cost
   self.last_trade={"side":"SELL","target":target,"quote_asset":quote_asset,"tx":tx,
+   "settlement_asset":"PLS" if native_output else quote_asset,
    "received_quote":units(received,self.decimals_for(quote_asset)),
    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
    "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route}
   if p.get("entry_regime")=="LOW_VOLUME":
-   self.low_volume_round_trips+=1; self.persist_market_regime(force=True)
-  self.position=None; self.save_position(); self.last_trade_at=time.time()
-  self.exit_status=None; self.exit_approval_gas_pls_raw=0
+   self.low_volume_round_trips+=1;self.persist_market_regime(force=True)
+  self.position=None;self.save_position();self.last_trade_at=time.time()
+  self.exit_status=None;self.exit_approval_gas_pls_raw=0
   self.log("Sold full "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
-   " · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
-   " · realized net after converted PLS gas "+(units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
+   " equivalent · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
+   " · realized net after converted PLS gas "+
+   (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
    " · next sequential ticket "+str((self.low_volume_round_trips%5)+1)+"/5.","good")
  def cashout(self):
   with self.lock:
-   if self.tx_outcome_uncertain: raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
-   if self.busy: raise RuntimeError("Trading cycle is currently busy. Retry Cash out when it finishes.")
-   if not self.position: raise RuntimeError("There is no tracked open position to cash out.")
-   self.armed=False; self.stop_event.set(); self.busy=True; p=dict(self.position)
+   if self.tx_outcome_uncertain:raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
+   if self.busy:raise RuntimeError("Trading cycle is currently busy. Retry Cash out when it finishes.")
+   if not self.position:raise RuntimeError("There is no tracked open position to cash out.")
+   self.armed=False;self.stop_event.set();self.busy=True;p=dict(self.position)
   try:
-   if not self.verify_deployments(): raise RuntimeError("Cash out blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
-   self.chain_check()
-   target=p["target"]; quote_asset=p.get("quote_asset","PCOCK")
-   amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
-   if self.balance(target)<amount: raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
+   liberty_ok=self.verify_deployments();umbra_ok=self.verify_umbra_deployment()
+   if not (liberty_ok or umbra_ok):raise RuntimeError("Cash out blocked: no verified direct or Umbra router is available.")
+   self.chain_check();target=p["target"];quote_asset=p.get("quote_asset","PCOCK")
+   amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
+   if self.balance(target)<amount:raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
    exit_route,initial_quote,route_name=self.best_exit_route(target,amount,p)
-   self.log("MANUAL CASH OUT · "+target+" · receive asset "+quote_asset+
-    " · initial quote "+units(initial_quote,self.decimals_for(quote_asset))+" "+quote_asset+
-    " · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot paused.","warn")
-   self.operation_gas_cost_pls_raw=0
-   self.exit_approval_gas_pls_raw=0
-   self.approve_exact(target,amount)
-   exit_approval_gas=int(self.operation_gas_cost_pls_raw)
+   native_output=exit_route.get("kind")=="umbra" and exit_route["tokens"][-1]=="PLS"
+   before_quote=self.pls() if native_output else self.balance(quote_asset)
+   before_target=self.balance(target)
+   self.log("MANUAL CASH OUT · "+target+" · return accounting "+quote_asset+
+    " (PLS and WPLS are 1:1) · initial quote "+units(initial_quote,self.decimals_for(quote_asset))+" "+
+    quote_asset+" · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot paused.","warn")
+   self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
+   approved_spender=self.current_exit_spender;self.approve_exact(target,amount,approved_spender)
    exit_route,fresh_quote,route_name=self.best_exit_route(target,amount,p)
+   if self.current_exit_spender.lower()!=approved_spender.lower():
+    self.approve_exact(target,amount,self.current_exit_spender)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
-   if min_out<=0: raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
-   before_quote=self.balance(quote_asset); before_target=self.balance(target)
+   if min_out<=0:raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
+   native_output=exit_route.get("kind")=="umbra" and exit_route["tokens"][-1]=="PLS"
+   if native_output and self.pls()<int(GAS_RESERVE*(Decimal(10)**18)):
+    raise RuntimeError("Native PLS cash out blocked: protected reserve check failed.")
    tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT "+target+" → "+quote_asset+" via "+route_name)
-   received=self.balance(quote_asset)-before_quote; sold=before_target-self.balance(target)
    actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
+   received=(self.pls()-before_quote+actual_exit_gas_pls if native_output
+    else self.balance(quote_asset)-before_quote)
+   sold=before_target-self.balance(target)
    actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
    entry_gas_quote=self.ensure_entry_gas_basis(p)
    if received<min_out or sold<amount:
@@ -1831,30 +1877,31 @@ class Engine:
    net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
     if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
    self.last_trade={"side":"CASH_OUT","target":target,"quote_asset":quote_asset,"tx":tx,
+    "settlement_asset":"PLS" if native_output else quote_asset,
     "received_quote":units(received,self.decimals_for(quote_asset)),
     "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
     "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
     "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
     "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route}
-   if p.get("entry_regime")=="LOW_VOLUME":
-    self.low_volume_round_trips+=1; self.persist_market_regime()
+   if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime()
    with self.lock:
-    self.position=None; self.save_position(); self.last_trade_at=time.time()
+    self.position=None;self.save_position();self.last_trade_at=time.time()
     self.exit_status={"target":target,"quote_asset":quote_asset,
      "quoted_quote":units(fresh_quote,self.decimals_for(quote_asset)),
      "slippage_adjusted_quote":units(min_out,self.decimals_for(quote_asset)),
      "estimated_profit_quote":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
      "estimated_net_pct":format((Decimal(net_profit)/Decimal(cost)*100),".3f") if net_profit is not None else "unavailable",
      "gas_conversion_ready":net_profit is not None,"eligible":True,"manual":True,
-     "updatedAt":time.time(),"route":exit_route,"route_name":route_name}
-   self.log("MANUAL CASH OUT confirmed · "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
-    " · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
-    " · realized net after converted PLS gas "+(units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
+     "settlement_asset":"PLS" if native_output else quote_asset,"updatedAt":time.time(),
+     "route":exit_route,"route_name":route_name}
+   self.log("MANUAL CASH OUT confirmed · "+target+" · received "+units(received,self.decimals_for(quote_asset))+
+    " "+quote_asset+" equivalent · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+
+    quote_asset+" · realized net after converted PLS gas "+
+    (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
     " · autopilot remains OFF.","good")
    return tx
   finally:
-   with self.lock:
-    self.busy=False; self.last_update=time.time()
+   with self.lock:self.busy=False;self.last_update=time.time()
  def reconcile_partial_sale(self):
   """Reconcile only a user-confirmed partial disposal; sale proceeds remain unknown."""
   with self.lock:
