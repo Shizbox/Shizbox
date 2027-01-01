@@ -183,6 +183,8 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 .intel-rows-head,.intel-row{display:grid;grid-template-columns:42px minmax(120px,1fr) minmax(100px,.8fr) 82px;gap:10px;align-items:center}
 .intel-rows-head{padding:7px 9px 5px;color:#78928d;font-size:6px;font-weight:950;letter-spacing:.16em}
 .intel-rows-head span:nth-child(3){text-align:right}
+.intel-weights{display:flex;gap:6px;flex-wrap:wrap;padding:0 9px 8px;color:#78968e;font-size:6px;letter-spacing:.13em;font-weight:950}
+.intel-weights span{padding:4px 6px;border:1px solid #28433e;border-radius:5px;background:#0b1a1c}
 .intel-rows{display:grid;gap:5px}
 .intel-row{padding:7px 9px;border:1px solid #203734;border-radius:9px;background:#091417b9;transition:border-color .25s,background .25s}
 .intel-row.leader{border-color:#668b4d;background:linear-gradient(95deg,#203126a8,#0c1b1c)}
@@ -260,6 +262,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       </div>
      </div>
      <div class="intel-rows-head"><span>LIVE RANK</span><span>ASSET / VERIFIED ROUTE</span><span>INTELLIGENCE SCORE</span><span>STATUS</span></div>
+     <div class="intel-weights"><span>VOLUME 30%</span><span>TURNOVER 24%</span><span>TREND 22%</span><span>BUY FLOW 14%</span><span>TXNS 6%</span><span>DEPTH 4%</span></div>
      <div class="intel-rows" id="intelRows"><div class="intel-empty">Waiting for the local signer to quote eligible routes. No token is selected.</div></div>
      <div class="intel-foot"><span>Rolling 30-minute market history · adaptive multi-horizon scoring</span><span id="intelUpdated">Awaiting first market scan</span></div>
     </section>
