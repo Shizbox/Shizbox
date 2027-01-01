@@ -1592,9 +1592,9 @@ class Engine:
   quote_asset=position.get("quote_asset",quote_asset_for_target(target))
   feed_errors=[];candidates=[]
   if quote_asset=="WPLS":
-   try:rows=self.pair_rows(target)
+   try:rows=[m for m in self.pair_rows(target) if self.is_liberty_v3_market(m)]
    except Exception as exc:rows=[];feed_errors.append("target pools: "+str(exc)[:100])
-   try:bridge_rows=self.pair_rows("WPLS")
+   try:bridge_rows=[m for m in self.pair_rows("WPLS") if self.is_liberty_v3_market(m)]
    except Exception as exc:bridge_rows=[];feed_errors.append("WPLS hub pools: "+str(exc)[:100])
    verified_bridges={"PCOCK":[],"PDAI":[]}
    for bridge in sorted(bridge_rows,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
@@ -1649,9 +1649,9 @@ class Engine:
     return chosen["route"],int(chosen["out"]),chosen["name"]
   else:
    # Preserve original PCOCK-denominated positions without silently re-denominating them.
-   try:rows=self.pair_rows(target)
+   try:rows=[m for m in self.pair_rows(target) if self.is_liberty_v3_market(m)]
    except Exception as exc:rows=[];feed_errors.append("target pools: "+str(exc)[:100])
-   try:bridge_rows=self.pair_rows("WPLS")
+   try:bridge_rows=[m for m in self.pair_rows("WPLS") if self.is_liberty_v3_market(m)]
    except Exception as exc:bridge_rows=[];feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
    bridges=[]
    for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]:
