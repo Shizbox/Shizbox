@@ -48,7 +48,7 @@ jobs:
           const start = source.indexOf("function buildChatReport(s,profile,browserMarkets){");
           const end = source.indexOf("\nfunction loadMarketHistory()", start);
           assert(start >= 0 && end > start, "chat report and copy functions must be extractable");
-          const code = source.slice(start, end) + "\nglobalThis.copyReport = copySnapshot;";
+          const code = source.slice(start, end) + "\nglobalThis.copyReport = copySnapshot; globalThis.buildReport = buildChatReport;";
           const makeElements = () => ({
             snapshotBtn: { textContent: "Copy chat report", disabled: false },
             snapshotFallbackWrap: { style: { display: "none" } },
@@ -112,8 +112,19 @@ jobs:
             assert(report.includes("3260.9639"));
             assert(report.includes("EXIT ceiling=+1.50% active=+1.50%"), "basis points must display as profit percent, not gross percentage");
             assert(report.length <= 7200, "chat report must fit the configured paste limit");
+            const lengthMatch = report.match(/REPORT_CHARS=(\d+)$/);
+            assert(lengthMatch && Number(lengthMatch[1]) === report.length,
+              "report must include an exact self-reported character count");
             assert(report.includes("SESSION start="), "run timing and data freshness must be present");
             assert(report.includes("SIGNER_CANDIDATES="), "signer route evidence must be present");
+            const positionReport = context.buildReport({...state, position: {
+              target: "DEX", amount_raw: "123000", cost_raw: "456000",
+              opened_at: Date.now(), entry_tx: "0xentry",
+              route: { tokens: ["PCOCK", "WPLS", "DEX"], fees: [500, 3000], pairs: ["bridge-pool", "dex-pool"] }
+            }, exitStatus: {}}, profile, []);
+            assert(positionReport.includes("route=PCOCK>WPLS>DEX fees=500,3000 pools=bridge-pool,dex-pool"),
+              "open position must retain reproducible route path, fees and pool IDs");
+            assert(positionReport.includes("entryTx=0xentry"), "open position must include entry transaction hash");
             assert(!report.includes("DRIVER INTERFACE") && !report.includes("<html"),
               "the report must not contain webpage text or markup");
             assert.strictEqual(elements.snapshotBtn.disabled, false, "button must re-enable");
