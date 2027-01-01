@@ -1319,6 +1319,7 @@ function renderAutoPanel(){
   if(x)lines.push("Latest estimate: "+(netValue===null?"net quote unavailable":fmtQty(netValue,4)+" "+quoteAsset)+" · estimated net P/L "+(profit===null?"unavailable":fmtQty(profit,4)+" "+quoteAsset)+" ("+(pct===null?"n/a":pct.toFixed(3)+"%")+")");
   else lines.push("LIVE QUOTE: no successful full reverse-route Quoter valuation reported yet.");
   if(x)lines.push("Gas: entry "+String(x.entry_gas_quote||"unavailable")+" "+quoteAsset+" · exit estimate "+String(x.estimated_exit_gas_quote||"unavailable")+" "+quoteAsset+" · PLS gas reserve untouched.");
+  if(x&&x.peak_net_return_bps!==undefined&&x.peak_net_return_bps!==null)lines.push("Profit trail: net peak +"+(Number(x.peak_net_return_bps)/100).toFixed(2)+"% · 1.00% giveback trigger after +3.00% peak · "+(x.trailing_profit_triggered?"TRIGGERED":"watching")+" · +1.50% net lock floor.");
   if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
   if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · proceeds return to "+quoteAsset+".");
   if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
@@ -2146,7 +2147,9 @@ function buildChatReport(s,profile,browserMarkets){
    " netAfterGas="+clean(x.net_after_gas_quote,34)+
    " required="+clean(x.required_quote,34)+
    " estProfit="+clean(x.estimated_profit_quote,28)+" "+clean(x.quote_asset||quoteAsset,8)+
-   " netPct="+clean(x.estimated_net_pct,16)+"% gasReady="+clean(x.gas_conversion_ready,8)+" type="+clean(x.quote_type,72)+
+   " netPct="+clean(x.estimated_net_pct,16)+"% gasReady="+clean(x.gas_conversion_ready,8)+
+   " peakNetReturnBps="+clean(x.peak_net_return_bps,12)+" trailingProfitTriggered="+!!x.trailing_profit_triggered+
+   " exitReason="+clean(x.exit_reason,48)+" type="+clean(x.quote_type,72)+
    " route="+clean(x.route_name,60)+" path="+clean(exitTokens,45)+
    " fees="+clean(exitFees,25)+" pools="+clean(exitPools,120):"none"),
   "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
