@@ -1,4 +1,4 @@
-# HUNTER X 1.10.0 — Five-Asset Adaptive Market Engine
+# HUNTER X 1.11.0 — PLS/WPLS Universal-Quote Adaptive Market Engine
 
 **Status: draft feature branch; validation required. Do not treat this build as proven profitable or production-ready.** The implementation is staged for review and CI. No live transaction or wallet operation was performed while preparing this branch.
 
@@ -8,13 +8,13 @@ HUNTER X can evaluate five trade targets with quote-asset-aware accounting:
 
 | Trade target | Entry asset spent | Exit proceeds returned |
 |---|---|---|
-| PCOCK | WPLS | WPLS |
-| PNS | PCOCK | PCOCK |
-| DEX | PCOCK | PCOCK |
-| LEND | PCOCK | PCOCK |
-| HEX | PCOCK | PCOCK |
+| PCOCK | WPLS (wrapped from native PLS when needed) | WPLS |
+| PNS | WPLS (wrapped from native PLS when needed) | WPLS |
+| DEX | WPLS (wrapped from native PLS when needed) | WPLS |
+| LEND | WPLS (wrapped from native PLS when needed) | WPLS |
+| HEX | WPLS (wrapped from native PLS when needed) | WPLS |
 
-PCOCK remains the quote asset for the four existing target-token lanes, but it is now also a tradable target through the verified WPLS/PCOCK LibertySwap V3 pool. Native PLS is never trade principal. WPLS is a separate ERC-20 inventory asset; the launcher does not wrap or spend the protected native PLS gas reserve automatically.
+WPLS is the single quote asset for all five trade targets. Native PLS above the protected 250,000 PLS reserve is counted as quote inventory at the 1:1 WPLS wrapping ratio. Before an entry, the signer wraps only the shortfall needed for that exact ticket, verifies the WPLS balance, and includes wrap gas in the round-trip cost model. The transaction sender verifies that wrap value plus gas leaves the protected reserve untouched. Returned sale proceeds stay in WPLS as the common quote inventory. No automatic unwrapping is performed.
 
 Legacy position files without a `quote_asset` field are interpreted as PCOCK-quoted positions. Their saved quantity, entry cost, route, timestamp, transaction hash and recovery state are retained. A PCOCK target position must explicitly be WPLS-quoted.
 
@@ -59,9 +59,9 @@ The compact ChatGPT report identifies the quote asset, regime state, sample coun
 Run `START_HUNTER_X_LOCAL.bat` on Windows. The launcher pins the backend and dashboard source versions, checks for Python 3.14, installs the requirements, and starts the local signer. Enter the wallet key only into the local terminal's hidden prompt. It is not sent to GitHub or ChatGPT.
 
 The user must separately hold:
-- PCOCK for PNS, DEX, LEND and HEX opportunities.
-- WPLS for PCOCK opportunities.
-- Native PLS for gas, keeping at least the protected reserve.
+- Native PLS above the protected reserve as the common trading inventory; the signer wraps only each required ticket into WPLS.
+- Existing saved PCOCK-quoted positions retain their original quote accounting and verified reverse route until closed.
+- At least 250,000 native PLS must remain untouched for gas.
 
 Do not send private keys, recovery phrases or API credentials to chat, commit them to the repository, or put them in browser code.
 
