@@ -2347,19 +2347,21 @@ class Engine:
     current=self.position
     same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
      current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
-    if same_position and not self.cashout_requested:
-     if quote_is_measured:
-      current["exit_quote_kind"]=route.get("kind","liberty_v3")
-      self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=True)
+    should_value=bool(same_position and not self.cashout_requested)
+    if should_value and not quote_is_measured:
+     current["exit_quote_kind"]="pulsex_v2"
+   if should_value:
+    # Do not hold the engine lock across gas conversions or adaptive market reads.
+    self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=quote_is_measured)
+    with self.lock:
+     current=self.position
+     same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
+      current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
+     if same_position and not self.cashout_requested:
       if self.exit_status:
        self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
-      self.valuation_error=None
-     else:
-      current["exit_quote_kind"]="pulsex_v2"
-      self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=False)
-      if self.exit_status:
-       self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
-      self.valuation_error="PulseX v2 sell output is not yet tax-measured because its exact router allowance is not confirmed. Cash Out will approve the exact amount and simulate before signing."
+      self.valuation_error=(None if quote_is_measured else
+       "PulseX v2 sell output is gross-only until exact approval and transfer-tax simulation; estimated net P/L is intentionally withheld.")
   except Exception as exc:
    with self.lock:
     if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
@@ -2454,6 +2456,14 @@ class Engine:
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 def main():
  APP_DIR.mkdir(parents=True,exist_ok=True)
+ # Refuse to start beside a stale signer already serving the local dashboard.
+ probe=socket.socket(socket.AF_INET,socket.SOCK_STREAM)
+ try:
+  probe.bind((HOST,PORT))
+ except OSError as exc:
+  raise SystemExit("Another HUNTER X process is already using 127.0.0.1:{} . Close the old agent terminal before launching HUNTER X {}. Never run two local signers at once. ({})".format(PORT,AGENT_VERSION,exc))
+ finally:
+  probe.close()
  account=load_account()
  engine=Engine(account)
  if not HTML_PATH.exists(): raise SystemExit("Missing HUNTER_X_LOCAL.html beside the agent.")
@@ -2498,12 +2508,14 @@ def main():
  engine.start_rpc_probe()
  engine.verify_deployments()
  engine.verify_umbra_deployment()
+ engine.verify_pulsex_v2_deployment()
  print("\nHUNTER X LOCAL SIGNER")
  print("Trading wallet:",engine.address)
  print("PulseChain chain id:",CHAIN_ID)
  print("Liberty V3 router / Quoter verified:",engine.router_ok)
  print("Umbra multi-DEX router verified:",engine.umbra_ok)
- if not engine.router_ok and not engine.umbra_ok: print("Route check:",engine.router_error,"|",engine.umbra_error)
+ print("PulseX v2 fee-on-transfer exit router verified:",engine.pulsex_v2_ok)
+ if not (engine.router_ok or engine.umbra_ok or engine.pulsex_v2_ok): print("Route check:",engine.router_error,"|",engine.umbra_error,"|",engine.pulsex_v2_error)
  print("\nOpen the local dashboard: http://127.0.0.1:{}/".format(PORT))
  print("Keep this terminal window open while trading is armed. Press Ctrl+C to stop.\n")
  threading.Timer(1.5,lambda:webbrowser.open("http://127.0.0.1:{}/".format(PORT))).start()
