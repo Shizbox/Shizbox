@@ -489,7 +489,25 @@ class Engine:
   liquidity=sum(float(m.get("liquidity",0) or 0) for m in unique.values())
   turnover=(volume/liquidity*100) if liquidity>0 else 0.0
   txns=sum(int(m.get("txns",0) or 0) for m in unique.values())
-  sample={"at":now,"volume5mUsd":volume,"turnoverPct":turnover,"txns":txns,"poolCount":len(unique)}
+  pair_sample_count=0
+  for pair,m in unique.items():
+   history_key=str(m.get("target","UNKNOWN")).upper()+":"+pair
+   series=self.regime_pair_history.setdefault(history_key,[])
+   if not series or now-float(series[-1].get("at",0))>=10:
+    series.append({"at":now,"target":str(m.get("target","UNKNOWN")),
+     "volume5mUsd":float(m.get("volume5m",0) or 0),
+     "liquidityUsd":float(m.get("liquidity",0) or 0),
+     "turnoverPct":float(m.get("turnover",0) or 0)*100,
+     "txns":int(m.get("txns",0) or 0),"buys":int(m.get("buys",0) or 0),
+     "buyPressure":float(m.get("pressure",0.5) or 0.5),
+     "priceUsd":str(m.get("priceUsd",""))})
+   series[:]=[row for row in series if now-float(row.get("at",0))<=LOW_VOLUME_HISTORY_SECONDS][-2160:]
+   pair_sample_count+=len(series)
+  self.regime_pair_history={k:v for k,v in self.regime_pair_history.items()
+   if v and now-float(v[-1].get("at",0))<=LOW_VOLUME_HISTORY_SECONDS}
+  sample={"at":now,"volume5mUsd":volume,"turnoverPct":turnover,"txns":txns,
+   "poolCount":len(unique),"pairHistoryPools":len(self.regime_pair_history),
+   "pairHistorySamples":pair_sample_count}
   if not self.regime_history or now-float(self.regime_history[-1].get("at",0))>=10:
    self.regime_history.append(sample)
   cutoff=now-LOW_VOLUME_HISTORY_SECONDS
