@@ -301,7 +301,7 @@ jobs:
           assert route_rows[0]["quoteAsset"]=="WPLS"
           assert route_rows[0]["route"]["tokens"]==["WPLS","PCOCK","PNS"]
           assert route_rows[0]["route"]["pairs"]==["bridge-pool","pns-pool"]
-          assert route_rows[0]["routeName"]=="WPLS → PCOCK → PNS"
+          assert route_rows[0]["routeName"]=="WPLS → PCOCK → PNS · Liberty V3"
           # Exit the same lot back into WPLS on the reversed bridge route.
           exit_engine = object.__new__(h.Engine)
           exit_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
