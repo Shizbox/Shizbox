@@ -1047,7 +1047,7 @@ function renderCockpitControls(){
  const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=selected?bestMetric(selected):null,v=m&&state.verified[m.key],candidate=selected?bestRouteCandidate(selected):null;
  const quoteAsset=selected?QUOTE_ASSET_FOR_TARGET(selected):"WPLS";
  const marketPass=!!candidate&&!!candidate.autoEligible;
- const gates=!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
+ const gates=state.agentVersion===HUNTER_X_BUILD_VERSION&&!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
   Number(state.plsBalance)>=state.gasReserve&&Number(state.availableQuoteBalance)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
@@ -2023,6 +2023,7 @@ function selectBuyTarget(target){
  state.selectedBuyTarget=target;renderCockpitControls();
 }
 async function forceBuySelected(){
+ if(state.agentVersion!==HUNTER_X_BUILD_VERSION){setText("walletError","Manual entry locked: local agent "+String(state.agentVersion||"unknown")+" does not match dashboard "+HUNTER_X_BUILD_VERSION+". Relaunch the new pinned build.");return;}
  const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;
  if(!target){setText("walletError","Choose an asset tile first. Autopilot does not need a manual asset selection.");return;}
  if(!state.localMode||!state.address){setText("walletError","Local signer is not connected.");return;}
