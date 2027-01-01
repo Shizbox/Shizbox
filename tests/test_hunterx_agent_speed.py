@@ -137,6 +137,75 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
                 self.assertIsNone(other_wallet.last_trade)
                 self.assertEqual(other_wallet.trade_history, [])
 
+    def test_trade_ledger_keeps_all_time_count_and_usd_net_when_detail_rows_roll(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trade-history.json"
+            with patch.object(agent_module, "TRADE_HISTORY_PATH", path):
+                writer = Engine.__new__(Engine)
+                writer.address = "0xabc"
+                writer.trade_history = []
+                writer.trade_history_lock = threading.Lock()
+                writer.trade_history_total_count = 0
+                writer.trade_history_count_exact = True
+                writer.trade_history_tracking_since = time.time() - 60
+                writer.trade_history_totals_by_quote = {}
+                writer.wallet_usd_prices = {}
+                writer.pls_usd_price = Decimal("0.50")
+                writer.pls_usd_price_updated_at = time.time()
+                writer.log = lambda *args: None
+                for index in range(53):
+                    self.assertTrue(writer.record_completed_trade({
+                        "side": "SELL", "target": "PNS", "quote_asset": "WPLS",
+                        "realized_quote_profit": "12.0",
+                        "realized_net_quote_profit": "10.0",
+                        "entry_tx": "0xentry{}".format(index),
+                        "tx": "0xsale{}".format(index)
+                    }))
+
+                stored = json.loads(path.read_text(encoding="utf-8"))
+                self.assertEqual(stored["schema"], 2)
+                self.assertEqual(stored["totalCount"], 53)
+                self.assertEqual(len(stored["records"]), 50)
+                self.assertEqual(stored["records"][-1]["trade"]["trade_number"], 53)
+                self.assertEqual(stored["records"][-1]["trade"]["realized_net_profit_usd"], "5.00")
+                self.assertEqual(stored["totalsByQuote"]["WPLS"]["count"], 53)
+                self.assertEqual(stored["totalsByQuote"]["WPLS"]["net"], "530.0")
+                self.assertEqual(stored["totalsByQuote"]["WPLS"]["usdNet"], "265.00")
+
+                restored = Engine.__new__(Engine)
+                restored.address = "0xabc"
+                restored.log = lambda *args: None
+                restored.load_trade_history()
+                self.assertEqual(restored.trade_history_total_count, 53)
+                self.assertTrue(restored.trade_history_count_exact)
+                self.assertEqual(len(restored.trade_history), 50)
+                self.assertEqual(restored.last_trade["trade_number"], 53)
+                self.assertEqual(restored.trade_history_totals_by_quote["WPLS"]["usdNet"], "265.00")
+
+    def test_wallet_usd_prices_use_highest_liquidity_live_pair_and_wpls_proxy(self):
+        engine = Engine.__new__(Engine)
+        engine.wallet_usd_prices = {}
+        engine.pls_usd_price = None
+        engine.pls_usd_price_updated_at = 0
+        bridge = [
+            {"priceUsd": "0.000004", "liquidity": Decimal("1000"), "volume5m": Decimal("100"),
+             "pairAddress": "0xlow", "dexId": "venue-a"},
+            {"priceUsd": "0.000005", "liquidity": Decimal("5000"), "volume5m": Decimal("200"),
+             "pairAddress": "0xhigh", "dexId": "venue-b"},
+        ]
+        targets = {"PNS": [
+            {"priceUsd": "0.001", "liquidity": Decimal("2000"), "volume5m": Decimal("10"),
+             "pairAddress": "0xpns-low", "dexId": "venue-a"},
+            {"priceUsd": "0.002", "liquidity": Decimal("8000"), "volume5m": Decimal("20"),
+             "pairAddress": "0xpns-high", "dexId": "venue-b"},
+        ]}
+        prices = engine.update_wallet_usd_prices(bridge, targets)
+        self.assertEqual(engine.pls_usd_price, Decimal("0.000005"))
+        self.assertEqual(prices["PLS"]["priceUsd"], "0.000005")
+        self.assertEqual(prices["WPLS"]["basis"], "WPLS_POOL_SPOT_PROXY")
+        self.assertEqual(prices["PNS"]["priceUsd"], "0.002")
+        self.assertEqual(prices["PNS"]["pool"], "0xpns-high")
+
     def test_exit_policy_reports_the_rule_that_actually_controls_the_floor(self):
         self.assertEqual(operative_exit_target_bps(
             "RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS", 10150, True), 10050)
