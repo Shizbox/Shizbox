@@ -171,6 +171,8 @@ def validate_umbra_build(
         raise UmbraError("Umbra execute() calldata could not be decoded.") from exc
     encoded_token_in, encoded_token_out, encoded_amount, encoded_min_out = params[:4]
     encoded_recipient = params[6]
+    encoded_flags = int(params[8])
+    encoded_paths = params[9]
     if str(encoded_recipient).lower() != str(recipient).lower():
         raise UmbraError("Umbra calldata recipient does not match the local wallet.")
     if str(encoded_token_in).lower() != str(token_in).lower():
@@ -181,8 +183,15 @@ def validate_umbra_build(
         raise UmbraError("Umbra calldata amount does not match the exact reviewed input.")
     if int(encoded_min_out) < int(reviewed_min_out):
         raise UmbraError("Umbra calldata weakens the locally reviewed minOut.")
+    if not encoded_paths:
+        raise UmbraError("Umbra calldata contains no executable paths.")
     value = _int_field(payload, "value", positive=False)
     native_in = str(token_in).lower() == ZERO_ADDRESS.lower()
+    native_out = str(token_out).lower() == ZERO_ADDRESS.lower()
+    if bool(encoded_flags & 2) != native_in:
+        raise UmbraError("Umbra calldata native-input flag does not match the input token.")
+    if bool(encoded_flags & 4) != native_out:
+        raise UmbraError("Umbra calldata native-output flag does not match the output token.")
     if native_in and value != int(amount):
         raise UmbraError("Umbra native-input value does not equal the exact reviewed PLS amount.")
     if not native_in and value != 0:
@@ -191,8 +200,8 @@ def validate_umbra_build(
         raise UmbraError("Umbra build nativeIn flag does not match the input token.")
     min_out = _int_field(payload, "minOut")
     _int_field(payload, "expectedOut")
-    if min_out < int(reviewed_min_out):
-        raise UmbraError("Umbra build weakened the locally reviewed minOut.")
+    if min_out < int(reviewed_min_out) or min_out != int(encoded_min_out):
+        raise UmbraError("Umbra build response minOut does not match the protected calldata floor.")
     return {
         "router": router,
         "calldata": calldata,
@@ -206,6 +215,7 @@ def validate_umbra_build(
         "encodedMinOut": int(encoded_min_out),
         "gas": payload.get("gas"),
         "nativeIn": native_in,
+        "nativeOut": native_out,
     }
 
 
