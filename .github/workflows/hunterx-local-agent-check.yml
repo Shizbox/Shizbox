@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.8.3', 'maxChars=3600', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.9.0', 'maxChars=3600', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -59,7 +59,7 @@ jobs:
           });
           const state = {
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
-            agentVersion: "1.8.1", localMode: true, routerVerified: { ok: true },
+            agentVersion: "1.9.0", localMode: true, routerVerified: { ok: true },
             autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com", gasReserve: 250000,
             plsBalance: 548910, balances: { PCOCK: 3625.47, PNS: 0, DEX: 0, LEND: 0, HEX: 0 },
             takeProfitBps: 10150, activeTakeProfitBps: 10150, maxHoldSeconds: 1800,
@@ -97,7 +97,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v1.8.3"));
+            assert(report.includes("HUNTER X CHAT REPORT v1.9.0"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "lowercase r/n/t in RPC URLs must survive report cleaning");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
             assert(report.includes("ERROR=Runtime transport error"), "error text must retain lowercase r/n/t");
@@ -150,7 +150,77 @@ jobs:
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.8.1"
+          assert h.AGENT_VERSION == "1.9.0"
+          assert h.TRADE_TARGETS == ("PNS", "DEX", "LEND", "HEX")
+          # Multi-factor market score and rolling local history persistence.
+          sample_score, sample_parts = h.market_intelligence_score({
+              "volume5m": 80, "turnover": __import__("decimal").Decimal("0.004"),
+              "liquidity": 30000, "r1": -0.8, "r5": -1.5, "r15": -2.0,
+              "acceleration": -0.5, "pressure": __import__("decimal").Decimal("0.67"),
+              "txns": 15
+          }, 100, 1500)
+          assert 0 <= sample_score <= 1
+          assert set(sample_parts) == {"volume", "turnover", "momentum", "buyPressure", "transactionConfidence", "depth"}
+          market_engine = object.__new__(h.Engine)
+          market_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
+          market_engine.min_score = __import__("decimal").Decimal("40")
+          market_engine.market_board = []
+          market_engine.verified_market_rows = lambda: [
+              {"target":"PNS","quoteOut":1000,"volume5m":__import__("decimal").Decimal("80"),
+               "liquidity":__import__("decimal").Decimal("30000"),"turnover":__import__("decimal").Decimal("0.004"),
+               "txns":15,"r1":-0.8,"r5":-1.5,"r15":-2.0,"acceleration":-0.5,
+               "pressure":__import__("decimal").Decimal("0.67"),"pairAddress":"pool-pns","priceUsd":"0.001",
+               "quoteSymbol":"PCOCK","route":{"tokens":["PCOCK","PNS"],"fees":[500],"pairs":["pool-pns"]},
+               "routeName":"PCOCK -> PNS","fee":500,"buys":10,"sells":5},
+              {"target":"DEX","quoteOut":1000,"volume5m":__import__("decimal").Decimal("100"),
+               "liquidity":__import__("decimal").Decimal("100000"),"turnover":__import__("decimal").Decimal("0.001"),
+               "txns":2,"r1":-3.0,"r5":-5.0,"r15":-8.0,"acceleration":-2.0,
+               "pressure":__import__("decimal").Decimal("0.40"),"pairAddress":"pool-dex","priceUsd":"0.002",
+               "quoteSymbol":"PCOCK","route":{"tokens":["PCOCK","DEX"],"fees":[500],"pairs":["pool-dex"]},
+               "routeName":"PCOCK -> DEX","fee":500,"buys":1,"sells":1}
+          ]
+          ranked_rows = market_engine.markets()
+          pns_rank = next(x for x in market_engine.market_board if x["target"] == "PNS")
+          assert pns_rank["autoEligible"] is True
+          assert pns_rank["volumeLeader"] is False and pns_rank["upward"] is False
+          assert ranked_rows[0]["target"] == "PNS", "a strong multi-factor candidate must rank without being volume leader or already rising"
+          # Existing target-token inventory must not block a new, separately tracked entry.
+          preflight_engine = object.__new__(h.Engine)
+          preflight_engine.verify_deployments = lambda: True
+          preflight_engine.chain_check = lambda: None
+          preflight_engine.pls = lambda: int(h.GAS_RESERVE * (10 ** 18))
+          preflight_engine.position = None
+          preflight_engine.markets = lambda: [{"target":"PNS","route":["PCOCK","PNS"]}]
+          preflight_engine.entry_pct = 90
+          preflight_engine.max_deployment_pct = 90
+          preflight_engine.balance = lambda symbol: 100 if symbol == "PCOCK" else 5
+          preflight_engine.quote_route = lambda route, amount: (123, 1)
+          preflight_engine.preflight()
+          agent_source = open("hunterx_local_agent.py", encoding="utf-8").read()
+          assert 'An untracked "+symbol+" balance exists' not in agent_source
+          assert "wallet already contains untracked " not in agent_source
+          assert agent_source.count('"baseline_target_balance_raw":str(before_target)') == 2
+          import time, tempfile
+          from pathlib import Path
+          old_history_path, old_app_dir = h.HISTORY_PATH, h.APP_DIR
+          try:
+              with tempfile.TemporaryDirectory() as temp_dir:
+                  h.APP_DIR = Path(temp_dir)
+                  h.HISTORY_PATH = Path(temp_dir) / "market-history.json"
+                  history_writer = object.__new__(h.Engine)
+                  history_writer.history = {"0xabc": [(time.time()-1200, 1.25), (time.time()-5, 1.5)]}
+                  history_writer.history_saved_at = 0
+                  history_writer.log = lambda *_args: None
+                  history_writer.persist_market_history(force=True)
+                  history_reader = object.__new__(h.Engine)
+                  history_reader.history = {}
+                  history_reader.history_saved_at = 0
+                  history_reader.log = lambda *_args: None
+                  history_reader.load_market_history()
+                  assert len(history_reader.history["0xabc"]) == 2
+                  assert history_reader.history["0xabc"][-1][1] == 1.5
+          finally:
+              h.HISTORY_PATH, h.APP_DIR = old_history_path, old_app_dir
           assert h.TOKENS["WPLS"].lower() == "0xa1077a294dde1b09bb078844df40758a5d0f9a27"
           assert h.TP_ADAPTIVE_FLOOR_BPS == 10200
           assert h.TP_ADAPTIVE_MID_BPS == 10300
@@ -254,7 +324,6 @@ jobs:
           assert h.calculate_exit_floor(10000, 10100, 1000, 2799, 10300, False) == (10300, "STANDARD_TAKE_PROFIT", 1799)
           assert "Stop autopilot before reconciling a partial disposal" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert "self.slippage_bps" in open("hunterx_local_agent.py", encoding="utf-8").read()
-          assert "if self.balance(symbol)>0:" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert len(h.RPC_URLS) >= 2
           assert "HOLD_MAX_SECONDS=1800" in open("hunterx_local_agent.py", encoding="utf-8").read()
           # Verify the execution profile is persisted by the signer and blocked while armed.
@@ -313,7 +382,15 @@ jobs:
                   assert persisted["schema_version"] == 2 and persisted["slippage_bps"] == 4
           finally:
               h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
-          assert "document.body.innerText" not in open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
+          dashboard_source = open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
+          assert "document.body.innerText" not in dashboard_source
+          assert 'selectedBuyTarget:null' in dashboard_source
+          assert 'state.selectedBuyTarget)?state.selectedBuyTarget:"DEX"' not in dashboard_source
+          assert 'class="asset-choice selected" id="selectDex"' not in dashboard_source
+          assert 'function renderAutonomyBoard()' in dashboard_source
+          assert 'id="intelRows"' in dashboard_source
+          assert "AUTOPILOT IS THE DEFAULT" in dashboard_source
+          assert 'const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;' in dashboard_source
           assert open("HUNTER_X_LOCAL.html", encoding="utf-8").read().count('id="snapshotBtn"') == 1
-          print("HUNTER X 1.8.1 structured clipboard, live-profile, settings migration, multi-route, adaptive-exit and 30-minute guards OK")
+          print("HUNTER X 1.9.0 autonomous ranking, no-default token selection, existing-inventory entry, persistent market history, clipboard, profile, routing and exit guards PASS")
           PY
