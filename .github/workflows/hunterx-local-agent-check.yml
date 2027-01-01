@@ -233,10 +233,12 @@ jobs:
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.12.0"
+          assert h.AGENT_VERSION == "2.0.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
+          assert callable(getattr(h.Engine, "fetch_market_feeds", None))
+          assert "marketFeedDurationMs" in h.Engine.snapshot.__code__.co_consts
           assert callable(getattr(h.Engine, "ensure_quote_inventory", None))
           # Native PLS above the gas floor is counted 1:1 with existing WPLS.
           inventory = object.__new__(h.Engine)
