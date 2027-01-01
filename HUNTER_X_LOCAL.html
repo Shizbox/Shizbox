@@ -242,7 +242,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
  </div>
  <main class="shell">
   <section class="mission">
-   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Recycle gains into PCOCK.</h2><p>Scan PNS, DEX, LEND and HEX for live volume. The signer compares direct PCOCK pools with verified PCOCK → WPLS → target routes, then re-quotes the best return path before execution and exit. PLS remains gas-only.</p></div>
+   <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Compound in PLS.</h2><p>Scan PCOCK, PNS, DEX, LEND and HEX for live volume. All new trades use verified direct WPLS quote pools. Native PLS is wrapped only for the required trade amount, while 250,000 PLS stays protected for gas.</p></div>
    <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
   </section>
   <section class="section cockpit-hero" id="cockpitHero">
@@ -448,7 +448,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="secthead"><h3>Exact pool map</h3><span id="poolCount">0 matching pools</span></div>
      <div class="pools">
       <div class="poolrow head"><span>Pair / venue</span><span class="poolval">Liquidity</span><span class="poolval">5m volume</span><span class="poolval">Contract</span></div>
-      <div id="poolRows"><div class="tiny">Waiting for exact PCOCK-quoted pools across PNS, DEX, LEND and HEX.</div></div>
+      <div id="poolRows"><div class="tiny">Waiting for direct WPLS-quoted pools across all five trade targets.</div></div>
      </div>
     </section>
     <section class="section">
@@ -518,7 +518,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="profit-ladder">
       <b>One-position rinse / repeat rule</b>
       <div class="ladder-row"><span>Entry</span><strong>90% PCOCK per trade</strong><span>Exit</span><strong>Live adjustable target</strong></div>
-      <div class="tiny">Buy the strongest qualified PNS, DEX, LEND or HEX direct PCOCK market using 5m quote volume, upward movement and buy pressure. The separate PCOCK reference feed watches external PCOCK markets but cannot self-swap PCOCK into PCOCK. Hold the tracked lot until the fresh on-chain sell quote, after the configured slippage allowance, clears the current user-selected PCOCK profit target. Sell the full tracked lot, recycle the returned PCOCK, then select the next leader. No stop-loss is used.</div>
+      <div class="tiny">Buy the strongest qualified PCOCK, PNS, DEX, LEND or HEX direct WPLS market using 5m volume, upward movement and buy pressure. Native PLS above the protected reserve is wrapped only as required to fund a WPLS ticket. Hold the tracked lot until the fresh on-chain sell quote, after slippage and gas, clears the selected profit target. Sell the full tracked lot, return WPLS to the shared quote inventory, then select the next leader. No stop-loss is used.</div>
      </div>
      <div class="auto-actions">
       <button class="btn primary" id="saveStrategyBtn" type="button">Save signer profile</button>
@@ -549,7 +549,7 @@ const TOKENS={
  PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"}
 };
 const TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"];
-const QUOTE_ASSET_FOR_TARGET=t=>t==="PCOCK"?"WPLS":"PCOCK";
+const QUOTE_ASSET_FOR_TARGET=t=>"WPLS";
 const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.WPLS,...TRADE_TARGETS.map(t=>TOKENS[t])];
 // Runtime-verified Liberty Swap V3 deployment on PulseChain.
 const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
@@ -570,7 +570,7 @@ const state={
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
- mode:null,quoteAsset:"PCOCK",routeQuoteAssets:["PCOCK","WPLS"],marketModelVersion:null,marketHistorySeconds:1800,
+ mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
  marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,marketRegime:null,currentEntryPct:90,lowVolumeRoundTrips:0,lowVolumeTicket:1,
  rpcTelemetry:null,wssTelemetry:null,multicallTelemetry:null,graphTelemetry:null,noTradeReasons:null,
  takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:null,positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:1800,gasPricePremiumBps:1000
@@ -726,7 +726,7 @@ function loadPosition(){
 function bestRouteCandidate(target){
  if(Date.now()-Number(state.marketScanAt||0)>60000)return null;
  const rows=state.marketCandidates.filter(x=>(!target||x.target===target)&&x.routeName&&x.autoEligible&&Number(x.quoteOut)>0&&
-  Number(state.balances[x.quoteAsset||QUOTE_ASSET_FOR_TARGET(x.target)])>0);
+  Number((x.quoteAsset||QUOTE_ASSET_FOR_TARGET(x.target))==="WPLS"?state.availableQuoteBalance:state.balances[x.quoteAsset||QUOTE_ASSET_FOR_TARGET(x.target)])>0);
  return rows.sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0]||null;
 }
 function chooseLeader(){
@@ -788,10 +788,10 @@ function renderCockpitControls(){
  renderReferenceMarket("pcockReference",state.pcockWatch);renderReferenceMarket("wplsReference",state.wplsWatch);
  setText("forceBuyLabel",selected?"FORCE BUY "+selected:"SELECT ASSET");
  const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=selected?bestMetric(selected):null,v=m&&state.verified[m.key],candidate=selected?bestRouteCandidate(selected):null;
- const quoteAsset=selected?QUOTE_ASSET_FOR_TARGET(selected):"PCOCK";
+ const quoteAsset=selected?QUOTE_ASSET_FOR_TARGET(selected):"WPLS";
  const marketPass=!!candidate&&!!candidate.autoEligible;
  const gates=!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
-  Number(state.plsBalance)>=state.gasReserve&&Number(state.balances[quoteAsset])>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
+  Number(state.plsBalance)>=state.gasReserve&&Number(state.availableQuoteBalance)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
  if(locked)hint="EXECUTION LOCKED · unresolved transaction "+String(state.pendingTxHash||"").slice(0,18)+"… must be reconciled before any new order.";
@@ -802,7 +802,7 @@ function renderCockpitControls(){
  else if(!state.localMode)hint="LOCAL SIGNER OFFLINE · start the local agent before placing an order.";
  else if(Number(state.chainId)!==CHAIN||!state.routerVerified.ok)hint="ROUTE LOCKED · PulseChain 369 and Liberty V3 router/Quoter verification are required.";
  else if(Number(state.plsBalance)<state.gasReserve)hint="GAS RESERVE LOCK · PLS must remain above the protected reserve.";
- else if(!(Number(state.balances[quoteAsset])>0))hint="NO "+quoteAsset+" AVAILABLE · fund the matching trading inventory; native PLS is never used as trade principal.";
+ else if(!(Number(state.availableQuoteBalance)>0))hint="NO PLS/WPLS TRADING INVENTORY · native PLS above the protected reserve can fund the WPLS quote ticket.";
  else if(!selected)hint="AUTOPILOT IS THE DEFAULT · no manual asset selected. Arm autopilot and the signer independently picks the highest-ranked live verified route. Select a tile only to override ranking for one manual entry.";
  else if(candidate)hint="READY · "+candidate.routeName+" · Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta[quoteAsset]??18)),4)+" "+quoteAsset+". The signer rechecks route, gas and quote before signing.";
  else if(!m)hint=selected+" has no fresh signer-verified "+quoteAsset+" entry route passing the current regime gates.";
@@ -1319,8 +1319,9 @@ function applyAgentStatus(data){
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
  state.agentStartedAt=state.startedAt;state.updatedAt=Number(data.updatedAt||0)*1000;
- state.quoteAsset=data.quoteAsset||"PCOCK";
- state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["PCOCK","WPLS"];
+ state.quoteAsset=data.quoteAsset||"WPLS";
+ state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["WPLS"];
+ state.availableQuoteBalance=Number(data.availableQuoteBalance||0);
  state.tradeableAssets=Array.isArray(data.tradeableAssets)?data.tradeableAssets:TRADE_TARGETS.slice();
  state.marketModelVersion=data.marketModelVersion||null;
  state.marketHistorySeconds=Number(data.marketHistorySeconds||21600);state.regimePairHistoryPools=Number(data.regimePairHistoryPools||0);state.regimePairHistorySamples=Number(data.regimePairHistorySamples||0);
@@ -1508,8 +1509,8 @@ async function forceBuySelected(){
  if(state.autoBusy){setText("walletError","The signer is busy. Wait for its current quote or transaction to finish.");return;}
  const candidate=bestRouteCandidate(target),quoteAsset=QUOTE_ASSET_FOR_TARGET(target);
  if(!candidate){setText("walletError",target+" has no fresh signer-verified "+quoteAsset+" route that is auto-eligible in the current regime.");return;}
- const pct=Number(state.currentEntryPct||90),available=Number(state.balances[quoteAsset]||0);
- if(!(available>0)){setText("walletError","No "+quoteAsset+" trading inventory is available. Native PLS remains gas-only.");return;}
+ const pct=Number(state.currentEntryPct||90),available=Number(state.availableQuoteBalance||0);
+ if(!(available>0)){setText("walletError","No PLS/WPLS trading inventory is available above the protected gas reserve.");return;}
  const message="FORCE BUY "+target+" NOW?\n\nThe local signer will use "+pct+"% of available "+quoteAsset+" (current market regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+"). Route: "+candidate.routeName+". It will verify every pool, quote the reverse route, estimate entry/exit approvals and swap gas in "+quoteAsset+", preserve the 250,000 PLS gas reserve, and re-quote immediately before signing.\n\nOnly one tracked position can be open. Force Buy bypasses relative ranking only; it does not bypass safety or profitability gates. A loss is possible. Continue?";
  if(!window.confirm(message))return;
  const button=$("forceBuyBtn");if(button)button.disabled=true;
@@ -1755,7 +1756,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.10.0 ===",
+  "=== HUNTER X CHAT REPORT v1.11.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
