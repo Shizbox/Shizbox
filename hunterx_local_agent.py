@@ -342,6 +342,7 @@ class Engine:
   self.market_board_at=0
   self.busy_reason=None
   self.cashout_requested=False
+  self.cashout_requested_entry_tx=None
   self.cashout_thread=None
   self.cashout_status="IDLE"
   self.cashout_stage="IDLE"
@@ -2097,10 +2098,10 @@ class Engine:
    if self.cashout_requested:
     return {"queued":True,"message":"Cash Out is already queued; one request is active.","cashoutStatus":self.cashout_status}
    if self.busy:
-    if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE"):
+    if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"):
      raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current signer operation")+
       ". Wait for that transaction/operation to finish.")
-    self.cashout_requested=True;self.armed=False;self.stop_event.set()
+    self.cashout_requested=True;self.cashout_requested_entry_tx=self.position.get("entry_tx");self.armed=False;self.stop_event.set()
     self.cashout_status="QUEUED";self.cashout_stage="WAITING_FOR_SIGNER"
     self.cashout_error=None;self.cashout_updated_at=time.time()
     self.log("MANUAL CASH OUT QUEUED · stopping new autopilot work; waiting for current safe quote/read operation to release the signer. No sell broadcast yet.","warn")
@@ -2108,6 +2109,7 @@ class Engine:
     self.cashout_thread=worker;queued=True
    else:
     self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT"
+    self.cashout_requested_entry_tx=None
     self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
     self.cashout_error=None;self.cashout_updated_at=time.time()
     p=dict(self.position)
@@ -2134,20 +2136,27 @@ class Engine:
    with self.lock:
     if not self.cashout_requested:return
     if self.tx_outcome_uncertain:
-     self.cashout_requested=False
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
      self.cashout_status="BLOCKED";self.cashout_stage="TRANSACTION_UNCERTAIN"
      self.cashout_error="Queued Cash Out cancelled: reconcile "+str(self.pending_tx_hash)+" before retrying."
      self.cashout_updated_at=time.time();self.last_error=self.cashout_error
      self.log(self.cashout_error,"bad")
      return
     if not self.position:
-     self.cashout_requested=False
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
      self.cashout_status="CANCELLED";self.cashout_stage="POSITION_ALREADY_CLOSED"
      self.cashout_error="Queued Cash Out cancelled because the tracked position is already closed."
      self.cashout_updated_at=time.time();self.log(self.cashout_error,"warn")
      return
+    if self.position.get("entry_tx")!=self.cashout_requested_entry_tx:
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
+     self.cashout_status="CANCELLED";self.cashout_stage="POSITION_CHANGED"
+     self.cashout_error="Queued Cash Out cancelled because the tracked position changed while the signer was busy. Review the current position before selling."
+     self.cashout_updated_at=time.time();self.last_error=self.cashout_error
+     self.log(self.cashout_error,"warn")
+     return
     if not self.busy:
-     self.cashout_requested=False
+     self.cashout_requested=False;self.cashout_requested_entry_tx=None
      self.busy=True;self.busy_reason="CASH_OUT"
      self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
      self.cashout_error=None;self.cashout_updated_at=time.time()
@@ -2156,7 +2165,7 @@ class Engine:
    time.sleep(0.1)
   if position is None:
    with self.lock:
-    self.cashout_requested=False
+    self.cashout_requested=False;self.cashout_requested_entry_tx=None
     self.cashout_status="FAILED";self.cashout_stage="SIGNER_RELEASE_TIMEOUT"
     self.cashout_error="Cash Out queue expired after 180 seconds; the signer never released the current operation."
     self.cashout_updated_at=time.time();self.last_error=self.cashout_error
@@ -2275,7 +2284,7 @@ class Engine:
    raise RuntimeError("Cash Out failed at "+stage+": "+message) from exc
   finally:
    with self.lock:
-    self.busy=False;self.busy_reason=None;self.cashout_requested=False;self.last_update=time.time()
+    self.busy=False;self.busy_reason=None;self.cashout_requested=False;self.cashout_requested_entry_tx=None;self.last_update=time.time()
 
  def reconcile_partial_sale(self):
   """Reconcile only a user-confirmed partial disposal; sale proceeds remain unknown."""
@@ -2419,7 +2428,7 @@ class Engine:
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
-    "cashoutRequested":self.cashout_requested,
+    "cashoutRequested":self.cashout_requested,"cashoutRequestedEntryTx":self.cashout_requested_entry_tx,
     "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
     "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
     "positionValuationActive":self.position_valuation_active,
