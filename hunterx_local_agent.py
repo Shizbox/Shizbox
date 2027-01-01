@@ -1046,6 +1046,24 @@ class Engine:
    if previous is None or int(market["quoteOut"])>int(previous["quoteOut"]):
     best_by_target[market["target"]]=market
   rows=list(best_by_target.values())
+  # Apply exact-size reverse quote, approval gas and quote-denominated PLS gas
+  # before an opportunity is displayed as entry-ready or considered for ranking.
+  viable=[]
+  for market in rows:
+   quote_asset=market.get("quoteAsset",quote_asset_for_target(market["target"]))
+   amount=self.balance(quote_asset)*self.current_entry_pct()//100
+   try:
+    if amount<=0: raise RuntimeError("No "+quote_asset+" quote inventory for current regime allocation.")
+    cost_model=self.estimate_round_trip_cost(market,amount,quote_asset)
+    market["costModel"]=cost_model
+    market["flatRoundtripLossBps"]=int(cost_model["flat_roundtrip_loss_bps"])
+    market["maxFlatRoundtripLossBps"]=int(cost_model["max_flat_roundtrip_loss_bps"])
+    viable.append(market)
+   except Exception as exc:
+    self.record_no_trade_reason(market["target"],"ROUNDTRIP_COST_OR_GAS_REJECT")
+    key=market["target"]+":"+str(market.get("pairAddress",""))+":ROUNDTRIP_COST_OR_GAS_REJECT"
+    self.log_rejection_once(key,"Entry blocked for "+market["target"]+" · "+str(exc)[:150])
+  rows=viable
   if not rows:
    self.market_board=[]
    self.market_board_at=time.time()
@@ -1074,6 +1092,9 @@ class Engine:
    "target":m["target"],"quoteAsset":m.get("quoteAsset",quote_asset_for_target(m["target"])),"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
    "pairAddress":m["pairAddress"],"dexId":m.get("dexId","unknown"),"priceUsd":str(m["priceUsd"]),"quoteSymbol":m["quoteSymbol"],
    "route":m["route"],"liquidity":str(m["liquidity"]),
+   "flatRoundtripLossBps":m.get("flatRoundtripLossBps"),
+   "maxFlatRoundtripLossBps":m.get("maxFlatRoundtripLossBps"),
+   "roundTripGasQuoteRaw":str((m.get("costModel") or {}).get("gas_cost_quote_raw","")),
    "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
    "r1":m["r1"],"r5":m["r5"],"r15":m.get("r15"),"acceleration":m.get("acceleration"),
    "pressure":str(m["pressure"]),"scoreComponents":m["scoreComponents"],
