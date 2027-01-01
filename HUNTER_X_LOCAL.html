@@ -825,7 +825,7 @@ const state={
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
- routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,cashoutRequested:false,
+ routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
  busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
@@ -1457,7 +1457,7 @@ function renderAutoPanel(){
  for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
  if(status){status.textContent=!backendVersionOk&&state.localMode?"BACKEND VERSION MISMATCH":state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
-  state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
+  state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · READ-ONLY QUOTES · AUTO EXIT OFF":
   freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=!backendVersionOk&&state.localMode||state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
  if(start)start.disabled=!backendVersionOk||state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
@@ -1489,7 +1489,7 @@ function renderAutoPanel(){
   const profit=x?num(x.estimated_profit_quote):null,required=x?num(x.required_quote):null,pct=x?num(x.estimated_net_pct):null;
   if(market)setText("positionMarket",p.target+" / "+quoteAsset+" · "+(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):quoteAsset+" route"));
   if(sub){const held=x&&x.hold_seconds!==null&&x.hold_seconds!==undefined?Number(x.hold_seconds):(p.openedAt?Math.max(0,Math.floor((Date.now()-p.openedAt)/1000)):null);setText("positionSub","Tracked lot · "+(held===null?"hold time unknown":"held "+formatDuration(held)+" / "+formatDuration(state.maxHoldSeconds))+" · quote asset "+quoteAsset+" · signer "+(state.agentVersion||"connecting"));}
-  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":x?(x.eligible?"EXIT READY":x.gas_conversion_ready===false?"GAS CONVERSION LOCK":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":x&&x.eligible?"":!x?" warn":"");}
+  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":!state.autoArmed?"READ-ONLY QUOTE · AUTO EXIT OFF":x?(x.eligible?"EXIT READY":x.gas_conversion_ready===false?"GAS CONVERSION LOCK":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":state.autoArmed&&x&&x.eligible?"":!x?" warn":"");}
   const operativeBps=x?Number(x.operative_target_bps??(x.recovery_mode?10050:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:activeTarget)):activeTarget;
   const operativeMode=x?(x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":"ADAPTIVE")):"ADAPTIVE";
   if(x&&x.exit_reason)setText("liveTargetStamp",operativeMode+" FLOOR · "+targetPctText(operativeBps)+" NET · adaptive "+targetPctText(activeTarget));
@@ -1829,7 +1829,7 @@ function applyAgentStatus(data){
  state.routeGraph=data.routeGraph||null;state.routeToleranceUsd=String(data.routeToleranceUsd||"0.05");
  state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
- state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.cashoutRequested=!!data.cashoutRequested;
+ state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.positionAutoExitActive=!!data.positionAutoExitActive;state.positionReadOnlyValuation=!!data.positionReadOnlyValuation;state.cashoutRequested=!!data.cashoutRequested;
  state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;state.cashoutRequestedEntryTx=data.cashoutRequestedEntryTx||null;
  state.pulsexV1Verified=!!data.pulsexV1Verified;state.pulsexV1Error=data.pulsexV1Error||null;
  state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
@@ -2200,7 +2200,8 @@ function renderAutomationPlan(){
   lines.push("OPERATIVE EXIT RULE: "+operativeMode+" · "+targetPctText(operative)+" net of gas · "+(x&&x.exit_reason||"waiting for a fresh reverse quote")+".");
   lines.push("Gas accounting: entry PLS gas is recorded from receipts and converted into "+qa+"; estimated exit gas is included in the exit threshold. Quote conversion unavailable means no automatic profit exit.");
   if(x&&x.route_name)lines.push("Verified reverse route: "+x.route_name+" · proceeds return to "+qa+".");
-  lines.push("30-minute cap policy: once the hold cap is reached, a profitable-after-gas position may exit at breakeven; an underwater position enters recovery and waits for the +0.50% net threshold. This can hold longer; there is no forced loss sale.");
+  lines.push("30-minute hold policy: after the cap, a profitable-after-gas position may exit at breakeven; an underwater position enters recovery and waits for the +0.50% net threshold. This can hold longer; there is no forced loss sale.");
+  if(!state.autoArmed)lines.push("AUTOPILOT OFF: this position is receiving read-only quotes only. No automatic sale or new entry can occur until the user arms the signer; manual Cash Out remains available.");
  }else if(winner){
   const m=winner.m,qa=m.quoteAsset||QUOTE_ASSET_FOR_TARGET(m.target);
   const available=num(state.balances[qa])||0,pct=Number(state.currentEntryPct||90);
@@ -2333,6 +2334,7 @@ function buildChatReport(s,profile,browserMarkets){
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
+  "POSITION_MANAGEMENT="+(p?(s.autoArmed?"AUTO_EXIT_ACTIVE":"READ_ONLY_VALUATION · AUTO_EXIT_OFF"):"NO_OPEN_POSITION"),
   "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
    " operative="+(x.target&&!x.manual?percentBps(operativeTargetBps):"n/a")+" mode="+clean(operativeExitMode,14)+
    " maxHold="+num(s.maxHoldSeconds,0)+"s reason="+clean(s.adaptiveTargetReason,130),
