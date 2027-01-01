@@ -122,8 +122,26 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 .force-heading strong{display:block;color:#e5f7ef;font-size:13px;letter-spacing:.07em;margin-top:4px}
 .force-heading small{display:block;color:#8aa49f;font-size:8px;line-height:1.5;margin-top:4px}
 .force-allocation{padding:8px 10px;border:1px solid #465c36;border-radius:8px;color:#c9f477;background:#1a2419;font-size:8px;letter-spacing:.1em;white-space:nowrap;font-weight:950}
-.asset-selector{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-@media(max-width:680px){.asset-selector{grid-template-columns:1fr 1fr}}
+.asset-selector{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.regime-panel{display:grid;grid-template-columns:38px minmax(180px,1.4fr) minmax(210px,1fr);gap:14px;align-items:center;margin:16px 0 8px;padding:13px 15px;border:1px solid #29423e;border-radius:12px;background:linear-gradient(110deg,#102024,#0b1619 62%,#17221b);position:relative;overflow:hidden}
+.regime-panel:after{content:"";position:absolute;inset:0 auto 0 0;width:2px;background:#78d9b8;box-shadow:0 0 18px #78d9b8;opacity:.8}
+.regime-panel[data-mode="LOW_VOLUME"]{border-color:#6b6339;background:linear-gradient(110deg,#272416,#151b18 62%,#1f2418)}
+.regime-panel[data-mode="LOW_VOLUME"]:after{background:#e3c66b;box-shadow:0 0 18px #e3c66b}
+.regime-glyph{width:34px;height:34px;display:flex;gap:3px;align-items:center;justify-content:center;border:1px solid #33534b;border-radius:50%;background:#0c1b1c}
+.regime-glyph i{width:3px;height:10px;border-radius:3px;background:#7de0bf;animation:regimePulse 1.3s ease-in-out infinite alternate}
+.regime-glyph i:nth-child(2){height:18px;animation-delay:.18s}.regime-glyph i:nth-child(3){height:13px;animation-delay:.34s}
+.regime-copy strong{display:block;color:#d6f9e9;font-size:13px;letter-spacing:.15em;margin-top:4px}
+.regime-panel[data-mode="LOW_VOLUME"] .regime-copy strong{color:#f0d78c}
+.regime-copy small{display:block;color:#91aaa2;font-size:8px;line-height:1.5;margin-top:4px}
+.regime-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.regime-stats span{color:#78958e;font-size:6px;letter-spacing:.11em;font-weight:900}
+.regime-stats b{display:block;color:#e3f7ee;font-size:10px;margin-top:5px;font-variant-numeric:tabular-nums}
+.tranche-strip{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 2px 13px}
+.tranche{display:grid;place-items:center;width:24px;height:20px;border:1px solid #2a4540;border-radius:5px;color:#58736d;background:#0b171a;font-size:7px;font-weight:900}
+.tranche.done{border-color:#64844f;color:#dbf5a0;background:#1d2a1d}.tranche.active{border-color:#d5bc65;color:#f4db8c;box-shadow:0 0 12px #d5bc6522}
+.tranche-strip small{margin-left:7px;color:#718c85;font-size:6px;letter-spacing:.11em;font-weight:900}
+@keyframes regimePulse{to{opacity:.35;transform:scaleY(.55)}}
+@media(max-width:800px){.asset-selector{grid-template-columns:repeat(3,minmax(0,1fr))}.regime-panel{grid-template-columns:34px 1fr}.regime-stats{grid-column:2}} @media(max-width:680px){.asset-selector{grid-template-columns:1fr 1fr}} @media(prefers-reduced-motion:reduce){.regime-glyph i{animation:none}}
 .asset-choice{position:relative;overflow:hidden;min-width:0;text-align:left;border:1px solid #2b4140;border-radius:12px;padding:12px 14px;background:linear-gradient(140deg,#111e22,#0a1317);color:#d9eae4;display:grid;gap:5px;transition:border-color .18s,transform .18s,box-shadow .18s}
 .asset-choice:hover{transform:translateY(-2px);border-color:#75b7a7}
 .asset-choice.selected{border-color:#c4ee79;background:linear-gradient(140deg,#19291f,#10201e);box-shadow:inset 0 0 0 1px #c8f47724,0 0 22px #c8f47713}
@@ -340,10 +358,10 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY · OPTIONAL OVERRIDE</div><strong>NO ASSET PRESELECTED</strong><small>Autopilot is the default after you arm it. Choose an asset below only when you deliberately want to override live ranking for one manual entry.</small></div><span class="force-allocation" id="allocationBadge">90% AGGREGATE CAP</span></div>
      <div class="asset-selector" role="group" aria-label="Select one of five verified trade targets">
       <button class="asset-choice" id="selectPcock" data-buy-target="PCOCK" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PCOCK <i>/ WPLS</i></strong><small id="forcePcockMeta">Scanning WPLS-funded route…</small><b id="forcePcockPrice">—</b></button>
-      <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Scanning market…</small><b id="forcePnsPrice">—</b></button>
-      <button class="asset-choice" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="false"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Scanning market…</small><b id="forceDexPrice">—</b></button>
-      <button class="asset-choice" id="selectLend" data-buy-target="LEND" type="button" aria-pressed="false"><span class="asset-index">03 / TARGET</span><strong>LEND <i>/ PCOCK</i></strong><small id="forceLendMeta">Scanning direct quote route…</small><b id="forceLendPrice">—</b></button>
-      <button class="asset-choice" id="selectHex" data-buy-target="HEX" type="button" aria-pressed="false"><span class="asset-index">04 / TARGET</span><strong>HEX <i>/ PCOCK</i></strong><small id="forceHexMeta">Scanning direct quote route…</small><b id="forceHexPrice">—</b></button>
+      <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">02 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Scanning market…</small><b id="forcePnsPrice">—</b></button>
+      <button class="asset-choice" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="false"><span class="asset-index">03 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Scanning market…</small><b id="forceDexPrice">—</b></button>
+      <button class="asset-choice" id="selectLend" data-buy-target="LEND" type="button" aria-pressed="false"><span class="asset-index">04 / TARGET</span><strong>LEND <i>/ PCOCK</i></strong><small id="forceLendMeta">Scanning direct quote route…</small><b id="forceLendPrice">—</b></button>
+      <button class="asset-choice" id="selectHex" data-buy-target="HEX" type="button" aria-pressed="false"><span class="asset-index">05 / TARGET</span><strong>HEX <i>/ PCOCK</i></strong><small id="forceHexMeta">Scanning direct quote route…</small><b id="forceHexPrice">—</b></button>
      </div>
      <div class="market-reference-grid">
       <div class="market-reference"><b>LEND · strongest indexed pool</b><span id="lendReference">Waiting for reference market data…</span></div>
@@ -355,6 +373,15 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      <div class="force-buy-hint" id="forceBuyHint" aria-live="polite">Force Buy remains locked until the local signer is ready and all transaction states are reconciled.</div>
     </div>
     <div class="market-cue" id="targetMarketCue">Market cue: waiting for live volume, momentum and buy-pressure samples.</div>
+    <div class="regime-panel" id="regimePanel" data-mode="CALIBRATING">
+     <div class="regime-glyph" aria-hidden="true"><i></i><i></i><i></i></div>
+     <div class="regime-copy"><span class="instrument-kicker">AUTONOMOUS MARKET REGIME</span><strong id="regimeMode">CALIBRATING</strong><small id="regimeReason">Learning the live market baseline from fresh pool observations.</small></div>
+     <div class="regime-stats"><span>CONFIDENCE <b id="regimeConfidence">—</b></span><span>ENTRY TICKET <b id="regimeTicket">—</b></span><span>ROUND TRIPS <b id="regimeCycles">0 / 5</b></span></div>
+    </div>
+    <div class="tranche-strip" aria-label="Five sequential low-volume tickets">
+     <span id="trancheOne" class="tranche active">01</span><span id="trancheTwo" class="tranche">02</span><span id="trancheThree" class="tranche">03</span><span id="trancheFour" class="tranche">04</span><span id="trancheFive" class="tranche">05</span>
+     <small>ONE POSITION AT A TIME · 18% LOW-VOLUME TICKETS · 90% AGGREGATE DEPLOYMENT CEILING</small>
+    </div>
     <div class="trade-actions">
      <button class="btn cash" id="cashOutBtn" disabled>Cash out position</button>
      <button class="btn primary" id="startAutoBtn">Arm local autopilot</button>
