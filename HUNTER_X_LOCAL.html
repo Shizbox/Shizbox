@@ -745,7 +745,7 @@ function renderAutoPanel(){
  if(status){status.textContent=state.autoBusy?(state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
   state.autoArmed?"ARMED · LOCAL SIGNER":!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
   freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.autoArmed?"armed":"";}
- if(start)start.disabled=state.autoArmed||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)||!freshEntryRoute));
+ if(start)start.disabled=state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&(!(state.balances.PCOCK>0)||!freshEntryRoute));
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
  if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
