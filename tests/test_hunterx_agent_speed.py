@@ -113,6 +113,9 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
                 writer.address = "0xabc"
                 writer.trade_history = []
                 writer.trade_history_lock = threading.Lock()
+                writer.pls_usd_price = None
+                writer.pls_usd_price_updated_at = 0
+                writer.wallet_usd_prices = {}
                 writer.log = lambda *args: None
                 writer.record_completed_trade({
                     "side": "CASH_OUT", "target": "PCOCK",
@@ -145,6 +148,9 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
                 writer.address = "0xabc"
                 writer.trade_history = []
                 writer.trade_history_lock = threading.Lock()
+                writer.pls_usd_price = Decimal("0.50")
+                writer.pls_usd_price_updated_at = time.time()
+                writer.wallet_usd_prices = {}
                 writer.trade_history_total_count = 0
                 writer.trade_history_count_exact = True
                 writer.trade_history_tracking_since = time.time() - 60
