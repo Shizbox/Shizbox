@@ -700,7 +700,8 @@ function bestRouteCandidate(target){
 }
 function chooseLeader(){
  const fresh=Date.now()-Number(state.marketScanAt||0)<=60000;
- const board=state.marketCandidates.filter(x=>x.autoEligible&&x.routeName&&Number(x.quoteOut)>0&&fresh);
+ const signerRoutes=state.marketCandidates.filter(x=>x.routeName&&Number(x.quoteOut)>0&&fresh);
+ const board=signerRoutes.filter(x=>x.autoEligible);
  if(board.length){
   const c=board.slice().sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0];
   const m=Object.assign({},c,{score:Number(c.rankScore||0)*100,volume5m:Number(c.volume5m||0),
@@ -709,6 +710,7 @@ function chooseLeader(){
    reason:"Signer-verified "+c.routeName+" · multi-factor rolling market rank and complete-route Quoter output."});
   return {m,score:Number(c.rankScore||0),sizeBoost:1,volumeLeader:!!c.volumeLeader,upward:!!c.upward};
  }
+ if(signerRoutes.length)return null;
  const markets=TRADE_TARGETS.map(t=>bestMetric(t)).filter(Boolean)
   .filter(m=>m.eligible&&state.verified[m.key]&&state.verified[m.key].ok&&automationMarketCheck(m).pass);
  if(!markets.length)return null;
@@ -841,8 +843,8 @@ function renderAutonomyBoard(){
   setText("intelPressure",fmtPct(Number(leader.pressure||0)*100));
   setText("intelLiquidity",fmtMoney(leader.liquidity,0));
  }else if(marketLeader){
-  setText("intelLeader",marketLeader.target+" · MARKET ONLY");
-  setText("intelReason","Strongest current browser-market observation. It is not an executable entry: autopilot waits for a complete signer-verified Liberty route and passing saved entry rules.");
+  setText("intelLeader",marketLeader.target+(marketLeader.signerRoute?" · BELOW ENTRY FLOOR":" · MARKET ONLY"));
+  setText("intelReason",marketLeader.signerRoute?"A complete signer-quoted route is visible, but its multi-factor score is below the saved entry floor. It remains monitored and is not currently auto-eligible.":"Strongest current browser-market observation. It is not an executable entry: autopilot waits for a complete signer-verified Liberty route and passing saved entry rules.");
   setText("intelVolume",fmtMoney(marketLeader.volume5m,0));
   setText("intelMomentum",fmtPct(marketLeader.r1)+" / "+fmtPct(marketLeader.r5)+" / "+fmtPct(marketLeader.r15));
   setText("intelPressure",fmtPct(Number(marketLeader.pressure||0)*100));
