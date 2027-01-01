@@ -1,18 +1,20 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/0bdafe77eb6e383e43ff23a68b73e2c1b81c2ad0/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/b6c86140facf688e8784f44cb90dfc2622e51287/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/7ed9c45414dba08214c32a3146133ab7e07673ca/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/4b16826a60b1208046cec9fb5b7126673a395798/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.9.0 - AUTONOMOUS MARKET INTELLIGENCE
+echo       HUNTER X 1.9.1 - AUTONOMOUS MARKET INTELLIGENCE
 echo ==========================================
 echo.
 echo This installs the local trading process.
 echo Targets: PNS, DEX, LEND and HEX, using PCOCK inventory.
 echo Direct PCOCK and PCOCK-to-WPLS-to-target routes are compared.
 echo WPLS is an intermediate route asset; PLS remains gas-only.
+echo RPC failover: PublicNode, LibertySwap RPC, PulseChain official RPC.
+echo Every RPC must pass chain 369 and Liberty deployment verification before use.
 echo Exit goals adapt to live market flow; maximum hold is 30 minutes.
 echo No token is preselected; autopilot ranks the four requested assets from live market data.
 echo Existing target-token balances do not block new tracked entries.
