@@ -1520,12 +1520,13 @@ async function forceBuySelected(){
 async function reconcilePartialSale(){
  if(!state.positionBalanceMismatch||!state.position||!state.localMode){setText("walletError","No confirmed partial-sale mismatch is available to reconcile.");return;}
  const p=state.position;
- const message="RECONCILE THE CONFIRMED PARTIAL "+p.target+" SALE?\n\nHUNTER X will read the actual wallet balance and reduce the saved tracked quantity to match it. It will allocate original PCOCK entry cost pro rata to remaining tokens. The partial sale's proceeds are not known here, so realized profit/loss on the disposed tokens will remain unrecorded. No blockchain transaction will be sent. This assumes no additional units of this target token were purchased or transferred into the wallet after the original entry; any such inflow would make pro-rata cost allocation inaccurate.\n\nContinue only because you confirmed that the missing tokens were sold and the remaining wallet balance belongs to this saved lot.";
+ const qa=p.quoteAsset||"PCOCK";
+ const message="RECONCILE THE CONFIRMED PARTIAL "+p.target+" SALE?\n\nHUNTER X will read the actual wallet balance and reduce the saved tracked quantity to match it. It will allocate original "+qa+" entry cost pro rata to remaining tokens. The partial sale proceeds are unknown here, so realized P/L on disposed tokens remains unrecorded. No blockchain transaction will be sent. This assumes no additional units of this target were purchased or transferred in after the original entry.\n\nContinue only because you confirmed the missing tokens were sold and remaining wallet balance belongs to this lot.";
  if(!window.confirm(message))return;
  const button=$("reconcilePartialSaleBtn");if(button)button.disabled=true;
  setText("walletError","Checking the actual token balance and reconciling saved position accounting…");
  try{const result=await localApi("/reconcile-partial-sale","POST");if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
-  const r=result.reconciliation||{};log("Partial disposal reconciled · remaining "+r.remainingAmount+" "+r.target+" · residual cost "+r.remainingCostPcock+" PCOCK · realized proceeds unknown.","warn");
+  const r=result.reconciliation||{};log("Partial disposal reconciled · remaining "+r.remainingAmount+" "+r.target+" · residual cost "+r.remainingCostQuote+" "+(r.quoteAsset||qa)+" · realized proceeds unknown.","warn");
   setText("walletError","Position quantity reconciled to wallet balance. Proceeds from the earlier partial sale remain unknown.");
  }catch(e){const msg=String(e.message||e).slice(0,180);setText("walletError",msg);log("Partial-sale reconciliation failed · "+msg,"bad");await refreshLocalAgent();
  }finally{renderAutoPanel();}
@@ -1534,7 +1535,8 @@ async function cashOutPosition(){
  const p=state.position;
  if(!state.localMode||!p){setText("walletError","No tracked open position is available for cash out.");return;}
  if(state.autoBusy){setText("walletError","The trading engine is busy. Try Cash out again when the current cycle finishes.");return;}
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh Liberty V3 quote with a maximum "+slippagePctText(state.slippageBps)+" slippage allowance, then sell the full tracked position.\n\nAutopilot will remain OFF after cash out. A transaction already broadcast cannot be recalled.";
+ const qa=p.quoteAsset||"PCOCK";
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh verified reverse Liberty V3 route and maximum "+slippagePctText(state.slippageBps)+" slippage. Proceeds will return in "+qa+" (not necessarily PCOCK).\n\nEntry/exit gas is deducted only when quote conversion is available. Autopilot remains OFF after cash out.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
  setText("walletError","Manual cash out in progress · local signer is quoting and preparing the full-position sale.");
