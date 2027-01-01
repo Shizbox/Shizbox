@@ -570,6 +570,7 @@ const state={
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
  routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,
+ busyReason:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
@@ -1318,7 +1319,10 @@ function applyAgentStatus(data){
  state.routeGraph=data.routeGraph||null;state.routeToleranceUsd=String(data.routeToleranceUsd||"0.05");
  state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
- state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
+ state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;
+  state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
+  state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);
+  state.marketScanError=data.marketScanError||null;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,quoteAsset:data.position.quote_asset||"PCOCK",amountRaw:String(data.position.amount_raw),
   costQuoteRaw:String(data.position.cost_raw),costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,
@@ -1774,13 +1778,13 @@ function buildChatReport(s,profile,browserMarkets){
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
    " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
-   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE"),
+   " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE"),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
   "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
    " age="+age(s.updatedAt)+" elapsed="+age(s.startedAt||s.agentStartedAt)+
    " lastCycle="+stamp(s.lastCycleAt)+" marketScan="+stamp(s.marketScanAt)+
-   " marketAge="+age(s.marketScanAt)+" historyPools="+clean(s.marketHistoryPools,12)+
+   " marketAge="+age(s.marketScanAt)+" scanActive="+!!s.marketScanActive+" scanDurationMs="+clean(s.marketScanDurationMs,12)+" scanError="+clean(s.marketScanError,90)+" historyPools="+clean(s.marketHistoryPools,12)+
    " historySamples="+clean(s.marketHistorySamples,12)+" historySaved="+stamp(s.marketHistorySavedAt),
   "BALANCES PCOCK="+num(bal.PCOCK,6)+" PDAI="+num(bal.PDAI,6)+" WPLS="+num(bal.WPLS,6)+
    " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
