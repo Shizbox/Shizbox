@@ -285,6 +285,7 @@ jobs:
           route_engine.lock = threading.RLock()
           route_engine.umbra_ok = False
           route_engine.pls_usd_price = None
+          route_engine.pls = lambda: 300000 * 10**18
           route_engine.no_trade_reasons = {}
           route_engine.rejection_log_at = {}
           route_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
