@@ -1101,7 +1101,9 @@ class Engine:
   bridge_feed=self.pair_rows("WPLS")
   target_feed={symbol:self.pair_rows(symbol) for symbol in targets}
   if target is None:
-   raw_rows=list(bridge_feed)
+   # Regime percentiles measure target-token market activity only.
+   # PLS/PCOCK and PLS/pDAI bridge pools are routing infrastructure, not target demand.
+   raw_rows=[]
    for values in target_feed.values(): raw_rows.extend(values)
    self.update_market_regime(raw_rows)
   pls_prices=[m for m in bridge_feed if Decimal(str(m.get("priceUsd") or "0"))>0]
