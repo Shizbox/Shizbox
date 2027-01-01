@@ -1239,7 +1239,7 @@ function renderAll(){
   setText("decisionTitle",m.signal==="SURGE"?"Acceleration detected":m.signal==="BUILD"?"Trend building":"Eligible market · observe");
   setText("decisionSub",m.target+" · "+(m.routeName||"direct PCOCK")+" · score "+score.toFixed(0)+"/100");
   setText("decisionMode",m.signal);setClass("decisionMode","tag"+(m.signal==="COOLING"?" bad":""));
-  setText("decisionExplain",(m.reason||"Signer route ranked by 5m volume, upward movement, buy pressure and complete Quoter output.")+" The configured "+target+" is a ceiling; live exit logic may reduce it to +3% or +2% under weaker flow. Heuristic only, not a prediction.");
+  setText("decisionExplain",(m.reason||"Signer route ranked by live volume, trend, buy pressure, depth and verified complete-route Quoter output.")+" Current regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+". Entry candidates already pass estimated two-leg friction and quote-denominated gas checks; low-volume targets are +0.50% to +1.00% net only when achieved after costs. Heuristic only, not a prediction.");
  }else{
   setText("statLeader","—");setText("statLeaderSub","No candidate passed live route and activity checks");setText("statTarget","—");
   setText("readyCandidate","NO QUALIFIED ROUTE");setClass("readyCandidate","warntext");setText("readyMomentum","Collecting history");
@@ -1715,7 +1715,8 @@ function buildChatReport(s,profile,browserMarkets){
    " tx="+clean(c.buys,6)+"/"+clean(c.sells,6)+
    " r1/r5/r15="+num(c.r1,2)+"/"+num(c.r5,2)+"/"+num(c.r15,2)+
    " accel="+num(c.acceleration,3)+" pressure="+num(c.pressure,3)+
-   " quote="+clean(c.quoteSymbol,8)+":"+clean(c.quoteOut,30)+
+   " quoteAsset="+clean(c.quoteAsset,8)+" quote="+clean(c.quoteSymbol,8)+":"+clean(c.quoteOut,30)+
+   " flatRoundtripLossBps="+clean(c.flatRoundtripLossBps,12)+" max="+clean(c.maxFlatRoundtripLossBps,12)+
    " route="+clean(tokens,45)+" fee="+clean(fees,30)+
    " pool="+clean(pairs,180)+" parts="+clean(parts,100);
  });
