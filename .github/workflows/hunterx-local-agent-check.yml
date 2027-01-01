@@ -142,6 +142,8 @@ jobs:
               testCode = code.replace(needle, replacement);
             }
             vm.runInNewContext(testCode, context);
+            const directReport = context.buildReport(state, profile, []);
+            assert(directReport.includes("HUNTER X CHAT REPORT v2.3.1"), "direct report header missing: " + directReport.slice(0, 160));
             const previousHistory = state.history;
             const previousBestMetric = context.bestMetric;
             state.history = {};
@@ -162,7 +164,7 @@ jobs:
             context.bestMetric = previousBestMetric;
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v2.3.1"));
+            assert(report.includes("HUNTER X CHAT REPORT v2.3.1"), "copied report missing header: " + report.slice(0, 180) + " | status=" + elements.footerStatus.textContent);
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
