@@ -339,6 +339,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
 
     def test_pulsex_tax_simulation_refuses_without_exact_router_allowance(self):
         engine = Engine.__new__(Engine)
+        engine.address = "0x0000000000000000000000000000000000000001"
         engine.verify_pulsex_v2_route = lambda _route: True
         allowance_call = SimpleNamespace(call=lambda: 99)
         engine.token = lambda _symbol: SimpleNamespace(
