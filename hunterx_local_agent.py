@@ -34,7 +34,9 @@ DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
 FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
 ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")
 QUOTER=Web3.to_checksum_address("0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95")
-# PulseX v2 Router02 / Factory02. Both identities and each pool are checked on-chain.
+# PulseX v1/v2 Router02 + Factory02. Both generations are independently verified.
+PULSEX_V1_ROUTER=Web3.to_checksum_address("0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
+PULSEX_V1_FACTORY=Web3.to_checksum_address("0x1715a3E4A142d8b698131108995174F37aEBA10D")
 PULSEX_V2_ROUTER=Web3.to_checksum_address("0x165C3410fC91EF562C50559f7d2289fEbed552d9")
 PULSEX_V2_FACTORY=Web3.to_checksum_address("0x29eA7545DEf87022BAdc76323F373EA1e707C523")
 PULSEX_V2_MINOUT_SIM_STEPS=32
@@ -351,6 +353,8 @@ class Engine:
   self.position_valuation_active=False
   self.position_valuation_last_started=0
   self.position_valuation_thread=None
+  self.pulsex_v1_ok=False
+  self.pulsex_v1_error="Not checked"
   self.pulsex_v2_ok=False
   self.pulsex_v2_error="Not checked"
   self.market_scan_active=False
@@ -1063,8 +1067,8 @@ class Engine:
   return {"kind":route.get("kind"),"tokens":list(reversed(route["tokens"])),
    "fees":list(reversed(route.get("fees") or [])),"pairs":list(reversed(route.get("pairs") or []))}
  def verify_route(self,route):
-  if route.get("kind")=="pulsex_v2":
-   self.verify_pulsex_v2_route(route)
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   self.verify_pulsex_route(route)
    return True
   if route.get("kind")=="umbra":
    allowed=set(TRADE_TARGETS)|{"PLS","WPLS","PCOCK","PDAI"}
@@ -1083,13 +1087,12 @@ class Engine:
  def quote_route(self,route,amount):
   amount=int(amount)
   if amount<=0: raise RuntimeError("Quote input amount must be positive.")
-  if route.get("kind")=="pulsex_v2":
-   self.verify_pulsex_v2_route(route)
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   self.verify_pulsex_route(route);router=self.exit_route_spender(route)
    path=[self.route_token_address(x) for x in route["tokens"]]
    data=sel("0x1f00ca74",["uint256","address[]"],[amount,path])
-   amounts=decode(["uint256[]"],self.call(PULSEX_V2_ROUTER,data))[0]
-   if len(amounts)!=len(path) or int(amounts[-1])<=0:
-    raise RuntimeError("PulseX v2 getAmountsOut returned no usable exit quote.")
+   amounts=decode(["uint256[]"],self.call(router,data))[0]
+   if len(amounts)!=len(path) or int(amounts[-1])<=0:raise RuntimeError("PulseX getAmountsOut returned no usable exit quote.")
    return int(amounts[-1]),250000
   if route.get("kind")=="umbra":
    if not self.umbra_ok and not self.verify_umbra_deployment():
@@ -1114,16 +1117,14 @@ class Engine:
   return amount_out,gas_estimate
  def swap_route(self,route,amount,min_out,label):
   amount=int(amount)
-  if route.get("kind")=="pulsex_v2":
-   self.verify_pulsex_v2_route(route)
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   self.verify_pulsex_route(route)
    if int(min_out)<=0:raise RuntimeError("PulseX fee-on-transfer minimum output must be positive.")
-   path=[self.route_token_address(x) for x in route["tokens"]]
-   data=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],
-    [amount,int(min_out),path,self.address,int(time.time())+180])
-   # SupportingFeeOnTransferTokens checks the receiver's actual balance delta.
-   # This read-only call is mandatory immediately before the local signer sends.
-   self.w3.eth.call({"from":self.address,"to":PULSEX_V2_ROUTER,"data":data})
-   return self.send(PULSEX_V2_ROUTER,data,label+" · PulseX v2 fee-on-transfer-safe")
+   router=self.exit_route_spender(route);path=[self.route_token_address(x) for x in route["tokens"]]
+   data=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],[amount,int(min_out),path,self.address,int(time.time())+180])
+   self.w3.eth.call({"from":self.address,"to":router,"data":data})
+   version="v1" if route.get("kind")=="pulsex_v1" else "v2"
+   return self.send(router,data,label+" · PulseX "+version+" fee-on-transfer-safe")
   if route.get("kind")=="umbra":
    if not self.umbra_ok and not self.verify_umbra_deployment():
     raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
@@ -1149,6 +1150,35 @@ class Engine:
   data=sel("0xc04b8d59",["(bytes,address,uint256,uint256,uint256)"],[params])
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
+ def verify_pulsex_v1_deployment(self):
+  try:
+   if not self.w3.eth.get_code(PULSEX_V1_ROUTER):raise RuntimeError("PulseX v1 Router02 has no bytecode.")
+   if not self.w3.eth.get_code(PULSEX_V1_FACTORY):raise RuntimeError("PulseX v1 Factory has no bytecode.")
+   factory=address_word(self.call(PULSEX_V1_ROUTER,"0xc45a0155"))
+   if factory.lower()!=PULSEX_V1_FACTORY.lower():raise RuntimeError("PulseX v1 Router02 factory() mismatch.")
+   self.pulsex_v1_ok=True;self.pulsex_v1_error="";return True
+  except Exception as exc:
+   self.pulsex_v1_ok=False;self.pulsex_v1_error=str(exc)[:180];return False
+
+ def verify_pulsex_v1_pair(self,pair,token_a,token_b):
+  if not self.verify_pulsex_v1_deployment():raise RuntimeError("PulseX v1 unavailable: "+self.pulsex_v1_error)
+  pair=Web3.to_checksum_address(pair)
+  if not self.w3.eth.get_code(pair):raise RuntimeError("PulseX v1 candidate pair has no bytecode.")
+  expected=address_word(self.call(PULSEX_V1_FACTORY,sel("0xe6a43905",["address","address"],[self.route_token_address(token_a),self.route_token_address(token_b)])))
+  if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():raise RuntimeError("Candidate pair is not the canonical PulseX v1 Factory pair.")
+  t0=address_word(self.call(pair,"0x0dfe1681"));t1=address_word(self.call(pair,"0xd21220a7"))
+  factory=address_word(self.call(pair,"0xc45a0155"))
+  if factory.lower()!=PULSEX_V1_FACTORY.lower():raise RuntimeError("PulseX v1 pair factory() mismatch.")
+  if sorted([t0.lower(),t1.lower()])!=sorted([self.route_token_address(token_a).lower(),self.route_token_address(token_b).lower()]):raise RuntimeError("PulseX v1 pair token composition mismatch.")
+  return True
+
+ def verify_pulsex_v1_route(self,route):
+  tokens=list(route.get("tokens") or []);pairs=list(route.get("pairs") or [])
+  if len(tokens)<2 or len(pairs)!=len(tokens)-1:raise RuntimeError("PulseX v1 route path/pair count mismatch.")
+  if any(token not in TOKENS for token in tokens):raise RuntimeError("PulseX v1 route contains unsupported token.")
+  for pair,a,b in zip(pairs,tokens[:-1],tokens[1:]):self.verify_pulsex_v1_pair(pair,a,b)
+  return True
+
  def verify_pulsex_v2_deployment(self):
   try:
    if not self.w3.eth.get_code(PULSEX_V2_ROUTER):
@@ -1183,6 +1213,11 @@ class Engine:
    raise RuntimeError("PulseX v2 pair token composition mismatch.")
   return True
 
+ def verify_pulsex_route(self,route):
+  if route.get("kind")=="pulsex_v1":return self.verify_pulsex_v1_route(route)
+  if route.get("kind")=="pulsex_v2":return self.verify_pulsex_v2_route(route)
+  raise RuntimeError("Unknown PulseX router generation.")
+
  def verify_pulsex_v2_route(self,route):
   tokens=list(route.get("tokens") or [])
   pairs=list(route.get("pairs") or [])
@@ -1195,37 +1230,40 @@ class Engine:
   return True
 
  def simulate_pulsex_v2_output(self,route,amount):
-  """Binary-search actual fee-on-transfer output with read-only Router02 calls."""
+  return self.simulate_pulsex_tax_output(route,amount)
+
+ def simulate_pulsex_v1_output(self,route,amount):
+  return self.simulate_pulsex_tax_output(route,amount)
+
+ def simulate_pulsex_tax_output(self,route,amount):
+  """Find conservative receiver output for either PulseX Router02 using read-only eth_call."""
   amount=int(amount)
   if amount<=0:raise RuntimeError("PulseX simulation amount must be positive.")
-  self.verify_pulsex_v2_route(route)
-  token_in=route["tokens"][0]
-  allowance=int(self.token(token_in).functions.allowance(self.address,PULSEX_V2_ROUTER).call())
-  if allowance<amount:
-   raise RuntimeError("PulseX transfer-tax simulation requires a confirmed exact allowance.")
+  self.verify_pulsex_route(route)
+  token_in=route["tokens"][0];router=self.exit_route_spender(route)
+  allowance=int(self.token(token_in).functions.allowance(self.address,router).call())
+  if allowance<amount:raise RuntimeError("PulseX transfer-tax simulation requires a confirmed exact allowance.")
   path=[self.route_token_address(x) for x in route["tokens"]]
-  raw=self.call(PULSEX_V2_ROUTER,sel("0x1f00ca74",["uint256","address[]"],[amount,path]))
-  amounts=decode(["uint256[]"],raw)[0]
-  high=int(amounts[-1]) if amounts else 0
-  if high<=0:raise RuntimeError("PulseX v2 returned zero gross output.")
+  raw=self.call(router,sel("0x1f00ca74",["uint256","address[]"],[amount,path]))
+  amounts=decode(["uint256[]"],raw)[0];high=int(amounts[-1]) if amounts else 0
+  if high<=0:raise RuntimeError("PulseX returned zero gross output.")
   low=0;best=0
   for _ in range(PULSEX_V2_MINOUT_SIM_STEPS):
    if low>=high:break
    mid=(low+high+1)//2
-   calldata=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],
-    [amount,mid,path,self.address,int(time.time())+180])
+   calldata=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],[amount,mid,path,self.address,int(time.time())+180])
    try:
-    self.w3.eth.call({"from":self.address,"to":PULSEX_V2_ROUTER,"data":calldata})
-    best=mid;low=mid
+    self.w3.eth.call({"from":self.address,"to":router,"data":calldata});best=mid;low=mid
    except Exception as exc:
     if self.is_transport_error(exc):raise
     high=mid-1
   if best<=0:
-   raise RuntimeError("PulseX v2 could not prove a fee-on-transfer sale at this amount. No sell was broadcast.")
+   version="v1" if route.get("kind")=="pulsex_v1" else "v2"
+   raise RuntimeError("PulseX "+version+" could not prove fee-on-transfer sale at this amount. No sell was broadcast.")
   return int(best)
-
  def exit_route_spender(self,route):
   if route.get("kind")=="umbra":return UMBRA_ROUTER
+  if route.get("kind")=="pulsex_v1":return PULSEX_V1_ROUTER
   if route.get("kind")=="pulsex_v2":return PULSEX_V2_ROUTER
   return ROUTER
 
