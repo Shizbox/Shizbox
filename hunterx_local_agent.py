@@ -1534,64 +1534,44 @@ class Engine:
    with self.lock:
     self.busy=False; self.last_update=time.time()
  def reconcile_partial_sale(self):
-  """Reconcile a user-confirmed partial disposal against the current on-chain balance."""
+  """Reconcile only a user-confirmed partial disposal; sale proceeds remain unknown."""
   with self.lock:
-   if self.tx_outcome_uncertain:
-    raise RuntimeError("Partial-sale reconciliation blocked: resolve transaction "+str(self.pending_tx_hash)+" first.")
-   if self.armed:
-    raise RuntimeError("Stop autopilot before reconciling a partial disposal. No new trades are allowed while position accounting is being repaired.")
-   if self.busy:
-    raise RuntimeError("Signer is busy. Retry reconciliation after the current quote or transaction finishes.")
-   if not self.position:
-    raise RuntimeError("There is no saved position to reconcile.")
-   original=dict(self.position)
-   self.busy=True
+   if self.tx_outcome_uncertain: raise RuntimeError("Partial-sale reconciliation blocked: resolve transaction "+str(self.pending_tx_hash)+" first.")
+   if self.armed: raise RuntimeError("Stop autopilot before reconciling a partial disposal.")
+   if self.busy: raise RuntimeError("Signer is busy. Retry reconciliation after the current operation.")
+   if not self.position: raise RuntimeError("There is no saved position to reconcile.")
+   original=dict(self.position); self.busy=True
   try:
    self.chain_check()
-   target=original["target"]
-   expected=int(original["amount_raw"])
-   original_cost=int(original["cost_raw"])
+   target=original["target"]; quote_asset=original.get("quote_asset","PCOCK")
+   expected=int(original["amount_raw"]); original_cost=int(original["cost_raw"])
    actual=self.balance(target)
-   if actual<=0:
-    raise RuntimeError("No remaining "+target+" balance is present. This control only reconciles a partial sale, not a fully closed position.")
-   if actual>=expected:
-    raise RuntimeError("Wallet balance is not below the saved tracked quantity. No partial disposal needs reconciliation.")
-   disposed=expected-actual
-   remaining_cost=original_cost*actual//expected
+   if actual<=0: raise RuntimeError("No remaining "+target+" balance is present.")
+   if actual>=expected: raise RuntimeError("Wallet balance is not below the saved tracked quantity.")
+   disposed=expected-actual; remaining_cost=original_cost*actual//expected
    disposed_cost=original_cost-remaining_cost
-   if remaining_cost<=0:
-    raise RuntimeError("Pro-rata remaining cost rounds to zero; manual accounting review is required.")
+   if remaining_cost<=0: raise RuntimeError("Pro-rata remaining cost rounds to zero; manual accounting review is required.")
    with self.lock:
     current=self.position
     if not current or current.get("amount_raw")!=original.get("amount_raw") or current.get("cost_raw")!=original.get("cost_raw"):
-     raise RuntimeError("Saved position changed during reconciliation. Refresh status and review before retrying.")
-    self.position=dict(current)
-    self.position["amount_raw"]=str(actual)
-    self.position["cost_raw"]=str(remaining_cost)
+     raise RuntimeError("Saved position changed during reconciliation. Refresh before retrying.")
+    self.position=dict(current); self.position["amount_raw"]=str(actual); self.position["cost_raw"]=str(remaining_cost)
     self.position["partial_disposal_reconciliation"]={
-     "at":int(time.time()),
-     "disposed_amount_raw":str(disposed),
-     "allocated_disposed_cost_raw":str(disposed_cost),
-     "remaining_amount_raw":str(actual),
-     "remaining_cost_raw":str(remaining_cost),
-     "sale_proceeds_known":False,
-     "method":"pro_rata_cost_basis_from_confirmed_wallet_balance"
-    }
-    self.save_position()
-    self.exit_status=None
-    self.valuation_error=None
-   self.log("User-confirmed partial disposal reconciled · "+units(disposed,self.decimals_for(target))+
-    " "+target+" removed from tracked lot · remaining cost allocated pro rata; sale proceeds / realized P&L are unknown.","warn")
-   return {"target":target,"disposedAmount":units(disposed,self.decimals_for(target)),
+     "at":int(time.time()),"disposed_amount_raw":str(disposed),
+     "allocated_disposed_cost_raw":str(disposed_cost),"remaining_amount_raw":str(actual),
+     "remaining_cost_raw":str(remaining_cost),"quote_asset":quote_asset,
+     "sale_proceeds_known":False,"method":"pro_rata_cost_basis_from_confirmed_wallet_balance"}
+    self.save_position(); self.exit_status=None; self.valuation_error=None
+   self.log("User-confirmed partial disposal reconciled · remaining cost kept in "+quote_asset+
+    "; sale proceeds and realized P/L remain unknown.","warn")
+   return {"target":target,"quoteAsset":quote_asset,
+    "disposedAmount":units(disposed,self.decimals_for(target)),
     "remainingAmount":units(actual,self.decimals_for(target)),
-    "remainingCostPcock":units(remaining_cost,self.decimals_for("PCOCK")),
-    "disposedCostAllocatedPcock":units(disposed_cost,self.decimals_for("PCOCK")),
+    "remainingCostQuote":units(remaining_cost,self.decimals_for(quote_asset)),
+    "disposedCostAllocatedQuote":units(disposed_cost,self.decimals_for(quote_asset)),
     "saleProceedsKnown":False}
   finally:
-   with self.lock:
-    self.busy=False
-    self.last_update=time.time()
-
+   with self.lock: self.busy=False; self.last_update=time.time()
  def snapshot(self):
   scan_market_board=False
   with self.lock:
