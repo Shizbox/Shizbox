@@ -1463,7 +1463,7 @@ function buildChatReport(s,profile,browserMarkets){
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
-   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":"POSITION_EXIT"):"NONE")+
+   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE")+
    " | RPC="+clean(s.rpcUrl,90),
   "BALANCES PCOCK="+num(bal.PCOCK,4)+" PNS="+num(bal.PNS,4)+" DEX="+num(bal.DEX,4)+
    " LEND="+num(bal.LEND,4)+" HEX="+num(bal.HEX,4)+" PLS="+num(s.plsBalance,2)+
