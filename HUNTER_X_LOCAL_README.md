@@ -1,16 +1,22 @@
-# HUNTER X 2.2.0 — Aurelion Liquid-Metal Cockpit + Verified Portfolio Ledger
+# HUNTER X 2.3.0 — Aurelion Liquid-Metal Cockpit + Time-Decaying Exit Targets
 
-**Status: 2.2.0 engineering release. GitHub Actions passed Python compilation, 56 unit tests, dashboard JavaScript syntax, report-copy/clipboard fallback, optional market-tile rendering, and strategy/reserve smoke tests. The release has not been validated through a new live trade. AUTO remains OFF by default.**
+**Status: 2.3.0 engineering update. Adds a tested 10/15/30-minute take-profit taper and a compact ChatGPT trade report; CI validation is pending. No live-trade validation is claimed. AUTO remains OFF by default.**
 
-## HUNTER X 2.2.0 · Aurelion liquid-metal cockpit and verified trade ledger
+## HUNTER X 2.3.0 · faster, age-aware profit realization
 
-Version 2.2.0 introduces a continuous obsidian-glass instrument-panel design with brushed champagne-metal edges, restrained gold reflections, animated market/portfolio telemetry, and a dedicated holdings / completed-trade ledger. The structure avoids repeated card grids and adapts to narrower screens.
+The configured default take-profit ceiling is +3.00%. A position keeps its market-adjusted target for the first 10 minutes, then tapers linearly to 50% of that target by minute 15. From minute 15 to minute 30, the target tapers linearly toward a +0.50% net-of-gas floor. The target is applied to gas-adjusted economics and requires a fresh verified reverse quote; it does not weaken entry route/friction limits or turn an estimate into a fill. At 30 minutes, the existing policy applies: a position that is profitable after gas may exit at breakeven, while an underwater position enters +0.50% net recovery mode. There is no forced loss sale.
+
+The dashboard shows the live target, timer phase and hold age. The copied ChatGPT report keeps the all-time completed-trade count and quote-denominated realized P/L totals, and includes the 12 newest detailed trade rows so a growing journal remains practical to paste into chat. The full local cockpit ledger still retains up to 50 detailed trades.
+
+## HUNTER X 2.2.0 · Aurelion liquid-metal cockpit and verified portfolio ledger
+
+Version 2.2.0 introduced a continuous obsidian-glass instrument-panel design with brushed champagne-metal edges, restrained gold reflections, animated market/portfolio telemetry, and a dedicated holdings / completed-trade ledger. The structure avoids repeated card grids and adapts to narrower screens.
 
 The wallet section marks each non-zero holding in USD from the best available live PulseChain spot pool. PLS and WPLS use a WPLS market price proxy; target assets use a live PulseChain token/pool mark. Each mark records its source pool, venue, liquidity and timestamp. Prices older than three minutes are labelled stale; missing prices are not fabricated. Portfolio equity shows a partial/stale qualifier when not every non-zero balance can be marked.
 
 The local trade journal now stores a wallet-scoped cumulative completed-round-trip count and realized quote/USD P/L aggregates, plus the latest 50 detailed trade records. The all-time count and aggregates are persisted independently of the rolling detail rows. Each completed sale records trade size, quote spent/received, gross/net quote P/L, execution-time USD mark (when fresh), entry regime/allocation, entry route/market evidence, exit route and transaction references. If a legacy journal has already rolled past its retained window, the UI/report labels the count as a lower bound and P/L detail as partial. Trades from before the journal existed are not inferred; a missing historical USD mark remains unavailable rather than being backfilled at today's price.
 
-The copied ChatGPT report now includes total/partial completed round-trip count, per-quote realized P/L aggregates, all retained trade rows, wallet holdings with USD values and source/age, total marked wallet equity, reserve vs. spendable inventory, and the same data-coverage flags displayed by the cockpit. The report limit is 18,000 characters to allow a useful transaction ledger while keeping a clear end marker.
+The copied ChatGPT report includes exact/partial completed round-trip count, all-time per-quote realized P/L aggregates, the 12 newest detailed trades, wallet holdings with USD values and source/age, total marked wallet equity, reserve vs. spendable inventory, and data-coverage flags. It is capped at 14,000 characters with a clear end marker.
 
 No strategy or transaction safety settings were loosened: the 250,000 PLS reserve, 4-bps slippage, execution simulations, exact-approval rules, strict router/pool verification, one-position limit, and AUTO OFF startup default remain unchanged. This release has not been live-trade validated; CI only validates code and test behavior.
 
@@ -123,9 +129,9 @@ A queued response means **queued, not sold**. A confirmed sale is only reported 
 ### More responsive exit logic
 Entry selection and exit-market reading now use separate filters. An exit-market row can inform sell timing when it has a valid price and adequate depth, even if recent buy count, transaction count or turnover would disqualify it as a new entry. Missing/stale exit metrics no longer silently lower the user-configured profit ceiling; the agent keeps the configured ceiling until it has meaningful live exit data.
 
-The new default configured take-profit ceiling is **+3.00%**. In NORMAL mode, the adaptive target can step down to +2.50% for building flow or +1.50% for mixed flow; strong volume, positive short-horizon trend and buy pressure retain the full configured ceiling. In LOW_VOLUME mode, the target ranges from +1.00% to +1.50%. After a position records a net-of-gas peak of at least +3.00%, a 1.00% pullback can activate a trailing exit that seeks to lock at least +1.50% net of estimated entry/exit gas and slippage. The target is still capped by the configured take-profit ceiling. These are heuristic exit controls, not a guarantee of execution price or profit.
+The configured target ceiling is **+3.00%**. In NORMAL mode, the market-adaptive base can step down to +2.50% for building flow or +1.50% for mixed flow; LOW_VOLUME mode selects +1.00% to +1.50%. HUNTER X 2.3.0 then applies the age-based 10/15/30-minute taper described at the top of this file. The separate trailing-profit rule remains: after a net-of-gas peak of at least +3.00%, a 1.00% pullback can activate a +1.50% net lock. These are heuristic exit controls, not guarantees of execution price or profit.
 
-A legacy saved take-profit ceiling of +0.50% or +1.00% is upgraded to +3.00% when schema v3 is loaded; higher custom ceilings are preserved. The existing 0.04% slippage configuration is preserved, and the 250,000 PLS gas reserve remains untouched by trade sizing.
+Legacy settings migration to +3.00% remains in place for older schema versions; higher user-set custom ceilings are preserved. The existing 0.04% slippage configuration is preserved, and the 250,000 PLS gas reserve remains untouched by trade sizing.
 
 ### Capital allocation and position count
 The normal regime uses up to 90% of available PLS/WPLS quote inventory for a single entry, bounded by the 90% aggregate-deployment ceiling. LOW_VOLUME mode deliberately uses sequential 18% tickets. The remaining amount is not silently invested in multiple concurrent positions: **this engine still tracks one open position at a time**. It can rotate into another asset only after the current lot is fully closed and its wallet balance/cost accounting is reconciled. Multi-position / multi-token concurrent accounting is not supported in 2.0.1, so it must not be described as live or enabled.
