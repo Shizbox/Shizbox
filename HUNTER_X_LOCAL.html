@@ -1634,32 +1634,40 @@ async function runAutoCycle(){
  }
 }
 function renderAutomationPlan(){
- const winner=chooseLeader(),pcock=num(state.balances.PCOCK);
- const order=pcock===null?null:pcock*strategy.entryPct/100;
- const exposure=pcock===null?null:pcock*strategy.maxExposurePct/100;
+ const winner=chooseLeader(),reg=state.marketRegime||{mode:"CALIBRATING"},mode=reg.mode||"CALIBRATING";
  const profile=state.autoArmed?"AUTOPILOT ARMED":strategySaved?"SAVED PROFILE · LOCAL":"DRAFT PROFILE";
  setText("strategyStatus",winner?"LEADER · "+winner.m.target:profile);
- let lines=[];
+ const lines=[];
  if(state.position){
   const p=state.position,x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
+  const qa=p.quoteAsset||"PCOCK",qd=state.tokenMeta[qa]??18,td=state.tokenMeta[p.target]??18;
+  const costRaw=BigInt(p.costQuoteRaw||p.costPcockRaw||"0"),qtyRaw=BigInt(p.amountRaw||"0");
+  const cost=Number(formatUnits(costRaw,qd)),qty=Number(formatUnits(qtyRaw,td));
   const ceiling=Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS);
   const active=Math.max(TP_MIN_BPS,Math.min(ceiling,Number(state.activeTakeProfitBps||ceiling)));
-  const threshold=BigInt(p.costPcockRaw)*BigInt(active)/10000n;
+  const floor=x&&num(x.required_quote)!==null?num(x.required_quote):cost*active/10000;
   const routeName=x&&x.route_name?x.route_name:(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):"saved verified route");
-  lines.push("OPEN: "+p.target+" · entry route "+routeName+" · active adaptive goal "+targetPctText(active)+" net PCOCK.");
-  lines.push("Actual cost "+fmtQty(Number(formatUnits(BigInt(p.costPcockRaw),state.tokenMeta.PCOCK??18)),4)+" PCOCK · active sell floor "+fmtQty(Number(formatUnits(threshold,state.tokenMeta.PCOCK??18)),4)+" PCOCK.");
-  lines.push("Adaptive rationale: "+(x&&x.adaptive_target_reason||state.adaptiveTargetReason||"Waiting for fresh live volume and momentum."));
-  lines.push("30-minute policy: if net quote is nonnegative at the 30-minute check, exit at breakeven; if underwater, latch recovery until at least +0.50% net PCOCK.");
-  if(x&&x.route_name)lines.push("Current best reverse route: "+x.route_name+" · returns proceeds to PCOCK.");
+  lines.push("OPEN: "+p.target+" · "+qa+"-quoted position · entry route "+routeName+".");
+  lines.push("Tracked quantity "+fmtQty(qty,4)+" "+p.target+" · actual spent "+fmtQty(cost,4)+" "+qa+" · exit floor "+fmtQty(floor,4)+" "+qa+".");
+  lines.push("Adaptive net target "+targetPctText(active)+" · "+(x&&x.adaptive_target_reason||"waiting for fresh volume, momentum and pressure data."));
+  lines.push("Gas accounting: entry PLS gas is recorded from receipts and converted into "+qa+"; estimated exit gas is included in the exit threshold. Quote conversion unavailable means no automatic profit exit.");
+  if(x&&x.route_name)lines.push("Verified reverse route: "+x.route_name+" · proceeds return to "+qa+".");
+  lines.push("30-minute policy: a profitable-after-gas position may exit at breakeven; an underwater position enters recovery and waits for the +0.50% net threshold. This can hold longer; there is no forced loss sale.");
  }else if(winner){
-  const m=winner.m;
-  lines.push("LEADER: "+m.target+" via "+(m.routeName||"best verified PCOCK route")+" · signer ranks PNS, DEX, LEND and HEX using live five-minute volume, upward movement and buy pressure.");
-  lines.push("5m volume "+fmtMoney(m.volume5m,2)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · rank "+winner.score.toFixed(3)+".");
-  lines.push("Configured exit ceiling: "+targetPctText(state.takeProfitBps)+"; live exit model may reduce this to +3% or +2% when flow weakens. This is a heuristic, not a prediction.");
- }else lines.push("No entry yet: waiting for a fresh signer-quoted direct PCOCK or PCOCK→WPLS→target route with qualifying liquidity and activity.");
- lines.push(pcock===null?"Wallet balance: connect the local signer to calculate the PCOCK entry size.":"Indicative entry: "+fmtQty(order,4)+" PCOCK base (strength-scaled); max allocation: "+fmtQty(exposure,4)+" PCOCK.");
- lines.push("Routing: full path quoted before approval and re-quoted before signing; exit paths are re-discovered and freshly quoted back into PCOCK. PLS remains gas-only.");
- lines.push("PLS gas is excluded from PCOCK profit estimates. No profit target is guaranteed; there is no stop-loss.");
+  const m=winner.m,qa=m.quoteAsset||QUOTE_ASSET_FOR_TARGET(m.target);
+  const available=num(state.balances[qa])||0,pct=Number(state.currentEntryPct||90);
+  lines.push("LEADER: "+m.target+" funded with "+qa+" via "+(m.routeName||"verified Liberty V3 route")+".");
+  lines.push("5m volume "+fmtMoney(m.volume5m,2)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · score "+winner.score.toFixed(3)+".");
+  lines.push("Current market regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" observations.");
+  lines.push("Indicative ticket: "+fmtQty(available*pct/100,4)+" "+qa+" ("+pct+"% of that quote inventory). One position at a time; combined deployment can never exceed the saved 90% aggregate cap.");
+  lines.push(mode==="LOW_VOLUME"?"Low-volume cycle: sequential 18% tickets, smaller +0.50% to +1.00% exit targets only after gas conversion and reverse-route checks. Five completed cycles are a cadence objective, not a guarantee.":"Normal flow uses the configured entry size and adaptive normal-market profit target.");
+ }else{
+  lines.push("No entry yet: waiting for a fresh, auto-eligible, canonical Liberty V3 route with adequate liquidity, live activity, positive buy flow, and quote-denominated gas estimates.");
+  lines.push("Regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" rolling samples.");
+  lines.push("Tradeable lanes: PCOCK funded by WPLS; PNS, DEX, LEND and HEX funded by PCOCK. Native PLS remains gas-only.");
+ }
+ lines.push("Execution safety: 250,000 PLS reserve protected · slippage "+slippagePctText(state.slippageBps)+" · full route Quoter before approval and a fresh quote before signing.");
+ lines.push("The 90% cap is aggregate, not per lane. Low-volume trades are sequential, never five simultaneous deployments. More activity does not guarantee profit; no trade is the correct response when net edge or route safety is unverified.");
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
 }
