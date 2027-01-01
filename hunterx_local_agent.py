@@ -1530,6 +1530,8 @@ class Engine:
     "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
     "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
     "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route}
+   if p.get("entry_regime")=="LOW_VOLUME":
+    self.low_volume_round_trips+=1; self.persist_market_regime()
    with self.lock:
     self.position=None; self.save_position(); self.last_trade_at=time.time()
     self.exit_status={"target":target,"quote_asset":quote_asset,
