@@ -306,11 +306,17 @@ jobs:
           route_engine.pair_rows = lambda symbol: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
           route_engine.update_market_regime = lambda _rows: None
           route_engine.market_pool_eligible = lambda _row, require_buy_flow=True: True
-          route_engine.verify_pool = lambda pair, token_a, token_b: 500
+          verified_pairs = []
+          def verify_liberty_fixture(pair, token_a, token_b):
+              assert pair in ("bridge-pool", "pns-pool"), "non-Liberty pool reached direct verifier: "+str(pair)
+              verified_pairs.append(pair)
+              return 500
+          route_engine.verify_pool = verify_liberty_fixture
           route_engine.quote_route = lambda route, amount: (900, 200)
           assert route_engine.is_liberty_v3_market({"dexId":"liberty-swap"})
           assert not route_engine.is_liberty_v3_market({"dexId":"9mm"})
           route_rows = route_engine.verified_market_rows("PNS")
+          assert verified_pairs == ["bridge-pool", "pns-pool"]
           assert len(route_rows)==1
           assert route_rows[0]["quoteAsset"]=="WPLS"
           assert route_rows[0]["route"]["tokens"]==["WPLS","PCOCK","PNS"]
