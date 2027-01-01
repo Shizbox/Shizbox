@@ -210,7 +210,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 <body>
 <div class="app">
  <header class="top">
-  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FOUR-ASSET MARKET SCAN</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK quote inventory · PNS / DEX / LEND / HEX candidate scan · PLS reserved for gas</p></div></div>
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FIVE-ASSET ADAPTIVE MARKET ENGINE</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK + WPLS trade inventory · PCOCK / PNS / DEX / LEND / HEX rotation · PLS reserved for gas</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn" type="button" aria-label="Copy compact HUNTER X report for ChatGPT">Copy chat report</button>
@@ -337,8 +337,9 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      </div>
     </div>
     <div class="force-order">
-     <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY · OPTIONAL OVERRIDE</div><strong>NO ASSET PRESELECTED</strong><small>Autopilot is the default after you arm it. Choose an asset below only when you deliberately want to override live ranking for one manual entry.</small></div><span class="force-allocation">90% PCOCK ALLOCATION</span></div>
-     <div class="asset-selector" role="group" aria-label="Select a PCOCK-quoted trade target">
+     <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY · OPTIONAL OVERRIDE</div><strong>NO ASSET PRESELECTED</strong><small>Autopilot is the default after you arm it. Choose an asset below only when you deliberately want to override live ranking for one manual entry.</small></div><span class="force-allocation" id="allocationBadge">90% AGGREGATE CAP</span></div>
+     <div class="asset-selector" role="group" aria-label="Select one of five verified trade targets">
+      <button class="asset-choice" id="selectPcock" data-buy-target="PCOCK" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PCOCK <i>/ WPLS</i></strong><small id="forcePcockMeta">Scanning WPLS-funded route…</small><b id="forcePcockPrice">—</b></button>
       <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Scanning market…</small><b id="forcePnsPrice">—</b></button>
       <button class="asset-choice" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="false"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Scanning market…</small><b id="forceDexPrice">—</b></button>
       <button class="asset-choice" id="selectLend" data-buy-target="LEND" type="button" aria-pressed="false"><span class="asset-index">03 / TARGET</span><strong>LEND <i>/ PCOCK</i></strong><small id="forceLendMeta">Scanning direct quote route…</small><b id="forceLendPrice">—</b></button>
@@ -520,7 +521,8 @@ const TOKENS={
  WPLS:{address:"0xa1077a294dde1b09bb078844df40758a5d0f9a27",symbol:"WPLS"},
  PCOCK:{address:"0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f",symbol:"PCOCK"}
 };
-const TRADE_TARGETS=["PNS","DEX","LEND","HEX"];
+const TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"];
+const QUOTE_ASSET_FOR_TARGET=t=>t==="PCOCK"?"WPLS":"PCOCK";
 const TOKEN_LIST=[TOKENS.PCOCK,TOKENS.WPLS,...TRADE_TARGETS.map(t=>TOKENS[t])];
 // Runtime-verified Liberty Swap V3 deployment on PulseChain.
 const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
@@ -534,7 +536,7 @@ const $=id=>document.getElementById(id);
 const state={
  running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,profileHydrated:false,
  lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
- pairs:{PNS:[],DEX:[],LEND:[],HEX:[]},lendWatch:null,hexWatch:null,pcockWatch:null,wplsWatch:null,
+ pairs:{PCOCK:[],PNS:[],DEX:[],LEND:[],HEX:[]},lendWatch:null,hexWatch:null,pcockWatch:null,wplsWatch:null,
  marketCandidates:[],marketScanAt:0,activeTakeProfitBps:DEFAULT_TAKE_PROFIT_BPS,adaptiveTargetReason:"Waiting for signer market scan.",
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
@@ -542,7 +544,7 @@ const state={
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"PCOCK",routeQuoteAssets:["PCOCK","WPLS"],marketModelVersion:null,marketHistorySeconds:1800,
- marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,
+ marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,marketRegime:null,currentEntryPct:90,lowVolumeRoundTrips:0,lowVolumeTicket:1,
  rpcTelemetry:null,wssTelemetry:null,multicallTelemetry:null,graphTelemetry:null,noTradeReasons:null,
  takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:null,positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:1800,gasPricePremiumBps:1000
 };
@@ -743,7 +745,7 @@ function renderCockpitControls(){
  const minus=$("slippageMinus"),plus=$("slippagePlus"),canSlippage=state.localMode&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash&&!!state.address&&Number(state.chainId)===CHAIN;
  if(minus)minus.disabled=!canSlippage||slip<=SLIPPAGE_MIN_BPS;if(plus)plus.disabled=!canSlippage||slip>=SLIPPAGE_MAX_BPS;
  const selected=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;state.selectedBuyTarget=selected;
- const ui={PNS:["selectPns","forcePnsPrice","forcePnsMeta"],DEX:["selectDex","forceDexPrice","forceDexMeta"],LEND:["selectLend","forceLendPrice","forceLendMeta"],HEX:["selectHex","forceHexPrice","forceHexMeta"]};
+ const ui={PCOCK:["selectPcock","forcePcockPrice","forcePcockMeta"],PNS:["selectPns","forcePnsPrice","forcePnsMeta"],DEX:["selectDex","forceDexPrice","forceDexMeta"],LEND:["selectLend","forceLendPrice","forceLendMeta"],HEX:["selectHex","forceHexPrice","forceHexMeta"]};
  TRADE_TARGETS.forEach(target=>{
   const [buttonId,priceId,metaId]=ui[target],button=$(buttonId),m=bestMetric(target),candidate=bestRouteCandidate(target);
   if(button){button.classList.toggle("selected",selected===target);button.setAttribute("aria-pressed",selected===target?"true":"false");}
@@ -1263,8 +1265,8 @@ function applyAgentStatus(data){
  state.plsBalance=data.pls===null?null:Number(data.pls);state.gasReserve=Number(data.gasReserve||250000);
  state.routerVerified={ok:!!data.routerVerified,checkedAt:Date.now(),error:data.routerError||null};
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
- state.position=data.position?{owner:data.position.wallet,target:data.position.target,amountRaw:String(data.position.amount_raw),
-  costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
+ state.position=data.position?{owner:data.position.wallet,target:data.position.target,quoteAsset:data.position.quote_asset||"PCOCK",amountRaw:String(data.position.amount_raw),
+  costQuoteRaw:String(data.position.cost_raw),costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
@@ -1281,7 +1283,8 @@ function applyAgentStatus(data){
  state.marketCandidatesCount=Number(data.marketCandidatesCount||0);
  state.rpcTelemetry=data.rpcTelemetry||null;state.wssTelemetry=data.wssTelemetry||null;
  state.multicallTelemetry=data.multicallTelemetry||null;state.graphTelemetry=data.graphTelemetry||null;
- state.noTradeReasons=data.noTradeReasons||null;
+ state.noTradeReasons=data.noTradeReasons||null;state.marketRegime=data.marketRegime||{mode:"CALIBRATING",confidence:0,sampleCount:0,reason:"Waiting for local regime learner."};
+  state.currentEntryPct=Number(data.currentEntryPct??data.allocationPct??90);state.lowVolumeRoundTrips=Number(data.lowVolumeRoundTrips||0);state.lowVolumeTicket=Number(data.lowVolumeTicket||1);
  state.slippageBps=Number(data.slippageBps??4);state.txOutcomeUncertain=!!data.txOutcomeUncertain;
  state.positionBalanceMismatch=!!data.positionBalanceMismatch;state.positionShortfall=String(data.positionShortfall??"0");state.maxHoldSeconds=Number(data.maxHoldSeconds??1800);state.gasPricePremiumBps=Number(data.gasPricePremiumBps??1000);
  const profile=data.profile||null;
@@ -1890,6 +1893,7 @@ $("slippageMinus").addEventListener("click",()=>adjustSlippage(-SLIPPAGE_STEP_BP
 $("slippagePlus").addEventListener("click",()=>adjustSlippage(SLIPPAGE_STEP_BPS));
 $("slippageRange").addEventListener("input",()=>{const v=Number($("slippageRange").value);setText("slippageValue",slippagePctText(v));setText("slippageDisplay",slippagePctText(v));setText("slippageBpsDisplay",Math.round(v)+" BPS");});
 $("slippageRange").addEventListener("change",()=>setSlippageBps(Number($("slippageRange").value)));
+$("selectPcock").addEventListener("click",()=>selectBuyTarget("PCOCK"));
 $("selectPns").addEventListener("click",()=>selectBuyTarget("PNS"));
 $("selectDex").addEventListener("click",()=>selectBuyTarget("DEX"));
 $("selectLend").addEventListener("click",()=>selectBuyTarget("LEND"));
