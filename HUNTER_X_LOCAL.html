@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.1.4 · NEXUS Cockpit</title>
+<title>HUNTER X 2.2.0 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -459,6 +459,206 @@ button:focus-visible,.btn:focus-visible,.asset-choice:focus-visible,.target-step
 
 /* NEXUS is the primary scene; disable the older ambient-only canvas to avoid double RAF loops. */
 #ambientCanvas{display:none!important}
+
+/* 2.2.0 AURELION MATERIAL SYSTEM — obsidian glass, brushed champagne metal, continuous instrumentation */
+:root{
+ --bg:#08090a;--panel:#101113;--panel2:#0b0d0f;--line:rgba(203,174,119,.24);
+ --muted:#a99c87;--text:#f1ebdf;--lime:#e6c78a;--teal:#d6b77a;--amber:#e6c78a;
+ --red:#f1847c;--green:#a7c5aa;--gold:#d9bd87;--gold-hi:#f3e2b8;--silver:#b8bec3;
+ --metal-dark:#222427;--radius:0px;
+}
+html{background:var(--bg);scroll-behavior:smooth}
+body{
+ background:
+  radial-gradient(ellipse at 16% -18%,rgba(190,151,89,.14),transparent 42%),
+  radial-gradient(ellipse at 90% 16%,rgba(104,113,119,.10),transparent 35%),
+  linear-gradient(180deg,#0b0c0e 0%,#070809 68%,#0a0b0c 100%);
+ color:var(--text);
+}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.13;
+ background-image:repeating-linear-gradient(112deg,transparent 0 4px,rgba(255,255,255,.018) 5px,transparent 6px 11px);
+ mix-blend-mode:screen}
+.app{max-width:1860px;padding:clamp(12px,2.1vw,34px) clamp(12px,2.4vw,42px) 55px}
+.top{margin-bottom:15px}
+.logo{border-radius:2px;background:linear-gradient(145deg,#f6e5bd 0%,#b78b4e 36%,#3c3024 48%,#d7bd8c 78%,#faf0d7 100%);
+ color:#12100c;border:1px solid #f0dba9;box-shadow:0 0 28px rgba(201,161,93,.22),inset 0 1px 2px #fff9}
+.eyebrow{color:var(--gold-hi)}
+.brand h1{letter-spacing:.14em;font-weight:760}
+.brand p{color:#9e9689}
+.status,.tag,.console-state,.intel-sync,.liquid-telemetry{
+ border-radius:2px;border-color:rgba(205,174,120,.34);background:rgba(12,13,14,.72);
+ backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);
+ box-shadow:inset 0 1px 0 rgba(255,244,218,.11),0 8px 25px #0005}
+.btn{border-radius:2px;text-transform:uppercase;letter-spacing:.11em;font-size:9px}
+.btn.primary{background:linear-gradient(135deg,#f3e1b5,#ba9257 54%,#e5cc98);color:#17130e;border:1px solid #e9d6ad;box-shadow:inset 0 1px 0 #fff9,0 6px 22px #0007}
+.btn.secondary{background:linear-gradient(180deg,#27282a,#111315);border:1px solid #8b7755;color:#e6ddcc;box-shadow:inset 0 1px 0 #fff2,0 7px 18px #0007}
+.btn.danger,.trade-actions .btn.cash{border-radius:2px;background:linear-gradient(135deg,#713d3d,#2b191a 54%,#8d5550);border:1px solid #b5776d;color:#ffe9df}
+.shell{
+ position:relative;overflow:hidden;border:1px solid transparent;border-radius:3px;
+ background:linear-gradient(150deg,rgba(14,15,16,.95),rgba(7,8,9,.97) 56%,rgba(18,17,15,.96)) padding-box,
+ linear-gradient(132deg,#8e754e 0%,#ead5a5 11%,#373b3f 28%,#b58e55 56%,#565b60 73%,#e8d4a7 100%) border-box;
+ box-shadow:0 38px 120px #000c,inset 0 1px 0 rgba(255,255,255,.10),0 0 52px rgba(179,143,83,.08);
+ backdrop-filter:blur(32px) saturate(1.18);-webkit-backdrop-filter:blur(32px) saturate(1.18)}
+.shell:before{content:"";position:absolute;pointer-events:none;z-index:4;inset:0 0 auto;height:1px;
+ background:linear-gradient(90deg,transparent,#f3e1bb,#9a7b4c 35%,#d5d9dc 55%,#d3b77f 80%,transparent);
+ box-shadow:0 0 18px rgba(216,190,138,.25)}
+.mission{background:linear-gradient(100deg,rgba(20,19,17,.86),rgba(12,13,14,.72) 60%,rgba(19,18,16,.75));border-color:rgba(213,183,130,.28);padding:18px 22px}
+.mission .eyebrow{color:#d5b77e}.mission h2{color:#f1e6d3;letter-spacing:.01em;font-weight:620}
+.mission p{color:#aaa08f}
+.section,.pair,.stat,.balance,.instrument-panel,.live-metric,.market-reference,.profit-ladder,.force-order,.automation-preview,.decision,.regime-panel,.advanced-drawer,.intel-board,.liquidity-vials-panel,.trade-console{
+ backdrop-filter:blur(24px) saturate(1.15);-webkit-backdrop-filter:blur(24px) saturate(1.15);
+ box-shadow:none}
+.section{border:0;border-bottom:1px solid rgba(198,168,116,.23);border-radius:0;background:transparent;padding:clamp(12px,1.5vw,20px);overflow:visible}
+.section:after{display:none}
+.section:hover{border-color:rgba(226,195,142,.43);box-shadow:none;transform:none}
+.secthead{border-bottom:1px solid rgba(203,174,119,.22);padding-bottom:9px}
+.secthead h3{color:#e8d7b6;letter-spacing:.13em;text-transform:uppercase;font-size:9px}
+.secthead span{color:#a99b84}
+.cockpit-hero{border-top:1px solid rgba(216,188,138,.28);border-bottom:1px solid rgba(216,188,138,.28)}
+.trade-console{border:1px solid rgba(192,158,99,.43);border-radius:3px;background:
+ radial-gradient(ellipse at 50% 5%,rgba(205,168,103,.14),transparent 43%),
+ linear-gradient(135deg,rgba(18,18,17,.96),rgba(8,9,10,.97) 68%,rgba(27,23,18,.95));
+ box-shadow:inset 0 1px 0 rgba(255,245,220,.14),inset 0 0 42px rgba(194,158,99,.04),0 20px 60px #0009}
+.trade-console:before{opacity:.14;background-image:linear-gradient(rgba(211,181,126,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(211,181,126,.12) 1px,transparent 1px)}
+.trade-console:after{display:block;height:1px;background:linear-gradient(90deg,transparent,#e9d4a7,#8c7147,#c7cdd1,transparent);box-shadow:0 0 17px rgba(215,187,137,.34)}
+.nexus-stage{border-radius:2px;border:1px solid rgba(208,176,119,.29);background:radial-gradient(ellipse at 50% 45%,rgba(142,112,63,.18),transparent 45%),linear-gradient(145deg,#111314,#090a0b)}
+.intel-board,.liquidity-vials-panel,.instrument-panel,.automation-preview,.advanced-drawer{
+ border-radius:2px!important;border:1px solid rgba(195,164,112,.24)!important;
+ background:linear-gradient(130deg,rgba(34,32,28,.32),rgba(10,11,12,.55) 60%,rgba(34,31,26,.25))!important;
+ box-shadow:inset 0 1px 0 rgba(255,244,220,.09)!important}
+.intel-kicker,.liquid-eyebrow,.instrument-kicker{color:#d7bb83!important;letter-spacing:.2em}
+.intel-radar svg circle,.intel-radar svg path{stroke:rgba(212,181,125,.36)}
+.intel-radar .intel-core{fill:#e2c48c;stroke:#f6e3bb}
+.intel-sweep{fill:rgba(208,175,117,.12)}
+.intel-rows-head,.intel-rows>div{border-color:rgba(203,174,119,.17)}
+.intel-sync{color:#dec99f}
+.hero-core .instrument-kicker{color:#e6d2a7}
+.main-dial-track,.dial-track{stroke:rgba(181,154,111,.18)}
+.main-dial-progress,.dial-progress{stroke:#d6b77e}
+.live-metric,.pm,.stat,.balance,.pair{
+ border-radius:0!important;background:transparent!important;box-shadow:none!important;
+ border:0!important;border-bottom:1px solid rgba(195,165,115,.19)!important}
+.stats{background:rgba(17,17,16,.46);border-color:rgba(210,179,124,.28)}
+.stat{border-right:1px solid rgba(195,165,115,.2)!important}
+.stat label,.balance label,.field label,.pm label{color:#ac9b7f!important;letter-spacing:.17em}
+.stat strong,.price,.live-metric strong,.balance b{color:#efe2c6;text-shadow:0 0 26px rgba(215,185,130,.1)}
+.pairgrid{gap:0}
+.pair{padding:15px 12px;border-right:1px solid rgba(195,165,115,.16)!important}
+.pair:hover{transform:none;border-color:rgba(224,193,139,.4)!important;box-shadow:none}
+.pairname{color:#e9d8b5}
+.signal{border-radius:1px;background:rgba(179,148,95,.12);color:#e1c58d}
+.pm{padding:7px 5px}
+.pools{gap:0}
+.poolrow{border:0;border-bottom:1px solid rgba(190,161,111,.15);border-radius:0;background:transparent;padding:11px 5px}
+.poolrow:not(.head):hover{background:linear-gradient(90deg,rgba(202,167,107,.08),transparent);border-color:rgba(215,184,129,.34)}
+.poolrow.head{border-bottom:1px solid rgba(207,177,124,.28);padding-top:5px}
+.poolval{color:#e5d7bb}
+.balance{padding:10px 6px!important}
+.balances{gap:0 13px}
+.activityrow{border-color:rgba(193,164,114,.16)}
+.activityrow p{color:#d3c7b1}
+.decision{border:1px solid rgba(205,174,120,.27);border-radius:2px;background:linear-gradient(110deg,rgba(198,162,100,.12),rgba(9,10,10,.4))}
+.ready{border-color:rgba(196,165,114,.15)}
+.field input{border:1px solid rgba(198,167,115,.34);border-radius:1px;background:rgba(5,6,7,.75)}
+.tag,.signal,.console-state{border-radius:1px}
+.foot{border-color:rgba(202,172,121,.25);color:#9c907c}
+.errorline{color:#e6bf82}
+/* Portfolio ledger is a continuous glass-and-metal instrument, not a grid of cards. */
+.metal-ledger{position:relative;isolation:isolate;overflow:hidden;margin:0 0 4px;padding:clamp(17px,2.2vw,30px);
+ border-top:1px solid transparent;border-bottom:1px solid transparent;
+ background:linear-gradient(155deg,rgba(28,27,24,.86),rgba(9,10,11,.93) 42%,rgba(18,17,15,.89)) padding-box,
+ linear-gradient(100deg,#655239,#e0c58d 22%,#596067 48%,#a9864e 73%,#e5d4ad) border-box;
+ box-shadow:inset 0 1px 0 rgba(255,248,231,.15),inset 0 -1px 0 rgba(7,8,9,.9),0 23px 60px #0009;
+ backdrop-filter:blur(32px) saturate(1.2);-webkit-backdrop-filter:blur(32px) saturate(1.2)}
+.metal-ledger:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.2;
+ background:repeating-linear-gradient(112deg,transparent 0 3px,rgba(245,226,188,.06) 4px,transparent 5px 9px),
+ radial-gradient(ellipse at 82% 0,rgba(225,190,125,.18),transparent 39%)}
+.metal-ledger:after{content:"";position:absolute;top:0;left:-38%;width:24%;height:1px;background:linear-gradient(90deg,transparent,#fff1cc,transparent);
+ box-shadow:0 0 20px #d7b77b;animation:metalSweep 9s linear infinite;pointer-events:none}
+@keyframes metalSweep{0%{transform:translateX(0);opacity:0}8%{opacity:.8}55%{opacity:.4}100%{transform:translateX(620%);opacity:0}}
+.metal-ledger-top{display:flex;justify-content:space-between;align-items:center;gap:15px;padding-bottom:14px;border-bottom:1px solid rgba(215,185,129,.22)}
+.metal-eyebrow,.metal-label,.metal-section-title>div>span{font-size:8px;letter-spacing:.23em;font-weight:900;color:#cbb17e}
+.metal-ledger-top h2{margin:4px 0;font-size:clamp(15px,1.5vw,21px);letter-spacing:.17em;font-weight:620;color:#f1e4c9}
+.metal-ledger-top h2 span{color:#bda06b;padding:0 5px}
+.metal-ledger-top p{margin:0;color:#a99f8c;font-size:9px;letter-spacing:.08em}
+.metal-feed-state{display:flex;align-items:center;gap:8px;font-size:8px;letter-spacing:.16em;color:#b7a27c;white-space:nowrap}
+.metal-feed-state i{width:6px;height:6px;border-radius:50%;background:#9f8a64;box-shadow:0 0 10px currentColor}
+.metal-feed-state i.live{background:#cfbb88}.metal-feed-state i.stale{background:#c47b66}
+.metal-overview{display:grid;grid-template-columns:minmax(230px,.86fr) minmax(0,2.2fr);gap:clamp(18px,3vw,52px);align-items:center;padding:19px 0 17px}
+.metal-net-worth{min-width:0}
+.metal-label em{font-style:normal;color:#9c8c70;margin-left:6px}
+.metal-net-worth strong{display:block;margin:7px 0 3px;color:#f2e5c9;font-size:clamp(32px,4.4vw,58px);font-weight:540;letter-spacing:-.055em;line-height:1.02;font-variant-numeric:tabular-nums;text-shadow:0 0 35px rgba(215,184,127,.13)}
+.metal-net-worth small{color:#a99d88;font-size:9px;letter-spacing:.06em}
+.metal-overview-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-left:1px solid rgba(208,176,119,.22)}
+.metal-overview-stats>div{padding:8px 13px;border-right:1px solid rgba(208,176,119,.18);min-width:0}
+.metal-overview-stats span{display:block;min-height:21px;color:#aa9879;font-size:7px;font-weight:900;letter-spacing:.16em;line-height:1.5}
+.metal-overview-stats b{display:block;margin:4px 0;color:#f0dfbe;font-size:clamp(15px,1.7vw,22px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.metal-overview-stats small{display:block;color:#958c7c;font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metal-rail{height:2px;position:relative;background:linear-gradient(90deg,transparent,rgba(190,157,99,.22),rgba(231,208,160,.68),rgba(126,137,145,.3),transparent)}
+.metal-rail i{position:absolute;left:0;top:-1px;width:16%;height:3px;background:linear-gradient(90deg,transparent,#f6e5bd,#c4a267,transparent);filter:drop-shadow(0 0 5px #dfc18a);animation:railGlide 7.5s ease-in-out infinite alternate}
+@keyframes railGlide{from{transform:translateX(0)}to{transform:translateX(520%)}}
+.metal-ledger-grid{display:grid;grid-template-columns:minmax(310px,.88fr) minmax(0,1.65fr);gap:clamp(17px,2.4vw,34px);padding-top:19px}
+.metal-holdings,.metal-trades{min-width:0}
+.metal-holdings{padding-right:clamp(12px,2vw,25px);border-right:1px solid rgba(208,176,119,.2)}
+.metal-section-title{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:11px}
+.metal-section-title h3{margin:4px 0 0;color:#efe2c7;font-size:13px;font-weight:570;letter-spacing:.025em}
+.metal-section-title>small{font-size:7px;letter-spacing:.13em;color:#9b8a6e;text-align:right}
+.metal-table-head{display:grid;align-items:center;gap:9px;padding:8px 7px;border-top:1px solid rgba(210,180,126,.29);border-bottom:1px solid rgba(210,180,126,.25);color:#9d8d70;font-size:7px;font-weight:900;letter-spacing:.13em}
+.holdings-columns{grid-template-columns:minmax(82px,.72fr) minmax(95px,1fr) minmax(80px,.74fr) minmax(75px,.8fr)}
+.metal-table-body{display:grid}
+.metal-holding-row{display:grid;grid-template-columns:minmax(82px,.72fr) minmax(95px,1fr) minmax(80px,.74fr) minmax(75px,.8fr);gap:9px;align-items:center;padding:10px 7px;border-bottom:1px solid rgba(191,164,119,.13);font-size:9px;font-variant-numeric:tabular-nums}
+.metal-asset{color:#ede0c5;font-size:9px;font-weight:800;letter-spacing:.08em}
+.metal-asset small{display:block;margin-top:3px;color:#817968;font-size:7px;font-weight:500;letter-spacing:0}
+.metal-number{text-align:right;color:#cabfa9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metal-number.value{color:#f0dfbd;font-weight:700}
+.metal-number.muted{color:#8d8577}
+.metal-price-state{font-size:7px;color:#a98c5c;margin-left:4px}
+.metal-holdings-foot,.metal-trades-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;color:#9f937f;font-size:8px}
+.metal-chart{height:104px;position:relative;margin:8px 0 13px;overflow:hidden;border-bottom:1px solid rgba(205,174,120,.2);background:linear-gradient(180deg,rgba(210,176,113,.07),transparent)}
+#tradeLedgerCanvas{width:100%;height:104px;display:block}
+.metal-chart-overlay{position:absolute;inset:7px 10px auto;display:flex;justify-content:space-between;pointer-events:none}
+.metal-chart-overlay span{color:#9d8a68;font-size:7px;letter-spacing:.17em}
+.metal-chart-overlay b{color:#e6d3aa;font-size:10px;font-weight:650}
+.trade-columns{grid-template-columns:minmax(175px,1.8fr) minmax(90px,.85fr) minmax(75px,.72fr) minmax(75px,.72fr)}
+.metal-trade-rows{max-height:385px;overflow:auto;scrollbar-width:thin;scrollbar-color:#796344 transparent}
+.metal-trade-row{display:grid;grid-template-columns:minmax(175px,1.8fr) minmax(90px,.85fr) minmax(75px,.72fr) minmax(75px,.72fr);gap:9px;align-items:center;padding:10px 7px;border-bottom:1px solid rgba(191,164,119,.13);font-size:8px;font-variant-numeric:tabular-nums}
+.metal-trade-main{min-width:0}
+.metal-trade-main b{display:block;color:#eee0c4;font-size:9px;letter-spacing:.035em}
+.metal-trade-main small{display:block;margin-top:3px;color:#938a7a;font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metal-trade-pnl{text-align:right;white-space:nowrap;color:#d3c6ae}
+.metal-trade-pnl.positive{color:#d5c08d}.metal-trade-pnl.negative{color:#e28b7f}
+.metal-trade-hash{color:#8e826e;font-size:7px;text-align:right;white-space:nowrap}
+.metal-empty{padding:18px 8px;color:#948a78;font-size:9px;line-height:1.6;letter-spacing:.025em}
+.metal-gain{color:#d8c18c!important}.metal-loss{color:#e28b7f!important}
+.advanced-drawer{border-radius:0!important;border:0!important;border-top:1px solid rgba(203,174,119,.23)!important;background:rgba(10,11,12,.55)!important}
+.advanced-drawer>summary{padding:14px 19px;color:#c9b58c;letter-spacing:.18em;font-size:8px}
+@media(max-width:1050px){
+ .metal-overview{grid-template-columns:1fr;gap:12px}
+ .metal-overview-stats{border-left:0;border-top:1px solid rgba(208,176,119,.22);padding-top:10px}
+ .metal-ledger-grid{grid-template-columns:1fr}
+ .metal-holdings{padding-right:0;padding-bottom:16px;border-right:0;border-bottom:1px solid rgba(208,176,119,.2)}
+}
+@media(max-width:680px){
+ .metal-ledger{padding:13px 10px}
+ .metal-ledger-top{align-items:flex-start}
+ .metal-ledger-top h2{font-size:13px}
+ .metal-feed-state{font-size:6px}
+ .metal-overview-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metal-overview-stats>div{padding:8px 7px;border-bottom:1px solid rgba(208,176,119,.14)}
+ .metal-table-head,.metal-holding-row{grid-template-columns:minmax(66px,.7fr) minmax(66px,1fr) minmax(64px,.75fr) minmax(68px,.8fr);gap:5px}
+ .metal-table-head{font-size:6px;letter-spacing:.07em}
+ .metal-holding-row{font-size:7px;padding:9px 3px}
+ .metal-number{font-size:7px}
+ .trade-columns,.metal-trade-row{grid-template-columns:minmax(130px,1.5fr) minmax(70px,.8fr) minmax(60px,.7fr)}
+ .trade-columns span:last-child,.metal-trade-hash{display:none}
+ .metal-trade-row{gap:5px;padding:9px 3px}
+ .metal-trade-main b{font-size:8px}
+ .metal-trade-pnl{font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ .metal-ledger:after,.metal-rail i{animation:none!important}
+ html{scroll-behavior:auto}
+}
 </style>
 </head>
 <body>
@@ -482,6 +682,40 @@ button:focus-visible,.btn:focus-visible,.asset-choice:focus-visible,.target-step
   <section class="mission">
    <div><div class="eyebrow">COMPOUNDING INTELLIGENCE · LIVE</div><h2>Observe strength. Allocate to the leader. Compound in PLS.</h2><p>Scan PCOCK, PNS, DEX, LEND and HEX for live volume. All new trades use WPLS-quoted routes: direct when available, or through a verified WPLS → PCOCK → target path. Native PLS is wrapped only for the required trade amount, while 250,000 PLS stays protected for gas.</p></div>
    <div class="mission-right"><span class="tag" id="marketTag">MARKET FEED STARTING</span><span class="tag warn" id="executionTag">EXECUTION LOCKED</span></div>
+  </section>
+  <section class="metal-ledger" id="metalLedger" aria-label="Wallet valuation and completed trade ledger">
+   <div class="metal-ledger-top">
+    <div><div class="metal-eyebrow">HUNTER X / CAPITAL RECORD</div><h2>PORTFOLIO <span>×</span> PERFORMANCE</h2><p>Live wallet marks · realized round trips · verifiable transaction trail</p></div>
+    <div class="metal-feed-state"><i id="valuationLed"></i><span id="walletValueFreshness">AWAITING PRICE FEED</span></div>
+   </div>
+   <div class="metal-overview">
+    <div class="metal-net-worth"><span class="metal-label">MARKED WALLET EQUITY <em>USD</em></span><strong id="portfolioTotalUsd">$—</strong><small id="portfolioValueMeta">Awaiting verified wallet and token prices</small></div>
+    <div class="metal-overview-stats">
+     <div><span>COMPLETED ROUND TRIPS</span><b id="tradeTotalCount">—</b><small id="tradeCoverage">Awaiting journal</small></div>
+     <div><span>REALIZED NET P/L</span><b id="tradePnlQuote">—</b><small id="tradePnlUsd">USD mark unavailable</small></div>
+     <div><span>RECENT WIN RATE</span><b id="tradeWinRate">—</b><small id="tradeWinCoverage">Based on retained details</small></div>
+     <div><span>PROTECTED PLS</span><b id="portfolioReserve">250,000</b><small id="portfolioDeployable">Deployable inventory —</small></div>
+    </div>
+   </div>
+   <div class="metal-rail"><i></i></div>
+   <div class="metal-ledger-grid">
+    <div class="metal-holdings">
+     <div class="metal-section-title"><div><span>01 / WALLET INVENTORY</span><h3>Holdings · live dollar mark</h3></div><small id="holdingsMarkStamp">NO PRICE SNAPSHOT</small></div>
+     <div class="metal-table-head holdings-columns"><span>ASSET / SOURCE</span><span>WALLET BALANCE</span><span>USD / TOKEN</span><span>MARKED VALUE</span></div>
+     <div id="portfolioHoldingRows" class="metal-table-body"><div class="metal-empty">Waiting for local signer balances and fresh market marks.</div></div>
+     <div class="metal-holdings-foot"><span id="portfolioReserveFoot">250,000 PLS reserve remains protected.</span><span id="portfolioMarkCoverage">USD coverage —</span></div>
+    </div>
+    <div class="metal-trades">
+     <div class="metal-section-title"><div><span>02 / REALIZED LEDGER</span><h3>Trade history · audited exits</h3></div><small id="tradeLedgerStamp">NO CLOSED TRADES RECORDED</small></div>
+     <div class="metal-chart">
+      <canvas id="tradeLedgerCanvas" role="img" aria-label="Animated cumulative realized USD profit and loss line from recorded completed round trips."></canvas>
+      <div class="metal-chart-overlay"><span>REALIZED P/L TRACE</span><b id="tradeGraphEnd">$—</b></div>
+     </div>
+     <div class="metal-table-head trade-columns"><span>TRADE / TIME / ROUTE</span><span>QUOTE P/L</span><span>USD P/L</span><span>SETTLEMENT</span></div>
+     <div id="tradeLedgerRows" class="metal-trade-rows"><div class="metal-empty">No completed round trips have been recorded in this journal yet. Pre-journal activity is not inferred.</div></div>
+     <div class="metal-trades-foot"><span id="tradeLedgerCoverage">Journal coverage —</span><span id="tradeLedgerFootnote">Detailed records retained locally · newest first</span></div>
+    </div>
+   </div>
   </section>
   <section class="section cockpit-hero" id="cockpitHero">
    <div class="secthead"><h3>HUNTER X · DRIVER INTERFACE / LIVE EXECUTION HUD</h3><span id="autoState">AGENT CONNECTING</span></div>
@@ -813,7 +1047,7 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10300,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
-const HUNTER_X_BUILD_VERSION="2.1.4";
+const HUNTER_X_BUILD_VERSION="2.2.0";
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
@@ -1444,7 +1678,7 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.1.4 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.2.0 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -2316,7 +2550,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.1.4 ===",
+  "=== HUNTER X CHAT REPORT v2.2.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
