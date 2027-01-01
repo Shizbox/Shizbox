@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.1.3"
+AGENT_VERSION="2.1.4"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -191,6 +191,56 @@ def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,re
   return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS",hold_seconds
  return cost*int(take_profit_bps)//10000+gas,"STANDARD_TAKE_PROFIT_NET_OF_ESTIMATED_GAS",hold_seconds
 
+def atomic_write_json(path,value,indent=None,attempts=6):
+ path=Path(path)
+ path.parent.mkdir(parents=True,exist_ok=True)
+ temp=path.with_name(path.name+".{}.{}.{}.tmp".format(os.getpid(),threading.get_ident(),time.time_ns()))
+ try:
+  encoded=json.dumps(value,indent=indent,separators=None if indent else (",",":"))
+  temp.write_text(encoded,encoding="utf-8")
+  last_error=None
+  for attempt in range(max(1,int(attempts))):
+   try:
+    temp.replace(path)
+    return True
+   except PermissionError as exc:
+    last_error=exc
+    if attempt+1<max(1,int(attempts)):
+     time.sleep(0.10*(attempt+1))
+  if last_error: raise last_error
+  raise RuntimeError("Atomic JSON replacement did not complete.")
+ finally:
+  try: temp.unlink(missing_ok=True)
+  except OSError: pass
+
+def build_entry_audit(market,regime,pct,inventory_raw,trigger,autopilot_armed):
+ fields=("target","quoteAsset","dexId","pairAddress","routeName","liquidity","volume5m",
+  "turnover","buys","sells","txns","r1","r5","r15","acceleration","pressure",
+  "rankScore","signal","flatRoundtripLossBps","maxFlatRoundtripLossBps")
+ snapshot={}
+ for key in fields:
+  value=market.get(key)
+  if isinstance(value,Decimal): value=str(value)
+  elif value is not None and not isinstance(value,(str,int,float,bool)): value=str(value)
+  snapshot[key]=value
+ route=market.get("route") or {}
+ snapshot["routeTokens"]=list(route.get("tokens") or [])
+ snapshot["routePairs"]=list(route.get("pairs") or [])
+ snapshot["routeFees"]=list(route.get("fees") or [])
+ snapshot["routeKind"]=route.get("kind","direct")
+ return {"entry_audit_version":1,"entry_agent_version":AGENT_VERSION,
+  "entry_regime":str(regime or "UNKNOWN"),"entry_pct":int(pct),
+  "entry_quote_inventory_raw":str(inventory_raw),
+  "entry_trigger":str(trigger),"entry_autopilot_armed":bool(autopilot_armed),
+  "entry_market_snapshot":snapshot}
+
+def operative_exit_target_bps(exit_reason,adaptive_target_bps,recovery_mode=False):
+ if recovery_mode or str(exit_reason or "").startswith("RECOVERY_"):
+  return RECOVERY_PROFIT_BPS
+ if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS":
+  return 10000
+ return int(adaptive_target_bps)
+
 def setup_wallet():
  print("\nHUNTER X local signer setup")
  print("Use only the NEW dedicated trading wallet. Never use your main wallet.")
@@ -327,6 +377,8 @@ class Engine:
   self.events=[]
   self.history={}
   self.history_saved_at=0
+  self.history_persist_lock=threading.Lock();self.history_persist_retry_at=0
+  self.regime_persist_lock=threading.Lock();self.regime_persist_retry_at=0
   self.regime_history=[]
   self.regime_pair_history={}
   self.regime_last_saved_at=0
@@ -474,25 +526,32 @@ class Engine:
   except Exception as exc:
    self.log("Rolling market history cache ignored · "+str(exc)[:100],"warn")
  def persist_market_history(self,force=False):
-  now=time.time()
-  if not force and now-float(getattr(self,"history_saved_at",0))<60: return
-  cutoff=now-1800
-  saved={}
-  for key,items in list(self.history.items())[-600:]:
-   rows=[]
-   for item in items:
-    try: at=float(item[0]); price=float(item[1])
-    except (TypeError,ValueError,OverflowError,IndexError): continue
-    if at>=cutoff and price>0: rows.append([at,price])
-   if rows: saved[str(key).lower()]=rows[-160:]
+  guard=self.history_persist_lock
+  if not guard.acquire(blocking=False): return False
   try:
-   APP_DIR.mkdir(parents=True,exist_ok=True)
-   tmp=HISTORY_PATH.with_suffix(".tmp")
-   tmp.write_text(json.dumps(saved,separators=(",",":")),encoding="utf-8")
-   tmp.replace(HISTORY_PATH)
-   self.history_saved_at=now
+   now=time.time()
+   if not force and (now-float(self.history_saved_at)<60 or now<float(self.history_persist_retry_at)):
+    return False
+   cutoff=now-1800
+   with self.lock:
+    source=list(self.history.items())[-600:]
+   saved={}
+   for key,items in source:
+    rows=[]
+    for item in items:
+     try: at=float(item[0]); price=float(item[1])
+     except (TypeError,ValueError,OverflowError,IndexError): continue
+     if at>=cutoff and price>0: rows.append([at,price])
+    if rows: saved[str(key).lower()]=rows[-160:]
+   atomic_write_json(HISTORY_PATH,saved)
+   self.history_saved_at=now;self.history_persist_retry_at=0
+   return True
   except Exception as exc:
-   self.log("Could not persist rolling market history · "+str(exc)[:100],"warn")
+   self.history_persist_retry_at=time.time()+30
+   self.log("Could not persist rolling market history · retry in 30s · "+str(exc)[:100],"warn")
+   return False
+  finally:
+   guard.release()
  def load_market_regime(self):
   try:
    if not REGIME_HISTORY_PATH.exists(): return
@@ -515,20 +574,26 @@ class Engine:
   except Exception as exc:
    self.log("Saved regime history ignored · "+str(exc)[:100],"warn")
  def persist_market_regime(self,force=False):
-  now=time.time()
-  if not force and now-float(getattr(self,"regime_last_saved_at",0) or 0)<REGIME_PERSIST_INTERVAL_SECONDS:
-   return
+  guard=self.regime_persist_lock
+  if not guard.acquire(blocking=False): return False
   try:
-   APP_DIR.mkdir(parents=True,exist_ok=True)
-   data={"version":2,"savedAt":now,"samples":self.regime_history[-2160:],
-    "pairSamples":{k:v[-2160:] for k,v in self.regime_pair_history.items()},
-    "lowVolumeRoundTrips":self.low_volume_round_trips}
-   tmp=REGIME_HISTORY_PATH.with_suffix(".tmp")
-   tmp.write_text(json.dumps(data,separators=(",",":")),encoding="utf-8")
-   tmp.replace(REGIME_HISTORY_PATH)
-   self.regime_last_saved_at=now
+   now=time.time()
+   if not force and (now-float(getattr(self,"regime_last_saved_at",0) or 0)<REGIME_PERSIST_INTERVAL_SECONDS
+      or now<float(self.regime_persist_retry_at)):
+    return False
+   with self.lock:
+    data={"version":2,"savedAt":now,"samples":list(self.regime_history[-2160:]),
+     "pairSamples":{k:list(v[-2160:]) for k,v in self.regime_pair_history.items()},
+     "lowVolumeRoundTrips":self.low_volume_round_trips}
+   atomic_write_json(REGIME_HISTORY_PATH,data)
+   self.regime_last_saved_at=now;self.regime_persist_retry_at=0
+   return True
   except Exception as exc:
-   self.log("Could not persist adaptive market regime history · "+str(exc)[:100],"warn")
+   self.regime_persist_retry_at=time.time()+30
+   self.log("Could not persist adaptive market regime history · retry in 30s · "+str(exc)[:100],"warn")
+   return False
+  finally:
+   guard.release()
  def update_market_regime(self,rows):
   now=time.time()
   unique={}
@@ -881,19 +946,20 @@ class Engine:
   key=str(target).upper()+":"+str(reason).upper()
   with self.lock:
    self.no_trade_reasons[key]=self.no_trade_reasons.get(key,0)+int(count)
- def log_rejection_once(self,key,message,interval=300):
+ def log_rejection_once(self,key,message,interval=300,level="warn"):
   now=time.time()
   with self.lock:
    previous=self.rejection_log_at.get(key,0)
    if now-previous<interval: return
    self.rejection_log_at[key]=now
-  self.log(message,"warn")
+  self.log(message,level)
  def record_route_rejection(self,target,quote_symbol,pair,exc):
   message=str(exc)
   lower=message.lower()
   if "factory mismatch" in lower: reason="POOL_FACTORY_MISMATCH"
   elif "token composition mismatch" in lower: reason="POOL_TOKEN_MISMATCH"
   elif "no bytecode" in lower: reason="POOL_NO_BYTECODE"
+  elif "not the canonical pulsex v1 factory pair" in lower or "not the canonical pulsex v2 factory02 pair" in lower: reason="NOT_THIS_PULSEX_GENERATION"
   elif "canonical address" in lower or "getpool canonical" in lower: reason="POOL_NOT_CANONICAL"
   elif "fee tier" in lower or "active liquidity" in lower: reason="POOL_FEE_OR_LIQUIDITY_INVALID"
   elif "quote" in lower: reason="ROUTE_QUOTE_FAILED"
@@ -901,8 +967,9 @@ class Engine:
   self.record_no_trade_reason(target,reason)
   short_pair=str(pair or "unknown").lower()
   key=str(target)+":"+str(quote_symbol)+":"+short_pair+":"+reason
-  self.log_rejection_once(key,"Rejected "+str(target)+" via "+str(quote_symbol)+
-   " route · "+reason+" · "+message[:90])
+  self.log_rejection_once(key,("Skipped "+str(target)+" candidate for "+str(quote_symbol)+" · "+message[:130]
+   if reason=="NOT_THIS_PULSEX_GENERATION" else "Rejected "+str(target)+" via "+str(quote_symbol)+
+   " route · "+reason+" · "+message[:90]),level=("info" if reason=="NOT_THIS_PULSEX_GENERATION" else "warn"))
  def market_pool_eligible(self,m,require_buy_flow=True):
   reasons=[]
   regime=getattr(self,"market_regime",{"mode":"NORMAL","updatedAt":time.time(),"sampleCount":0})
@@ -1166,7 +1233,8 @@ class Engine:
   pair=Web3.to_checksum_address(pair)
   if not self.w3.eth.get_code(pair):raise RuntimeError("PulseX v1 candidate pair has no bytecode.")
   expected=address_word(self.call(PULSEX_V1_FACTORY,sel("0xe6a43905",["address","address"],[self.route_token_address(token_a),self.route_token_address(token_b)])))
-  if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():raise RuntimeError("Candidate pair is not the canonical PulseX v1 Factory pair.")
+  if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():
+   raise RuntimeError("Candidate pair "+pair+" is not the canonical PulseX v1 Factory pair; factory.getPair returned "+expected+".")
   t0=address_word(self.call(pair,"0x0dfe1681"));t1=address_word(self.call(pair,"0xd21220a7"))
   factory=address_word(self.call(pair,"0xc45a0155"))
   if factory.lower()!=PULSEX_V1_FACTORY.lower():raise RuntimeError("PulseX v1 pair factory() mismatch.")
@@ -1204,7 +1272,7 @@ class Engine:
   expected=address_word(self.call(PULSEX_V2_FACTORY,
    sel("0xe6a43905",["address","address"],[self.route_token_address(token_a),self.route_token_address(token_b)])))
   if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():
-   raise RuntimeError("Candidate pair is not the canonical PulseX v2 Factory02 pair.")
+   raise RuntimeError("Candidate pair "+pair+" is not the canonical PulseX v2 Factory02 pair; factory.getPair returned "+expected+".")
   t0=address_word(self.call(pair,"0x0dfe1681"))
   t1=address_word(self.call(pair,"0xd21220a7"))
   factory=address_word(self.call(pair,"0xc45a0155"))
@@ -1571,9 +1639,7 @@ class Engine:
   APP_DIR.mkdir(parents=True,exist_ok=True)
   if self.position is None:
    POSITION_PATH.unlink(missing_ok=True); return
-  tmp=POSITION_PATH.with_suffix(".tmp")
-  tmp.write_text(json.dumps(self.position,indent=2),encoding="utf-8")
-  tmp.replace(POSITION_PATH)
+  atomic_write_json(POSITION_PATH,self.position,indent=2)
  def preflight(self):
   liberty_ok=self.verify_deployments()
   umbra_ok=self.verify_umbra_deployment()
@@ -1664,7 +1730,8 @@ class Engine:
   m=markets[0]
   quote_asset=m.get("quoteAsset",quote_asset_for_target(m["target"]))
   pct=self.current_entry_pct()
-  amount=int(m.get("inputAmountRaw") or self.quote_inventory_balance(quote_asset)*pct//100)
+  inventory_before_entry=self.quote_inventory_balance(quote_asset)
+  amount=int(m.get("inputAmountRaw") or inventory_before_entry*pct//100)
   if amount<=0:raise RuntimeError(quote_asset+" balance too small for selected route.")
   route=m["route"]
   native_input=route.get("kind")=="umbra" and route["tokens"][0]=="PLS"
@@ -1684,6 +1751,7 @@ class Engine:
   min_out=fresh*(10000-self.slippage_bps)//10000
   before_quote=self.pls() if native_input else self.balance(quote_asset)
   before_target=self.balance(m["target"])
+  entry_autopilot_armed=bool(self.armed)
   tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
   spent=(before_quote-self.pls()-int(self.operation_gas_cost_pls_raw)
    if native_input else before_quote-self.balance(quote_asset))
@@ -1691,7 +1759,8 @@ class Engine:
   if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
   self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
-   "entry_regime":self.market_regime.get("mode","NORMAL"),"entry_pct":pct,"amount_raw":str(bought),"cost_raw":str(spent),
+   **build_entry_audit(m,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,"AUTOPILOT",entry_autopilot_armed),
+   "amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
    "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
@@ -1748,6 +1817,7 @@ class Engine:
    if market is None:raise RuntimeError("Force Buy blocked: no route passed the full round-trip gas and friction model.")
    quote_asset=market.get("quoteAsset","WPLS");pct=self.current_entry_pct()
    amount=int(market["inputAmountRaw"]);route=market["route"];cost_model=market["costModel"]
+   inventory_before_entry=self.quote_inventory_balance(quote_asset)
    native_input=route.get("kind")=="umbra" and route["tokens"][0]=="PLS"
    if amount<=0:raise RuntimeError("Force Buy blocked: no "+quote_asset+" trading inventory is available.")
    initial_quote,_=self.quote_route(route,amount)
@@ -1769,7 +1839,8 @@ class Engine:
    if spent<=0 or bought<=0:raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
    entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
    self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
-    "entry_regime":self.market_regime.get("mode","NORMAL"),"entry_pct":pct,"amount_raw":str(bought),"cost_raw":str(spent),
+    **build_entry_audit(market,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,"FORCE_BUY",was_armed),
+    "amount_raw":str(bought),"cost_raw":str(spent),
     "baseline_target_balance_raw":str(before_target),"pair":market.get("pairAddress"),"fee":market.get("fee",0),
     "route":route,"entry_tx":tx,"opened_at":int(time.time()),
     "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),
@@ -2062,6 +2133,8 @@ class Engine:
    "gas_conversion_ready":gas_ready,"eligible":eligible,"updatedAt":time.time(),
    "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
    "recovery_mode":recovery_mode,"active_take_profit_bps":active_target,
+   "operative_target_bps":operative_exit_target_bps(exit_reason,active_target,recovery_mode),
+   "operative_exit_mode":("RECOVERY" if recovery_mode else "BREAKEVEN" if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS" else "ADAPTIVE"),
    "adaptive_target_reason":adaptive_reason,
    "peak_net_after_gas_quote":units(peak_net,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
    "peak_net_return_bps":peak_return_bps if gas_ready else None,
@@ -2128,7 +2201,10 @@ class Engine:
    "received_quote":units(received,self.decimals_for(quote_asset)),
    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
-   "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route}
+   "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route,
+   "entry_regime":p.get("entry_regime","NOT_RECORDED"),"entry_pct":p.get("entry_pct"),
+   "entry_trigger":p.get("entry_trigger","NOT_RECORDED"),"entry_tx":p.get("entry_tx"),
+   "entry_market_snapshot":p.get("entry_market_snapshot",{})}
   if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime(force=True)
   self.position=None;self.save_position();self.last_trade_at=time.time()
   self.exit_status=None;self.exit_approval_gas_pls_raw=0
@@ -2312,9 +2388,16 @@ class Engine:
     self.exit_status={"target":target,"quote_asset":quote_asset,
      "quoted_quote":units(fresh_quote,self.decimals_for(quote_asset)),
      "slippage_adjusted_quote":units(min_out,self.decimals_for(quote_asset)),
+     "net_after_gas_quote":units(max(0,received-int(actual_exit_gas_quote or 0)),self.decimals_for(quote_asset)) if actual_exit_gas_quote is not None else "unavailable",
+     "required_quote":"n/a",
      "estimated_profit_quote":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
-     "estimated_net_pct":format((Decimal(net_profit)/Decimal(cost)*100),".3f") if net_profit is not None else "unavailable",
+     "estimated_net_pct":format((Decimal(net_profit)/Decimal(cost+int(entry_gas_quote or 0))*100),".3f") if net_profit is not None else "unavailable",
+     "realized_gross_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
+     "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
+     "entry_gas_quote":units(int(entry_gas_quote),self.decimals_for(quote_asset)) if entry_gas_quote is not None else "unavailable",
+     "actual_exit_gas_quote":units(int(actual_exit_gas_quote),self.decimals_for(quote_asset)) if actual_exit_gas_quote is not None else "unavailable",
      "gas_conversion_ready":net_profit is not None,"eligible":True,"manual":True,
+     "exit_reason":"MANUAL_CASH_OUT_CONFIRMED",
      "settlement_asset":"PLS" if native_output else quote_asset,"updatedAt":time.time(),
      "route":exit_route,"route_name":route_name}
     self.cashout_status="CONFIRMED";self.cashout_stage="COMPLETE"
@@ -2529,8 +2612,9 @@ class Engine:
     "txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
     "positionBalanceMismatch":bool(balance_mismatch),
     "positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
-    "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"]))
-     if position_balance_raw is not None else "unknown") if self.position else "0",
+    "positionShortfall":(units(position_shortfall_raw,self.decimals_for(position_now["target"]))
+     if position_balance_raw is not None and position_now else "unknown") if position_now else "0",
+    "positionBalanceError":position_balance_error,
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,
     "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
@@ -2562,9 +2646,14 @@ def main():
  class Handler(BaseHTTPRequestHandler):
   server_version="HunterXLocal/1.0"
   def reply(self,code,body,ctype):
-   self.send_response(code); self.send_header("Content-Type",ctype); self.send_header("Cache-Control","no-store")
-   self.send_header("X-Content-Type-Options","nosniff"); self.send_header("Content-Length",str(len(body)))
-   self.end_headers(); self.wfile.write(body)
+   try:
+    self.send_response(code); self.send_header("Content-Type",ctype); self.send_header("Cache-Control","no-store")
+    self.send_header("X-Content-Type-Options","nosniff"); self.send_header("Content-Length",str(len(body)))
+    self.end_headers(); self.wfile.write(body)
+   except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError,socket.timeout):
+    # Browser refreshes/navigation can close a local status request mid-response.
+    # This is a disconnected client, not a signer or chain failure.
+    return
   def json(self,code,obj): self.reply(code,json.dumps(obj,default=str).encode(), "application/json; charset=utf-8")
   def do_GET(self):
    if self.path=="/api/status": self.json(200,engine.snapshot()); return
