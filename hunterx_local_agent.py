@@ -2183,7 +2183,6 @@ class Engine:
  def _cashout_stage(self,stage,message=None):
   with self.lock:
    self.cashout_stage=str(stage);self.cashout_updated_at=time.time()
-   if message:self.cashout_status=str(message)
   if message:self.log("CASH OUT · "+str(stage)+" · "+str(message),"info")
 
  def _cashout_execute(self,p):
