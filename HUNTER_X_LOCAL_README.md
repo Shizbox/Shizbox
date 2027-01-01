@@ -1,6 +1,6 @@
-# HUNTER X 2.0.0 — Liquid Glass Autopilot + Parallel Market Feeds
+# HUNTER X 2.0.1 — Liquid Glass Autopilot + Adaptive Exit Controls
 
-**Status: draft engineering branch. HUNTER X 2.0.0 introduces a redesigned liquid-glass dashboard and bounded parallel market-feed retrieval. CI and local AUTO-OFF paper verification are required before live use. Autopilot remains OFF by default. No wallet transaction was executed while building this release.**
+**Status: draft engineering branch, now updated to 2.0.1. This update adds queued manual Cash Out during a safe autopilot read/quote cycle, separates exit-market analysis from entry buy-flow filters, raises the default profit ceiling to +3.00%, adds adaptive +1.50% / +2.50% targets and a +1.50% trailing-profit lock after a +3.00% peak with a 1.00% giveback. The full cockpit now has a page-wide glass treatment and animated ambient field. CI and local AUTO-OFF observation are still required; this is not production-validated and no live transaction was executed while preparing it.**
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
@@ -87,3 +87,28 @@ The existing protections remain in force: local dedicated EOA signer; encrypted 
 **Privacy note:** the private key and keystore password remain local and are never sent to Umbra. When the Umbra route-build service is used, it receives the public wallet recipient address; that can associate a request with the public on-chain address. Direct Liberty routes do not require the Umbra build service.
 
 The 2.0 visual and feed changes do not establish profitability or production readiness. The updated CI suite and at least one local AUTO-OFF observation run are required before the launcher is considered ready for live activation.
+
+
+## HUNTER X 2.0.1 · Cash Out reliability and profit chasing
+
+### Manual Cash Out handoff
+Cash Out is no longer disabled merely because the autopilot owns its normal read/quote cycle. A request made during the `AUTOPILOT_CYCLE` is queued; the engine turns autopilot OFF, lets the current cycle release the signer, then takes the same exclusive lock used for transactions and executes a fresh reverse-route check. The queue is cancelled if the position has already closed, if the queue expires, or if transaction status becomes uncertain. It never interrupts an already-broadcast or uncertain transaction, a force-buy, a current cash-out, or another non-cycle signer operation. The dashboard reports queued/in-progress state and continues polling until it sees completion.
+
+A queued response means **queued, not sold**. A confirmed sale is only reported after the signer confirms the receipt and verifies both the token balance decrease and quote proceeds. If post-transaction verification fails, the saved position is retained for manual reconciliation; do not submit a second sale blindly.
+
+### More responsive exit logic
+Entry selection and exit-market reading now use separate filters. An exit-market row can inform sell timing when it has a valid price and adequate depth, even if recent buy count, transaction count or turnover would disqualify it as a new entry. Missing/stale exit metrics no longer silently lower the user-configured profit ceiling; the agent keeps the configured ceiling until it has meaningful live exit data.
+
+The new default configured take-profit ceiling is **+3.00%**. In NORMAL mode, the adaptive target can step down to +2.50% for building flow or +1.50% for mixed flow; strong volume, positive short-horizon trend and buy pressure retain the full configured ceiling. In LOW_VOLUME mode, the target ranges from +1.00% to +1.50%. After a position records a net-of-gas peak of at least +3.00%, a 1.00% pullback can activate a trailing exit that seeks to lock at least +1.50% net of estimated entry/exit gas and slippage. The target is still capped by the configured take-profit ceiling. These are heuristic exit controls, not a guarantee of execution price or profit.
+
+A legacy saved take-profit ceiling of +0.50% or +1.00% is upgraded to +3.00% when schema v3 is loaded; higher custom ceilings are preserved. The existing 0.04% slippage configuration is preserved, and the 250,000 PLS gas reserve remains untouched by trade sizing.
+
+### Capital allocation and position count
+The normal regime uses up to 90% of available PLS/WPLS quote inventory for a single entry, bounded by the 90% aggregate-deployment ceiling. LOW_VOLUME mode deliberately uses sequential 18% tickets. The remaining amount is not silently invested in multiple concurrent positions: **this engine still tracks one open position at a time**. It can rotate into another asset only after the current lot is fully closed and its wallet balance/cost accounting is reconciled. Multi-position / multi-token concurrent accounting is not supported in 2.0.1, so it must not be described as live or enabled.
+
+### Interface changes
+The full dashboard—not only the liquidity vials—now shares the obsidian/liquid-glass palette, glass panels, edge lighting, refined cards and controls. A low-cost, high-DPI ambient Canvas field sits behind the whole page, runs at a capped frame rate, pauses on hidden tabs, and respects reduced-motion settings. The ambient effect is decorative only; it does not control trading decisions.
+
+The copied report includes the queued-Cash-Out state and the engine reports version 2.0.1. Tests cover the new queue lockout, entry-independent exit-market analysis, adaptive target selection, trailing-profit trigger and prior route-safety protections.
+
+**Activation boundary:** this is still a draft branch. A green CI run only establishes that the automated code checks pass. The launcher must be pinned to the final tested commit, then the user should perform an AUTO-OFF observation run and verify the button/queue on their own machine before any explicit live arming. Do not merge or replace the working launcher based on CI alone.
