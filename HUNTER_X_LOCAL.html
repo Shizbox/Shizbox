@@ -219,7 +219,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   </div>
  </header>
  <div class="snapshot-fallback" id="snapshotFallbackWrap" aria-live="polite">
-  <b>Chat report ready</b><div class="tiny">Only the compact HUNTER X report is shown here. It is kept under 3,600 characters so you can paste it into this chat. Press Ctrl+C if automatic copying is blocked.</div>
+  <b>Chat report ready</b><div class="tiny">Only the HUNTER X evidence report is shown here. It is capped at 7,200 characters so you can paste it into this chat. Press Ctrl+C if automatic copying is blocked.</div>
   <textarea id="snapshotFallback" readonly spellcheck="false"></textarea>
  </div>
  <main class="shell">
@@ -540,7 +540,10 @@ const state={
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
- agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4,
+ agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
+ mode:null,quoteAsset:"PCOCK",routeQuoteAssets:["PCOCK","WPLS"],marketModelVersion:null,marketHistorySeconds:1800,
+ marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,
+ rpcTelemetry:null,wssTelemetry:null,multicallTelemetry:null,graphTelemetry:null,noTradeReasons:null,
  takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:null,positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:1800,gasPricePremiumBps:1000
 };
 const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:0.04};
@@ -1261,10 +1264,24 @@ function applyAgentStatus(data){
  state.routerVerified={ok:!!data.routerVerified,checkedAt:Date.now(),error:data.routerError||null};
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,amountRaw:String(data.position.amount_raw),
-  costPcockRaw:String(data.position.cost_raw),pairAddress:data.position.pair_address||data.position.pair,
+  costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
+ state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
+ state.agentStartedAt=state.startedAt;state.updatedAt=Number(data.updatedAt||0)*1000;
+ state.quoteAsset=data.quoteAsset||"PCOCK";
+ state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["PCOCK","WPLS"];
+ state.tradeableAssets=Array.isArray(data.tradeableAssets)?data.tradeableAssets:TRADE_TARGETS.slice();
+ state.marketModelVersion=data.marketModelVersion||null;
+ state.marketHistorySeconds=Number(data.marketHistorySeconds||1800);
+ state.marketHistoryPools=Number(data.marketHistoryPools||0);
+ state.marketHistorySamples=Number(data.marketHistorySamples||0);
+ state.marketHistorySavedAt=Number(data.marketHistorySavedAt||0)*1000;
+ state.marketCandidatesCount=Number(data.marketCandidatesCount||0);
+ state.rpcTelemetry=data.rpcTelemetry||null;state.wssTelemetry=data.wssTelemetry||null;
+ state.multicallTelemetry=data.multicallTelemetry||null;state.graphTelemetry=data.graphTelemetry||null;
+ state.noTradeReasons=data.noTradeReasons||null;
  state.slippageBps=Number(data.slippageBps??4);state.txOutcomeUncertain=!!data.txOutcomeUncertain;
  state.positionBalanceMismatch=!!data.positionBalanceMismatch;state.positionShortfall=String(data.positionShortfall??"0");state.maxHoldSeconds=Number(data.maxHoldSeconds??1800);state.gasPricePremiumBps=Number(data.gasPricePremiumBps??1000);
  const profile=data.profile||null;
@@ -1284,7 +1301,7 @@ function applyAgentStatus(data){
  }
  state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.activeTakeProfitBps=Number(data.activeTakeProfitBps??state.takeProfitBps);state.adaptiveTargetReason=data.adaptiveTargetReason||"Waiting for live route metrics.";state.marketCandidates=Array.isArray(data.marketCandidates)?data.marketCandidates:[];state.marketScanAt=Number(data.marketScanAt||0)*1000;state.valuationError=data.valuationError||null;
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
- state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
+ state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0)*1000;
  setText("walletError",data.lastError||"");
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
  renderAll();
@@ -1606,54 +1623,152 @@ function buildChatReport(s,profile,browserMarkets){
  const dollars=v=>{const n=Number(v);return Number.isFinite(n)?"$"+n.toLocaleString("en-US",{maximumFractionDigits:0}):"n/a";};
  const percentBps=v=>{const n=Number(v);const profitPct=(n-10000)/100;return Number.isFinite(n)?(profitPct>=0?"+":"")+profitPct.toFixed(2)+"%":"n/a";};
  const stamp=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return "n/a";const d=new Date(n<1e12?n*1000:n);return Number.isNaN(d.getTime())?"n/a":d.toISOString();};
- const shortAddr=v=>{const a=clean(v,80);return a==="n/a"?a:(a.length>14?a.slice(0,8)+"…"+a.slice(-5):a);};
- const bal=s.balances||{};
- const routeRows=(Array.isArray(s.marketCandidates)?s.marketCandidates:[]).slice(0,4).map(c=>
-  clean(c.target,8)+" "+clean(c.routeName,36)+" "+(c.autoEligible?"ELIGIBLE":"WATCH")+
-  " liq="+dollars(c.liquidity)+" vol5="+dollars(c.volume5m)+
-  " r1/r5="+num(c.r1,2)+"%/"+num(c.r5,2)+"% score="+num(Number(c.rankScore)*100,0)+
-  " pool="+shortAddr(c.pairAddress));
+ const age=v=>{const n=Number(v);return Number.isFinite(n)&&n>0?Math.max(0,Math.round((Date.now()-n)/1000))+"s":"n/a";};
+ const shortAddr=v=>{const a=clean(v,100);return a==="n/a"?a:(a.length>14?a.slice(0,8)+"…"+a.slice(-5):a);};
+ const safeRpcHost=v=>{
+  const raw=clean(v,180);
+  const m=raw.match(/^(https?:\/\/)?(?:[^/@]+@)?([^/?#]+)/i);
+  return m?(m[1]||"")+m[2].replace(/^.*@/,""):"not-configured";
+ };
+ const bal=s.balances||{},p=s.position,t=s.lastTrade||{},x=s.exitStatus||{};
+ const positionAmount=p&&(p.amountRaw!==undefined?p.amountRaw:p.amount_raw);
+ const positionCost=p&&(p.costPcockRaw!==undefined?p.costPcockRaw:(p.cost_raw!==undefined?p.cost_raw:p.costRaw));
+ const positionOpened=p&&(p.openedAt!==undefined?p.openedAt:p.opened_at);
+ const positionBaseline=p&&(p.baselineTargetBalanceRaw!==undefined?p.baselineTargetBalanceRaw:p.baseline_target_balance_raw);
+ const quoteAsset=p&&(p.quoteAsset||p.quote_asset)||s.quoteAsset||"PCOCK";
+ const entryRoute=p&&p.route||{},entryTokens=Array.isArray(entryRoute.tokens)?entryRoute.tokens.join(">"):"n/a";
+ const entryFees=Array.isArray(entryRoute.fees)?entryRoute.fees.join(","):(p&&p.fee!==undefined?String(p.fee):"n/a");
+ const entryPools=Array.isArray(entryRoute.pairs)?entryRoute.pairs.join(","):(p&&p.pair||"n/a");
+ const entryTx=p&&(p.entry_tx||p.entryTx)||"n/a";
+ const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
+ const exitFees=Array.isArray(exitRoute.fees)?exitRoute.fees.join(","):"n/a";
+ const exitPools=Array.isArray(exitRoute.pairs)?exitRoute.pairs.join(","):"n/a";
+ const marketCandidates=Array.isArray(s.marketCandidates)?s.marketCandidates:[];
+ const routeRows=marketCandidates.slice(0,6).map(c=>{
+  const route=c.route||{},tokens=Array.isArray(route.tokens)?route.tokens.join(">"):"n/a";
+  const fees=Array.isArray(route.fees)?route.fees.join(","):(c.fee===undefined?"n/a":String(c.fee));
+  const pairs=Array.isArray(route.pairs)?route.pairs.join(","):(c.pairAddress||"n/a");
+  const parts=c.scoreComponents&&typeof c.scoreComponents==="object"?
+   Object.entries(c.scoreComponents).map(([k,v])=>clean(k,12)+":"+clean(v,12)).join(","):"n/a";
+  return clean(c.target,8)+" "+(c.autoEligible?"ELIGIBLE":"WATCH")+
+   " signal="+clean(c.signal,10)+" score="+num(Number(c.rankScore)*100,1)+
+   " venue="+clean(c.dexId,18)+" liq="+dollars(c.liquidity)+" vol5="+dollars(c.volume5m)+
+   " tx="+clean(c.buys,6)+"/"+clean(c.sells,6)+
+   " r1/r5/r15="+num(c.r1,2)+"/"+num(c.r5,2)+"/"+num(c.r15,2)+
+   " accel="+num(c.acceleration,3)+" pressure="+num(c.pressure,3)+
+   " quote="+clean(c.quoteSymbol,8)+":"+clean(c.quoteOut,30)+
+   " route="+clean(tokens,45)+" fee="+clean(fees,30)+
+   " pool="+clean(pairs,180)+" parts="+clean(parts,100);
+ });
  const marketRows=(Array.isArray(browserMarkets)?browserMarkets:[]).slice(0,4).map(m=>
-  clean(m.target,8)+" "+clean(m.signal,14)+" liq="+dollars(m.liquidity)+
+  clean(m.target,8)+" "+clean(m.signal,14)+" venue="+clean(m.dexId,18)+" liq="+dollars(m.liquidity)+
   " vol5="+dollars(m.volume5m)+" tx="+clean(m.buys,8)+"/"+clean(m.sells,8)+
-  " r1/r5="+num(m.r1,2)+"%/"+num(m.r5,2)+"% pool="+shortAddr(m.pool));
- const p=s.position,t=s.lastTrade||{},x=s.exitStatus||{};
- const events=(Array.isArray(s.activity)?s.activity:[]).slice(0,4).map(e=>
-  stamp(e.at)+" ["+clean(e.kind,8)+"] "+clean(e.msg,170));
+  " r1/r5/r15="+num(m.r1,2)+"/"+num(m.r5,2)+"/"+num(m.r15,2)+
+  " accel="+num(m.acceleration,3)+" pressure="+num(m.pressure,3)+
+  " score="+num(Number(m.score)*100,1)+" pool="+clean(m.pool,100));
+ const events=(Array.isArray(s.activity)?s.activity:(Array.isArray(s.events)?s.events:[])).slice(0,6).map(e=>
+  stamp(e.at)+" ["+clean(e.kind,8)+"] "+clean(e.msg,180));
+ const rpc=s.rpcTelemetry&&typeof s.rpcTelemetry==="object"?s.rpcTelemetry:null;
+ const rpcRows=rpc&&Array.isArray(rpc.providers)?rpc.providers.slice(0,6).map(r=>
+  clean(r.name,16)+"@"+clean(r.host,32)+" last="+clean(r.lastMs,8)+"ms"+
+  " p50="+clean(r.p50Ms,8)+" p95="+clean(r.p95Ms,8)+
+  " head="+clean(r.headNumber,16)+" hash="+clean(String(r.headHash||"").slice(0,10),12)+
+  " lag="+clean(r.lagBlocks,6)+" n="+clean(r.samples,6)+
+  " ok="+clean(r.successes,6)+" err="+clean(r.errors,6)+
+  "/429="+clean(r.rateLimits,6)+"/to="+clean(r.timeouts,6)+
+  " "+clean(r.status,16)+(r.lastError?"("+clean(r.lastError,28)+")":"")
+ ).join(" || "):clean(rpc&&rpc.providers,80);
+ const rpcTelemetry=rpc?
+  "updated="+stamp(rpc.updatedAt)+" skew="+clean(rpc.headSkewBlocks,8)+
+  " hashConflict="+clean(rpc.sameHeightHashConflict,8)+
+  " freshest="+clean(rpc.freshestHead,16)+" providers="+clean(rpcRows,1350):
+  "NOT_CAPTURED";
+ const multicall=s.multicallTelemetry&&typeof s.multicallTelemetry==="object"?
+  "enabled="+!!s.multicallTelemetry.enabled+" block="+clean(s.multicallTelemetry.blockNumber,20)+
+  " hash="+clean(s.multicallTelemetry.blockHash,24)+" calls="+clean(s.multicallTelemetry.calls,12):
+  "NOT_IMPLEMENTED";
+ const graph=s.graphTelemetry&&typeof s.graphTelemetry==="object"?
+  "venues="+clean(s.graphTelemetry.venues,100)+" pools="+clean(s.graphTelemetry.pools,16)+
+  " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
+  "LIBERTY_V3_ONLY";
+ const noTrade=s.noTradeReasons&&typeof s.noTradeReasons==="object"?
+  clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
+  "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.9.1 ===",
-  "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId),
+  "=== HUNTER X CHAT REPORT v1.9.2 ===",
+  "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
-   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE")+
-   " | RPC="+clean(s.rpcUrl,90),
-  "BALANCES PCOCK="+num(bal.PCOCK,4)+" PNS="+num(bal.PNS,4)+" DEX="+num(bal.DEX,4)+
-   " LEND="+num(bal.LEND,4)+" HEX="+num(bal.HEX,4)+" PLS="+num(s.plsBalance,2)+
-   " GAS_FLOOR="+num(s.gasReserve,0),
+   " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE"),
+  "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
+   " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
+  "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
+   " age="+age(s.updatedAt)+" elapsed="+age(s.startedAt||s.agentStartedAt)+
+   " lastCycle="+stamp(s.lastCycleAt)+" marketScan="+stamp(s.marketScanAt)+
+   " marketAge="+age(s.marketScanAt)+" historyPools="+clean(s.marketHistoryPools,12)+
+   " historySamples="+clean(s.marketHistorySamples,12)+" historySaved="+stamp(s.marketHistorySavedAt),
+  "BALANCES PCOCK="+num(bal.PCOCK,6)+" WPLS="+num(bal.WPLS,6)+
+   " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
+   " HEX="+num(bal.HEX,6)+" PLS="+num(s.plsBalance,2)+" GAS_FLOOR="+num(s.gasReserve,0),
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
   "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
-   " maxHold="+num(s.maxHoldSeconds,0)+"s reason="+clean(s.adaptiveTargetReason,120),
-  "POSITION="+(p?(clean(p.target,8)+" amountRaw="+clean(p.amountRaw,40)+" costPCOCKRaw="+clean(p.costPcockRaw,40)+
-   " openedAt="+stamp(p.openedAt)+" mismatch="+!!s.positionBalanceMismatch):"NONE"),
-  "LAST_TRADE="+(t.side?clean(t.side,16)+" "+clean(t.target,8)+" receivedPCOCK="+clean(t.received_pcock,24)+
-   " realizedPCOCK="+clean(t.realized_pcock_profit,24)+" tx="+clean(t.tx,72):"NONE")+
+   " maxHold="+num(s.maxHoldSeconds,0)+"s reason="+clean(s.adaptiveTargetReason,130),
+  "STRATEGY quote="+clean(s.quoteAsset||"PCOCK",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
+   " routeAssets="+clean((s.routeQuoteAssets||[]).join(","),40)+
+   " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s",
+  "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
+   " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
+   " openedAt="+stamp(positionOpened)+" entryTx="+clean(entryTx,72)+
+   " baselineTargetRaw="+clean(positionBaseline,48)+
+   " route="+clean(entryTokens,45)+" fees="+clean(entryFees,35)+" pools="+clean(entryPools,150)+
+   " mismatch="+!!s.positionBalanceMismatch+
+   " balanceRaw="+clean(s.positionBalanceRaw,48)+" shortfall="+clean(s.positionShortfall,24)):"NONE"),
+  "LAST_TRADE="+(t.side?clean(t.side,16)+" "+clean(t.target,8)+
+   " receivedPCOCK="+clean(t.received_pcock,28)+
+   " realizedPCOCK="+clean(t.realized_pcock_profit,28)+
+   " tx="+clean(t.tx,72):"NONE")+
    (x.estimated_net_pct!==undefined?" netPct="+clean(x.estimated_net_pct,16)+"%":""),
-  "MARKET_SCAN="+stamp(s.marketScanAt)+" | SIGNER_ROUTES="+routeRows.length,
-  "SIGNER_ROUTE_ROWS="+(routeRows.join(" || ")||"none"),
+  "EXIT_QUOTE="+(x.target?clean(x.target,8)+" quote="+clean(x.quoteAsset||quoteAsset,8)+
+   " net="+clean(x.slippage_adjusted_pcock||x.slippage_adjusted_quote,34)+
+   " required="+clean(x.required_pcock||x.required_quote,34)+
+   " estProfit="+clean(x.estimated_profit_pcock,28)+" "+clean(x.quoteAsset||quoteAsset,8)+
+   " netPct="+clean(x.estimated_net_pct,16)+"% gas=NOT_INCLUDED type="+clean(x.quote_type,48)+
+   " route="+clean(x.route_name,60)+" path="+clean(exitTokens,45)+
+   " fees="+clean(exitFees,25)+" pools="+clean(exitPools,120):"none"),
+  "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
   "BROWSER_MARKETS="+(marketRows.join(" || ")||"none"),
-  "EXIT_QUOTE="+(x.target?clean(x.target,8)+" netPCOCK="+clean(x.slippage_adjusted_pcock,24)+
-   " required="+clean(x.required_pcock,24)+" netPct="+clean(x.estimated_net_pct,16)+"%":"none"),
+  "RESEARCH_STATE multicall="+multicall+" | routeGraph="+graph+
+   " | noTradeReasons="+noTrade+" | privateBundles=OFF | flashLoans=OFF",
   "PENDING_TX="+clean(s.pendingTxHash,80)+" | TX_UNCERTAIN="+!!s.txOutcomeUncertain+
-   " | ERROR="+clean(s.positionError||s.valuationError,170),
+   " | ERROR="+clean(s.lastError||s.positionError||s.valuationError,180)+
+   " | ERRORS last="+clean(s.lastError,120)+" valuation="+clean(s.valuationError,120)+
+   " position="+clean(s.positionError,120)+" router="+clean(s.routerError,100),
   "RECENT_EVENTS="+(events.join(" || ")||"none"),
   "=== END HUNTER X CHAT REPORT ==="
  ];
- const maxChars=3600;
+ const maxChars=7160;
  let out=lines.join("\n");
- if(out.length>maxChars)out=out.slice(0,maxChars-35)+"\n[TRUNCATED TO CHAT LIMIT]\n=== END REPORT ===";
+ if(out.length>maxChars){
+  const trim=(prefix,count)=>{const i=lines.findIndex(x=>x.startsWith(prefix));if(i>=0)lines[i]=lines[i].slice(0,Math.max(20,count))+"…[ROWS TRIMMED]";};
+  const compactPrefix=(prefix,max)=>{const i=lines.findIndex(x=>x.startsWith(prefix));if(i>=0&&lines[i].length>max)lines[i]=lines[i].slice(0,max-18)+"…[TRIMMED]";};
+  compactPrefix("RECENT_EVENTS=",700);
+  compactPrefix("BROWSER_MARKETS=",900);
+  compactPrefix("MARKET_SCAN candidates=",1800);
+  compactPrefix("ERRORS last=",500);
+  out=lines.join("\n");
+ }
+ if(out.length>maxChars){
+  const eventsIndex=lines.findIndex(x=>x.startsWith("RECENT_EVENTS="));
+  if(eventsIndex>=0)lines[eventsIndex]="RECENT_EVENTS=TRIMMED";
+  out=lines.join("\n");
+ }
+ if(out.length>maxChars){
+  const hardTail="\n[CORE REPORT TRUNCATED]\n=== END HUNTER X CHAT REPORT ===";
+  out=out.slice(0,maxChars-hardTail.length)+hardTail;
+ }
  return out;
 }
 async function copySnapshot(event){
@@ -1667,11 +1782,27 @@ async function copySnapshot(event){
   const browserMarkets=TRADE_TARGETS.map(target=>{
    const m=bestMetric(target);
    return m?{target,signal:m.signal,liquidity:m.liquidity,volume5m:m.volume5m,
-    buys:m.buys,sells:m.sells,r1:m.r1,r5:m.r5,pool:m.pair&&m.pair.pairAddress}:
+    buys:m.buys,sells:m.sells,r1:m.r1,r5:m.r5,r15:m.r15,
+    acceleration:m.acceleration,pressure:m.pressure,score:m.rankScore,
+    dexId:m.pair&&m.pair.dexId,pool:m.pair&&m.pair.pairAddress}:
     {target,signal:"NO DATA"};
   });
-  const report=buildChatReport(state,strategy,browserMarkets);
-  if(report.length>3600)throw new Error("Chat report exceeded its hard 3,600-character limit.");
+  const reportBase=buildChatReport(state,strategy,browserMarkets);
+  const reportEndMarker="\n=== END HUNTER X CHAT REPORT ===";
+  const markerIndex=reportBase.lastIndexOf(reportEndMarker);
+  const reportHead=markerIndex>=0?reportBase.slice(0,markerIndex):reportBase;
+  const reportTail=markerIndex>=0?reportEndMarker:"";
+  let reportedLength=reportBase.length,report=reportBase;
+  for(let i=0;i<5;i++){
+   const candidate=reportHead+"\nREPORT_CHARS="+String(reportedLength)+reportTail;
+   const actualLength=candidate.length;
+   report=candidate;
+   if(actualLength===reportedLength)break;
+   reportedLength=actualLength;
+  }
+  if(report.length>7200)throw new Error("Chat report exceeded its hard 7,200-character limit.");
+  if(Number((report.match(/REPORT_CHARS=(\d+)\n=== END HUNTER X CHAT REPORT ===$/)||[])[1])!==report.length)
+   throw new Error("Chat report length footer did not validate.");
   area.value=report;
   let copied=false,copyError="";
   if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
@@ -1687,13 +1818,13 @@ async function copySnapshot(event){
   }
   if(copied){
    if(wrap)wrap.style.display="none";
-   setText("footerStatus","CHAT REPORT COPIED · "+report.length+"/3,600 characters · paste directly into ChatGPT.");
-   log("Compact HUNTER X chat report copied · "+report.length+" characters. No page text included.","good");
+   setText("footerStatus","CHAT REPORT COPIED · "+report.length+"/7,200 characters · paste directly into ChatGPT.");
+   log("HUNTER X evidence report copied · "+report.length+" characters. No page text or secrets included.","good");
   }else{
    if(wrap)wrap.style.display="block";
    area.focus();area.select();area.setSelectionRange(0,area.value.length);
    setText("footerStatus","COPY BLOCKED · report selected below ("+report.length+" chars). Press Ctrl+C inside that field, then paste into ChatGPT.");
-   log("Clipboard copy was blocked. The compact chat report—not the page—has been selected below. "+cleanClipboardError(copyError),"warn");
+   log("Clipboard copy was blocked. The report—not the page—has been selected below. "+cleanClipboardError(copyError),"warn");
   }
  }catch(err){
   if(wrap)wrap.style.display="block";
@@ -1704,7 +1835,6 @@ async function copySnapshot(event){
  }
 }
 function cleanClipboardError(v){return String(v||"no browser detail").replace(/[\r\n]+/g," ").slice(0,100);}
-
 function loadMarketHistory(){
  try{
   const saved=JSON.parse(localStorage.getItem("hunterx_pair_history_v130")||"{}"),cut=Date.now()-3*60*60*1000;
