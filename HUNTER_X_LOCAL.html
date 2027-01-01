@@ -165,13 +165,13 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FOUR-ASSET MARKET SCAN</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK quote inventory · PNS / DEX / LEND / HEX candidate scan · PLS reserved for gas</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
-   <button class="btn secondary" id="snapshotBtn" type="button">Copy live snapshot</button>
+   <button class="btn secondary" id="snapshotBtn" type="button" aria-label="Copy compact HUNTER X report for ChatGPT">Copy chat report</button>
    
    <button class="btn primary" id="connectBtn">Local signer status</button>
   </div>
  </header>
  <div class="snapshot-fallback" id="snapshotFallbackWrap" aria-live="polite">
-  <b>Snapshot ready to copy</b><div class="tiny">Clipboard access was blocked. The snapshot text is selected below; press Ctrl+C.</div>
+  <b>Chat report ready</b><div class="tiny">Only the compact HUNTER X report is shown here. It is kept under 3,600 characters so you can paste it into this chat. Press Ctrl+C if automatic copying is blocked.</div>
   <textarea id="snapshotFallback" readonly spellcheck="false"></textarea>
  </div>
  <main class="shell">
@@ -1436,94 +1436,110 @@ function renderAutomationPlan(){
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
 }
+function buildChatReport(s,profile,browserMarkets){
+ const clean=(v,max=100)=>String(v===undefined||v===null||v===""?"n/a":v).replace(/[\\r\\n\\t]+/g," ").replace(/\\s+/g," ").trim().slice(0,max);
+ const num=(v,d=2)=>{const n=Number(v);return Number.isFinite(n)?n.toFixed(d):"n/a";};
+ const dollars=v=>{const n=Number(v);return Number.isFinite(n)?"$"+n.toLocaleString("en-US",{maximumFractionDigits:0}):"n/a";};
+ const percentBps=v=>{const n=Number(v);return Number.isFinite(n)?(n>=0?"+":"")+(n/100).toFixed(2)+"%":"n/a";};
+ const stamp=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return "n/a";const d=new Date(n<1e12?n*1000:n);return Number.isNaN(d.getTime())?"n/a":d.toISOString();};
+ const shortAddr=v=>{const a=clean(v,80);return a==="n/a"?a:(a.length>14?a.slice(0,8)+"…"+a.slice(-5):a);};
+ const bal=s.balances||{};
+ const routeRows=(Array.isArray(s.marketCandidates)?s.marketCandidates:[]).slice(0,4).map(c=>
+  clean(c.target,8)+" "+clean(c.routeName,36)+" "+(c.autoEligible?"ELIGIBLE":"WATCH")+
+  " liq="+dollars(c.liquidity)+" vol5="+dollars(c.volume5m)+
+  " r1/r5="+num(c.r1,2)+"%/"+num(c.r5,2)+"% score="+num(Number(c.rankScore)*100,0)+
+  " pool="+shortAddr(c.pairAddress));
+ const marketRows=(Array.isArray(browserMarkets)?browserMarkets:[]).slice(0,4).map(m=>
+  clean(m.target,8)+" "+clean(m.signal,14)+" liq="+dollars(m.liquidity)+
+  " vol5="+dollars(m.volume5m)+" tx="+clean(m.buys,8)+"/"+clean(m.sells,8)+
+  " r1/r5="+num(m.r1,2)+"%/"+num(m.r5,2)+"% pool="+shortAddr(m.pool));
+ const p=s.position,t=s.lastTrade||{},x=s.exitStatus||{};
+ const events=(Array.isArray(s.activity)?s.activity:[]).slice(0,4).map(e=>
+  stamp(e.at)+" ["+clean(e.kind,8)+"] "+clean(e.msg,170));
+ const lines=[
+  "=== HUNTER X CHAT REPORT v1.8.2 ===",
+  "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId),
+  "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
+   " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
+   " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
+   " | RPC="+clean(s.rpcUrl,90),
+  "BALANCES PCOCK="+num(bal.PCOCK,4)+" PNS="+num(bal.PNS,4)+" DEX="+num(bal.DEX,4)+
+   " LEND="+num(bal.LEND,4)+" HEX="+num(bal.HEX,4)+" PLS="+num(s.plsBalance,2)+
+   " GAS_FLOOR="+num(s.gasReserve,0),
+  "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
+   "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
+   "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
+  "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
+   " maxHold="+num(s.maxHoldSeconds,0)+"s reason="+clean(s.adaptiveTargetReason,120),
+  "POSITION="+(p?(clean(p.target,8)+" amountRaw="+clean(p.amountRaw,40)+" costPCOCKRaw="+clean(p.costPcockRaw,40)+
+   " openedAt="+stamp(p.openedAt)+" mismatch="+!!s.positionBalanceMismatch):"NONE"),
+  "LAST_TRADE="+(t.side?clean(t.side,16)+" "+clean(t.target,8)+" receivedPCOCK="+clean(t.received_pcock,24)+
+   " realizedPCOCK="+clean(t.realized_pcock_profit,24)+" tx="+clean(t.tx,72):"NONE")+
+   (x.estimated_net_pct!==undefined?" netPct="+clean(x.estimated_net_pct,16)+"%":""),
+  "MARKET_SCAN="+stamp(s.marketScanAt)+" | SIGNER_ROUTES="+routeRows.length,
+  "SIGNER_ROUTE_ROWS="+(routeRows.join(" || ")||"none"),
+  "BROWSER_MARKETS="+(marketRows.join(" || ")||"none"),
+  "EXIT_QUOTE="+(x.target?clean(x.target,8)+" netPCOCK="+clean(x.slippage_adjusted_pcock,24)+
+   " required="+clean(x.required_pcock,24)+" netPct="+clean(x.estimated_net_pct,16)+"%":"none"),
+  "PENDING_TX="+clean(s.pendingTxHash,80)+" | TX_UNCERTAIN="+!!s.txOutcomeUncertain+
+   " | ERROR="+clean(s.positionError||s.valuationError,170),
+  "RECENT_EVENTS="+(events.join(" || ")||"none"),
+  "=== END HUNTER X CHAT REPORT ==="
+ ];
+ const maxChars=3600;
+ let out=lines.join("\n");
+ if(out.length>maxChars)out=out.slice(0,maxChars-35)+"\n[TRUNCATED TO CHAT LIMIT]\n=== END REPORT ===";
+ return out;
+}
 async function copySnapshot(event){
  if(event){event.preventDefault();event.stopPropagation();}
- const button=$("snapshotBtn"),originalLabel=button?button.textContent:"Copy live snapshot";
+ const button=$("snapshotBtn"),originalLabel=button?button.textContent:"Copy chat report";
+ const wrap=$("snapshotFallbackWrap"),area=$("snapshotFallback");
  if(button&&button.disabled)return;
- if(button){button.disabled=true;button.textContent="Building snapshot…";}
+ if(button){button.disabled=true;button.textContent="Preparing chat report…";}
  try{
-  const targets=Array.isArray(TRADE_TARGETS)?TRADE_TARGETS:[];
-  const routes=(Array.isArray(state.marketCandidates)?state.marketCandidates:[]).map(c=>({
-   target:c.target||null,route:c.routeName||null,quoteOutPcockRaw:c.quoteOut||null,
-   liquidityUSD:c.liquidity??null,volume5mUSD:c.volume5m??null,buys:c.buys??null,sells:c.sells??null,
-   transactions:c.txns??null,move1mPct:c.r1??null,move5mPct:c.r5??null,
-   buyPressure:c.pressure??null,rankScore:c.rankScore??null,autoEligible:!!c.autoEligible,pool:c.pairAddress||null
-  }));
-  const browserMarkets=targets.map(target=>{
+  if(!area)throw new Error("The chat-report fallback field is missing. Restart HUNTER X with the latest launcher.");
+  const browserMarkets=TRADE_TARGETS.map(target=>{
    const m=bestMetric(target);
-   if(!m){const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
-    return {target,available:false,reference:ref&&ref.available?{venue:ref.dexId,quote:ref.quoteSymbol,
-     liquidityUSD:ref.liquidity,volume5mUSD:ref.volume5m}:null};}
-   return {target,available:true,quote:m.pair&&m.pair.quoteSymbol||null,priceUSD:m.price??null,
-    liquidityUSD:m.liquidity??null,volume5mUSD:m.volume5m??null,buys:m.buys??null,sells:m.sells??null,
-    r1mPct:m.r1??null,r5mPct:m.r5??null,r15mPct:m.r15??null,score:m.score??null,
-    signal:m.signal||null,pool:m.pair&&m.pair.pairAddress||null};
+   return m?{target,signal:m.signal,liquidity:m.liquidity,volume5m:m.volume5m,
+    buys:m.buys,sells:m.sells,r1:m.r1,r5:m.r5,pool:m.pair&&m.pair.pairAddress}:
+    {target,signal:"NO DATA"};
   });
-  const snapshot={
-   marker:"HUNTER_X_LOCAL_LIVE_SNAPSHOT",schemaVersion:"1.8.1",generatedAt:new Date().toISOString(),
-   wallet:{address:state.address||null,displayAddress:state.address?short(state.address):null,chainId:state.chainId??null},
-   balances:{pcock:state.balances.PCOCK??null,pns:state.balances.PNS??null,dex:state.balances.DEX??null,
-    lend:state.balances.LEND??null,hex:state.balances.HEX??null,pls:state.plsBalance??null,
-    protectedGasReservePLS:state.gasReserve??null},
-   engine:{version:state.agentVersion||null,rpc:state.rpcUrl||null,localSignerOnline:!!state.localMode,
-    routerVerified:!!(state.routerVerified&&state.routerVerified.ok),autoArmed:!!state.autoArmed,busy:!!state.autoBusy,
-    lastCycleAt:state.lastCycleAt?new Date(state.lastCycleAt*1000).toISOString():null,
-    pendingTransaction:state.pendingTxHash||null,transactionOutcomeUncertain:!!state.txOutcomeUncertain,
-    lastError:state.positionError||null},
-   profile:{entryPct:strategy.entryPct,maxDeploymentPct:strategy.maxExposurePct,minLiquidityUSD:strategy.minLiquidity,
-    min5mTurnoverPct:strategy.minTurnoverPct,minScore:strategy.minScore,slippageBps:state.slippageBps,
-    slippagePct:slippagePctText(state.slippageBps),savedBySigner:!!strategySaved},
-   exitPolicy:{configuredTargetBps:state.takeProfitBps,activeTargetBps:state.activeTakeProfitBps,
-    adaptiveRationale:state.adaptiveTargetReason||null,maxHoldSeconds:state.maxHoldSeconds,
-    recoveryProfitBps:10050,gasPricePremiumBps:state.gasPricePremiumBps},
-   market:{scanAt:state.marketScanAt?new Date(state.marketScanAt).toISOString():null,
-    signerQuotedRoutes:routes,browserPairMetrics:browserMarkets,pcockReference:state.pcockWatch||null,
-    wplsBridgeReference:state.wplsWatch||null},
-   position:state.position?{target:state.position.target,amountRaw:state.position.amountRaw,
-    costPcockRaw:state.position.costPcockRaw,route:state.position.route||null,
-    entryTransaction:state.position.entryTx||null,openedAt:state.position.openedAt||null,
-    balanceMismatch:!!state.positionBalanceMismatch,shortfall:state.positionShortfall||"0"}:null,
-   exitQuote:state.exitStatus||null,lastTrade:state.lastTrade||null,
-   recentActivity:(Array.isArray(state.activity)?state.activity:[]).slice(0,12),
-   warnings:["Quoter values are estimates; actual fills can differ.","Estimated PCOCK P/L excludes PLS gas.",
-    "Never share a private key, seed phrase, keystore or keystore password."]
-  };
-  const txt=JSON.stringify(snapshot,null,2);
-  const wrap=$("snapshotFallbackWrap"),area=$("snapshotFallback");
-  if(!area)throw new Error("Snapshot fallback text area is missing from this dashboard build.");
-  area.value=txt;
-  let legacyCopied=false,legacyError=null,modernPromise=null;
+  const report=buildChatReport(state,strategy,browserMarkets);
+  if(report.length>3600)throw new Error("Chat report exceeded its hard 3,600-character limit.");
+  area.value=report;
+  let copied=false,copyError="";
   if(navigator.clipboard&&typeof navigator.clipboard.writeText==="function"){
-   try{modernPromise=Promise.resolve(navigator.clipboard.writeText(txt)).then(()=>true,()=>false);}
-   catch(err){legacyError=err;}
+   try{await navigator.clipboard.writeText(report);copied=true;}
+   catch(err){copyError=String(err&&err.message||err);}
+  }else copyError="Clipboard API is unavailable in this browser context.";
+  if(!copied&&typeof document.execCommand==="function"){
+   try{
+    if(wrap)wrap.style.display="block";
+    area.focus();area.select();area.setSelectionRange(0,area.value.length);
+    copied=document.execCommand("copy")===true;
+   }catch(err){copyError=String(err&&err.message||err);}
   }
-  try{
+  if(copied){
+   if(wrap)wrap.style.display="none";
+   setText("footerStatus","CHAT REPORT COPIED · "+report.length+"/3,600 characters · paste directly into ChatGPT.");
+   log("Compact HUNTER X chat report copied · "+report.length+" characters. No page text included.","good");
+  }else{
    if(wrap)wrap.style.display="block";
    area.focus();area.select();area.setSelectionRange(0,area.value.length);
-   const exactCopy=e=>{try{e.clipboardData.setData("text/plain",txt);e.preventDefault();}catch(err){legacyError=err;}};
-   area.addEventListener("copy",exactCopy,{once:true});
-   try{legacyCopied=document.execCommand("copy")===true;}
-   finally{area.removeEventListener("copy",exactCopy);}
-  }catch(err){legacyError=err;}
-  if(legacyCopied){
-   if(wrap)wrap.style.display="none";
-   setText("footerStatus","Structured live snapshot copied · JSON · "+txt.length+" characters.");
-   log("Structured live snapshot copied to clipboard (JSON payload only).","good");return;
+   setText("footerStatus","COPY BLOCKED · report selected below ("+report.length+" chars). Press Ctrl+C inside that field, then paste into ChatGPT.");
+   log("Clipboard copy was blocked. The compact chat report—not the page—has been selected below. "+cleanClipboardError(copyError),"warn");
   }
-  if(modernPromise&&await modernPromise){
-   if(wrap)wrap.style.display="none";
-   setText("footerStatus","Structured live snapshot copied · JSON · "+txt.length+" characters.");
-   log("Structured live snapshot copied to clipboard (JSON payload only).","good");return;
-  }
-  if(wrap)wrap.style.display="block";
-  area.focus();area.select();area.setSelectionRange(0,area.value.length);
-  setText("footerStatus","Clipboard permission unavailable · snapshot text is selected below. Press Ctrl+C.");
-  log("Clipboard write denied or unavailable; selected only the structured JSON snapshot. "+(legacyError?String(legacyError).slice(0,90):""),"warn");
  }catch(err){
-  setText("footerStatus","Snapshot build failed · "+String(err&&err.message||err).slice(0,120));
-  log("Snapshot build/copy failed · "+String(err&&err.message||err).slice(0,150),"bad");
- }finally{if(button){button.disabled=false;button.textContent=originalLabel;}}
+  if(wrap)wrap.style.display="block";
+  setText("footerStatus","CHAT REPORT ERROR · "+String(err&&err.message||err).slice(0,130));
+  log("Chat report could not be built · "+String(err&&err.message||err).slice(0,160),"bad");
+ }finally{
+  if(button){button.disabled=false;button.textContent=originalLabel;}
+ }
 }
+function cleanClipboardError(v){return String(v||"no browser detail").replace(/[\\r\\n]+/g," ").slice(0,100);}
+
 function loadMarketHistory(){
  try{
   const saved=JSON.parse(localStorage.getItem("hunterx_pair_history_v130")||"{}"),cut=Date.now()-3*60*60*1000;
@@ -1567,7 +1583,7 @@ $("connectBtn").addEventListener("click",refreshLocalAgent);
 $("copyTraderAddressBtn").addEventListener("click",async()=>{if(!state.address){setText("walletError","Local signer has not loaded an address yet.");return;}try{await navigator.clipboard.writeText(state.address);setText("footerStatus","Dedicated trading wallet address copied.");}catch(e){setText("walletError","Clipboard unavailable · select the full address shown above and copy it.");}});
 $("refreshWalletBtn").addEventListener("click",refreshWallet);
 $("gasReserve").addEventListener("change",saveGasReserve);
-$("snapshotBtn").addEventListener("click",copySnapshot);
+$("snapshotBtn").onclick=copySnapshot;
 $("saveStrategyBtn").addEventListener("click",saveStrategy);
 $("resetStrategyBtn").addEventListener("click",resetStrategy);
 $("startAutoBtn").addEventListener("click",startAutomation);
