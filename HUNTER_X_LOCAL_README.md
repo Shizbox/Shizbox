@@ -1,6 +1,6 @@
 # HUNTER X 2.3.0 — Aurelion Liquid-Metal Cockpit + Time-Decaying Exit Targets
 
-**Status: 2.3.0 engineering update. Adds a tested 10/15/30-minute take-profit taper and a compact ChatGPT trade report; CI validation is pending. No live-trade validation is claimed. AUTO remains OFF by default.**
+**Status: 2.3.0 engineering release. GitHub Actions run #504 passed Python compilation, 58 unit tests, dashboard JavaScript syntax, report-copy/clipboard fallback, optional market-tile DOM, and strategy/reserve smoke tests. No new live trade or on-chain execution validation is claimed. AUTO remains OFF by default.**
 
 ## HUNTER X 2.3.0 · faster, age-aware profit realization
 
