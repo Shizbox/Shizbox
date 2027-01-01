@@ -473,16 +473,21 @@ class Engine:
    self.log("Adaptive market regime restored · "+str(len(self.regime_history))+" retained samples.","info")
   except Exception as exc:
    self.log("Saved regime history ignored · "+str(exc)[:100],"warn")
- def persist_market_regime(self):
+ def persist_market_regime(self,force=False):
+  now=time.time()
+  if not force and now-float(getattr(self,"regime_last_saved_at",0) or 0)<REGIME_PERSIST_INTERVAL_SECONDS:
+   return
   try:
    APP_DIR.mkdir(parents=True,exist_ok=True)
-   data={"version":2,"samples":self.regime_history[-2160:],"pairSamples":{k:v[-2160:] for k,v in self.regime_pair_history.items()},
+   data={"version":2,"savedAt":now,"samples":self.regime_history[-2160:],
+    "pairSamples":{k:v[-2160:] for k,v in self.regime_pair_history.items()},
     "lowVolumeRoundTrips":self.low_volume_round_trips}
    tmp=REGIME_HISTORY_PATH.with_suffix(".tmp")
    tmp.write_text(json.dumps(data,separators=(",",":")),encoding="utf-8")
    tmp.replace(REGIME_HISTORY_PATH)
+   self.regime_last_saved_at=now
   except Exception as exc:
-   self.log("Could not persist adaptive regime history · "+str(exc)[:100],"warn")
+   self.log("Could not persist adaptive market regime history · "+str(exc)[:100],"warn")
  def update_market_regime(self,rows):
   now=time.time()
   unique={}
