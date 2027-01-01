@@ -1,6 +1,6 @@
 # HUNTER X 2.3.0 — Aurelion Liquid-Metal Cockpit + Time-Decaying Exit Targets
 
-**Status: 2.3.0 engineering release. GitHub Actions run #504 passed Python compilation, 58 unit tests, dashboard JavaScript syntax, report-copy/clipboard fallback, optional market-tile DOM, and strategy/reserve smoke tests. No new live trade or on-chain execution validation is claimed. AUTO remains OFF by default.**
+**Status: 2.3.0 engineering release + clipboard hotfix. GitHub Actions run #520 passed Python compilation, all 58 unit tests, dashboard JavaScript syntax, optional market-tile DOM, strategy/reserve smoke tests, and the report-copy regression including an 8,000-character report with clipboard permission denied. No new live trade or on-chain execution validation is claimed. AUTO remains OFF by default.**
 
 ## Clipboard hotfix · report length guard and visible fallback
 
