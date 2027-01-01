@@ -214,7 +214,7 @@ Candidate endpoints to evaluate (never trust an endpoint only because its URL is
 | Dwellir | Keyed HTTPS/WSS PulseChain endpoint | Optional production subscription candidate; account/key required | Plan quota, authenticated WSS, request limits, head/log delivery and reconnect behavior |
 | SwiftNodes | Keyed HTTP/WSS endpoint | Optional subscription and RPC candidate; API key required | Key-specific limits, subscription support, p50/p95, delivery gaps and reconnect behavior |
 
-The provider list is not a ranking. PublicNode documents HTTP and WSS; Dwellir and SwiftNodes publish PulseChain access with plan/key-dependent behavior. PulseChainStats has published a PulseChain RPC endpoint. None of these statements prove the lowest latency or best reliability from the user's home network. Measure it locally and preserve raw samples. Do not put API keys in GitHub files, dashboard source, exported reports, console messages or ChatGPT. Use a local-only settings file/environment variable and report a provider alias/hostname only.
+The provider list is not a ranking. PublicNode documents HTTP and WSS and describes its public endpoint as shared, rate-limited and best-effort. Dwellir documents PulseChain HTTPS/WSS and a free-tier quota of 20 responses/s up to 100,000/day; SwiftNodes documents keyed HTTP/WSS and a free-tier quota of 20 requests/s with a 250,000/month allowance. PulseChainStats has published a PulseChain RPC endpoint. These are vendor-published limits and can change; confirm the user's current account plan and local response behavior. None of these statements prove the lowest latency or best reliability from the user's home network. Measure it locally and preserve raw samples. Do not put API keys in GitHub files, dashboard source, exported reports, console messages or ChatGPT. Use a local-only settings file/environment variable and report a provider alias/hostname only.
 
 For **read requests**, implement a bounded parallel race/probe using independent requests and strict per-provider timeouts. Maintain rolling samples for:
 - request latency p50/p95/max and sample count;
@@ -239,7 +239,7 @@ Use WSS \`newHeads\` and, where supported, verified pool \`logs\` subscriptions 
 4. Query a block-pinned snapshot and verify its block hash before route analysis.
 5. Re-check the target state at the chosen block before any simulation or transaction construction.
 
-The “first 500 ms” is a measurable latency objective, not an assumption. Report head-arrival-to-candidate-complete and candidate-complete-to-simulation-complete distributions. Public HTTP/WSS delivery cannot guarantee inclusion before the next competing transaction; a nominal 10-second block interval does not grant a guaranteed full execution window.
+The “first 500 ms” is a measurable latency objective, not an assumption. PulseChain is generally described and currently observed at roughly 10-second block intervals, but intervals vary; some provider docs publish conflicting timing claims. Use local header timestamps and wall-clock arrival measurements rather than hard-coding either a 3-second or 10-second window. Report head-arrival-to-candidate-complete and candidate-complete-to-simulation-complete distributions. Public HTTP/WSS delivery cannot guarantee inclusion before the next competing transaction; a nominal 10-second interval does not grant a guaranteed full execution window.
 
 ### 13.3 Multicall3 snapshot batching
 
@@ -347,3 +347,14 @@ The report must let the next analysis answer: what did the agent observe, at wha
 Every proposed optimization gets a stable hypothesis ID, version, exact change, baseline/control, observation interval, eligible pairs/venues, sample count, success metric, stop condition and evidence link. Change one material variable at a time where possible. A higher trade count is not proof of greater edge. Keep hypotheses such as provider race, WSS block-edge response, Multicall batching, low-volume 18% tickets, SPFA cycle discovery, state overrides and PHUX flash loans separate so we can tell which one helped or hurt.
 
 **1.9.2 implementation note:** the current report-only increment captures fields already available from the 1.9.1 state and explicitly marks the new RPC, WSS, Multicall3 and graph telemetry as unavailable. Sections 13–15 describe future 1.10 work; they do not claim that those modules already exist or that the next 1.9.2 run measures them.
+
+### 14.1 Source references for this research addendum
+
+- [PublicNode PulseChain RPC gateway](https://pulsechain.publicnode.com/) — official HTTPS/WSS endpoint names, shared-node limits and chain ID.
+- [Dwellir PulseChain RPC documentation](https://www.dwellir.com/docs/pulsechain) — endpoint form, plan quotas and account/key requirements.
+- [SwiftNodes PulseChain RPC](https://swiftnodes.io/pulsechain-rpc) — keyed HTTP/WSS endpoint forms and advertised plan limits.
+- [PulseChainStats RPC announcement](https://www.pulsechainstats.com/blog/article/pulsechainstats-rpc-fast-decentralized-public-pulsechain-rpc-node-chain-id-369) — published endpoint candidate.
+- [Codex PulseChain explorer](https://scan.codex.io/pls) — current chain facts and block-time display; use header timestamps in the agent as runtime evidence.
+- [Multicall3 deployment registry](https://github.com/protofire/multicall3/blob/main/deployments.json) — published address deployments; runtime code/method checks remain required.
+- [PulseX fee analysis with on-chain transaction checks](https://cryptospecting.com/pulsex/fees/) — 0.29% gross fee for V1/V2; the 0.22% LP / 0.07% protocol split is V2, while V1's protocol fee-growth accounting differs.
+- [PHUX unofficial deployment documentation](https://hexikani.github.io/pulsechain-docs/phux.html) and [Balancer V2 flash-loan documentation](https://docs-v2.balancer.fi/reference/contracts/flash-loans.html) — context only; canonical Balancer fee behavior does not prove PHUX fork fee behavior.
