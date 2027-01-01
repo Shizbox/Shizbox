@@ -1268,59 +1268,60 @@ class Engine:
      self.thread=threading.Thread(target=self.loop,daemon=True); thread=self.thread
     thread.start()
  def best_exit_route(self,target,amount,fallback_position=None):
-  feed_errors=[]
-  try:
-   rows=self.pair_rows(target)
-  except Exception as exc:
-   rows=[]; feed_errors.append("target pools: "+str(exc)[:100])
-  try:
-   bridge_rows=[m for m in self.pair_rows("WPLS") if self.market_pool_eligible(m)]
-  except Exception as exc:
-   bridge_rows=[]; feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
-  if feed_errors:
-   self.log("Exit route discovery partial · "+" | ".join(feed_errors),"warn")
-  bridges=[]
-  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]:
-   try:
-    bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
-   except Exception as exc:
-    self.log("Rejected WPLS/PCOCK exit bridge: "+str(exc)[:90],"warn")
-  candidates=[]
-  for market in rows:
-   if not self.market_pool_eligible(market): continue
-   try:
-    if market["quoteSymbol"]=="PCOCK":
-     fee=self.verify_pool(market["pairAddress"],target,"PCOCK")
-     route={"tokens":[target,"PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
-     out,_=self.quote_route(route,amount)
-     candidates.append((out,route,target+" → PCOCK"))
-    elif market["quoteSymbol"]=="WPLS":
-     target_fee=self.verify_pool(market["pairAddress"],target,"WPLS")
-     for bridge,bridge_fee in bridges:
-      route={"tokens":[target,"WPLS","PCOCK"],"fees":[target_fee,bridge_fee],
-       "pairs":[market["pairAddress"],bridge["pairAddress"]]}
-      out,_=self.quote_route(route,amount)
-      candidates.append((out,route,target+" → WPLS → PCOCK"))
-   except Exception as exc:
-    self.log("Rejected "+target+" exit route via "+market["quoteSymbol"]+": "+str(exc)[:90],"warn")
+  quote_asset=(fallback_position or self.position or {}).get("quote_asset",quote_asset_for_target(target))
+  feed_errors=[]; candidates=[]
+  try: rows=self.pair_rows(target)
+  except Exception as exc: rows=[]; feed_errors.append("target pools: "+str(exc)[:100])
+  if target=="PCOCK":
+   for market in rows:
+    if market.get("quoteSymbol")!="WPLS": continue
+    try:
+     fee=self.verify_pool(market["pairAddress"],"PCOCK","WPLS")
+     route={"tokens":["PCOCK","WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
+     out,gas=self.quote_route(route,amount)
+     candidates.append((int(out),int(gas),route,"PCOCK → WPLS"))
+    except Exception as exc:self.record_route_rejection("PCOCK","WPLS",market["pairAddress"],exc)
+  else:
+   try: bridge_rows=self.pair_rows("WPLS")
+   except Exception as exc: bridge_rows=[]; feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
+   bridges=[]
+   for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]:
+    if bridge.get("liquidity",0)<self.min_liquidity_usd: continue
+    try: bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
+    except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
+   for market in rows:
+    try:
+     if market["quoteSymbol"]=="PCOCK":
+      fee=self.verify_pool(market["pairAddress"],target,"PCOCK")
+      route={"tokens":[target,"PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
+      out,gas=self.quote_route(route,amount)
+      candidates.append((int(out),int(gas),route,target+" → PCOCK"))
+     elif market["quoteSymbol"]=="WPLS":
+      target_fee=self.verify_pool(market["pairAddress"],target,"WPLS")
+      for bridge,bridge_fee in bridges:
+       route={"tokens":[target,"WPLS","PCOCK"],"fees":[target_fee,bridge_fee],
+        "pairs":[market["pairAddress"],bridge["pairAddress"]]}
+       out,gas=self.quote_route(route,amount)
+       candidates.append((int(out),int(gas),route,target+" → WPLS → PCOCK"))
+    except Exception as exc:self.record_route_rejection(target,market.get("quoteSymbol"),market["pairAddress"],exc)
   if candidates:
-   out,route,name=max(candidates,key=lambda x:int(x[0]))
+   out,gas,route,name=max(candidates,key=lambda x:x[0])
+   self.current_exit_gas_estimate=gas
    return route,out,name
   if fallback_position:
    saved=self.reverse_route(self.route_for_position(fallback_position))
    self.verify_route(saved)
-   out,_=self.quote_route(saved,amount)
-   self.log("No current alternative exit route qualified for "+target+"; using the saved, freshly verified reverse route. "+("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
+   out,gas=self.quote_route(saved,amount)
+   self.current_exit_gas_estimate=int(gas)
+   self.log("No new alternative exit pool qualified for "+target+"; using the saved reverse route after fresh pool verification and Quoter output. "+("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
-  raise RuntimeError("No fresh, active and factory-verified direct PCOCK or WPLS→PCOCK exit route is available.")
-
+  raise RuntimeError("No fresh canonical Liberty V3 exit route is available for "+target+" in quote asset "+quote_asset+".")
  def adaptive_exit_target(self,target):
   now=time.time()
   cached=self.adaptive_market_cache
   if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
    return int(cached.get("bps",TP_ADAPTIVE_FLOOR_BPS)),cached.get("reason","Cached live market metrics.")
-  reason=""
-  market=None
+  reason=""; market=None
   try:
    position=self.position or {}
    saved_route=self.route_for_position(position) if position else None
@@ -1328,77 +1329,98 @@ class Engine:
    rows=self.pair_rows(target)
    eligible=[m for m in rows if self.market_pool_eligible(m)]
    market=next((m for m in eligible if saved_target_pool and m["pairAddress"].lower()==str(saved_target_pool).lower()),None)
-   if market is None and eligible:
-    market=max(eligible,key=lambda m:(m["volume5m"],m["liquidity"]))
-  except Exception as exc:
-   reason="Market feed unavailable; conservative +2.00% target used: "+str(exc)[:100]
+   if market is None and eligible: market=max(eligible,key=lambda m:(m["volume5m"],m["liquidity"]))
+  except Exception as exc: reason="Market feed unavailable; conservative minimum target used: "+str(exc)[:100]
   if market:
    turnover_pct=float(market["turnover"]*100)
    volume_strength=max(0.0,min(1.0,turnover_pct/0.50))
-   trend_strength=max(0.0,min(1.0,
-    max(0.0,float(market["r1"] or 0))*0.18+
+   trend_strength=max(0.0,min(1.0,max(0.0,float(market["r1"] or 0))*0.18+
     max(0.0,float(market["r5"] or 0))*0.045))
    pressure=float(market["pressure"])
    score=volume_strength*0.60+trend_strength*0.25+pressure*0.15
    rising=(market["r1"] is not None and market["r1"]>0) and (market["r5"] is not None and market["r5"]>0)
    some_up=(market["r1"] is not None and market["r1"]>0) or (market["r5"] is not None and market["r5"]>0)
-   if score>=0.72 and rising and pressure>=0.60:
-    bps=self.take_profit_bps
-    band="STRONG FLOW · configured goal retained"
+   if self.market_regime.get("mode")=="LOW_VOLUME":
+    bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.72 and rising and pressure>=0.60 else LOW_VOLUME_TARGET_WEAK_BPS
+    band="LOW-VOLUME HIGH-CONVICTION · +1.00%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE TARGET · +0.50%"
+   elif score>=0.72 and rising and pressure>=0.60:
+    bps=self.take_profit_bps; band="STRONG FLOW · configured goal retained"
    elif score>=0.55 and some_up:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS)
-    band="BUILDING FLOW · +3.00% efficiency target"
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS); band="BUILDING FLOW · +3.00% efficiency target"
    else:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
-    band="WEAK/MIXED FLOW · +2.00% efficiency target"
-   reason=(band+" · live score "+format(score*100,".1f")+
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS); band="WEAK/MIXED FLOW · +2.00% efficiency target"
+   reason=(band+" · score "+format(score*100,".1f")+
     "/100 · 5m turnover "+format(turnover_pct,".3f")+"% · 1m "+str(market["r1"])+
     "% · 5m "+str(market["r5"])+"% · buy pressure "+format(pressure*100,".1f")+"%.")
   else:
-   bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
-   if not reason: reason="No fresh eligible pool metrics; conservative +2.00% target used."
+   bps=LOW_VOLUME_TARGET_WEAK_BPS if self.market_regime.get("mode")=="LOW_VOLUME" else min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
+   if not reason: reason="No fresh eligible pool metrics; conservative minimum target used."
   active=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
   with self.lock:
    self.active_take_profit_bps=active
    self.adaptive_target_reason=reason
    self.adaptive_market_cache={"at":now,"target":target,"bps":active,"reason":reason}
   return active,reason
-
  def record_exit_check(self,target,quote,cost):
-  net_quote=int(quote)*(10000-self.slippage_bps)//10000
-  opened_at=self.position.get("opened_at") if self.position and self.position.get("target")==target else None
-  recovery_mode=bool(self.position and self.position.get("hold_recovery_mode"))
+  position=self.position or {}
+  quote_asset=position.get("quote_asset","PCOCK")
+  slip_net=int(quote)*(10000-self.slippage_bps)//10000
+  amount=int(position.get("amount_raw",0))
+  entry_gas_pls=int(position.get("entry_gas_pls_raw","0") or 0)
+  entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,entry_gas_pls) if entry_gas_pls>0 else 0
+  try: approval_gas=self.approval_gas_estimate(target,amount)
+  except Exception: approval_gas=0
+  exit_gas=self.gas_cost_in_quote(quote_asset,int(self.current_exit_gas_estimate)+int(approval_gas))
+  gas_ready=bool(exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None)
+  net_after_exit_gas=slip_net-int(exit_gas["quote_raw"]) if gas_ready else 0
+  economic_cost=int(cost)+int(entry_gas_quote or 0)
+  opened_at=position.get("opened_at") if position.get("target")==target else None
+  recovery_mode=bool(position.get("hold_recovery_mode"))
   try: age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
   except (TypeError,ValueError,OverflowError): age=None
-  if age is not None and age>=HOLD_MAX_SECONDS and net_quote<cost and self.position and not recovery_mode:
+  if age is not None and age>=HOLD_MAX_SECONDS and net_after_exit_gas<economic_cost and position and not recovery_mode:
    with self.lock:
     if self.position and self.position.get("target")==target:
-     self.position["hold_recovery_mode"]=True
-     self.save_position()
+     self.position["hold_recovery_mode"]=True; self.save_position()
      recovery_mode=True
-     self.log("MAX HOLD 30 MIN reached while "+target+" was underwater · recovery mode latched; waiting for +0.50% net PCOCK before selling.","warn")
+     self.log("MAX HOLD 30 MIN reached underwater after estimated gas · recovery mode latched.","warn")
   active_target,adaptive_reason=self.adaptive_exit_target(target)
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
-   cost,net_quote,opened_at,time.time(),active_target,recovery_mode)
-  pct=(Decimal(net_quote)/Decimal(cost)-Decimal(1))*Decimal(100) if cost>0 else Decimal(0)
-  self.exit_status={"target":target,"quoted_pcock":units(quote,self.decimals_for("PCOCK")),
-   "slippage_adjusted_pcock":units(net_quote,self.decimals_for("PCOCK")),
-   "required_pcock":units(threshold,self.decimals_for("PCOCK")),
-   "estimated_profit_pcock":units(net_quote-cost,self.decimals_for("PCOCK")),
-   "estimated_net_pct":format(pct,".3f"),"eligible":net_quote>=threshold,"updatedAt":time.time(),
-   "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,"recovery_mode":recovery_mode,
-   "active_take_profit_bps":active_target,"adaptive_target_reason":adaptive_reason,
-   "quote_type":"slippage_adjusted_quoter_estimate_before_gas"}
+   economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode)
+  pct=(Decimal(net_after_exit_gas)/Decimal(economic_cost)-Decimal(1))*Decimal(100) if gas_ready and economic_cost>0 else Decimal(0)
+  eligible=bool(gas_ready and net_after_exit_gas>=threshold)
+  profit=net_after_exit_gas-economic_cost if gas_ready else None
+  self.exit_status={"target":target,"quote_asset":quote_asset,
+   "quoted_quote":units(quote,self.decimals_for(quote_asset)),
+   "slippage_adjusted_quote":units(slip_net,self.decimals_for(quote_asset)),
+   "estimated_exit_gas_quote":units(int(exit_gas["quote_raw"]),self.decimals_for(quote_asset)) if gas_ready else "unavailable",
+   "entry_gas_quote":units(int(entry_gas_quote),self.decimals_for(quote_asset)) if entry_gas_quote is not None else "unavailable",
+   "net_after_gas_quote":units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
+   "required_quote":units(threshold,self.decimals_for(quote_asset)),
+   "estimated_profit_quote":units(profit,self.decimals_for(quote_asset)) if profit is not None else "unavailable",
+   "estimated_net_pct":format(pct,".3f") if gas_ready else "unavailable",
+   "gas_conversion_ready":gas_ready,"eligible":eligible,"updatedAt":time.time(),
+   "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
+   "recovery_mode":recovery_mode,"active_take_profit_bps":active_target,
+   "adaptive_target_reason":adaptive_reason,
+   "quote_type":"slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas in economic cost",
+   "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
+  if quote_asset=="PCOCK":
+   self.exit_status.update({"quoted_pcock":self.exit_status["quoted_quote"],
+    "slippage_adjusted_pcock":self.exit_status["slippage_adjusted_quote"],
+    "required_pcock":self.exit_status["required_quote"],
+    "estimated_profit_pcock":self.exit_status["estimated_profit_quote"]})
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state_msg="EXIT THRESHOLD MET" if net_quote>=threshold else "waiting for "+exit_reason
-   self.log("EXIT CHECK "+target+" · net quote "+units(net_quote,self.decimals_for("PCOCK"))+
-    " / floor "+units(threshold,self.decimals_for("PCOCK"))+" PCOCK · "+format(pct,"+.2f")+
-    "% · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+"%"+
-    " · hold "+(str(hold_seconds)+"s" if hold_seconds is not None else "unknown")+
-    " · "+state_msg,"good" if net_quote>=threshold else "info")
-  return net_quote,threshold
-
+   state_msg=("EXIT THRESHOLD MET" if eligible else
+    "waiting for "+exit_reason if gas_ready else "blocked · quote conversion for gas unavailable")
+   self.log("EXIT CHECK "+target+" · quote "+quote_asset+" · net after gas "+
+    (units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable")+
+    " / floor "+units(threshold,self.decimals_for(quote_asset))+" "+quote_asset+
+    " · "+(format(pct,"+.2f")+"%" if gas_ready else "n/a")+
+    " · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+"% · "+state_msg,
+    "good" if eligible else "info")
+  return net_after_exit_gas,threshold
  def manage_exit(self):
   p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
   if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
