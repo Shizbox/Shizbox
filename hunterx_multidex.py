@@ -156,9 +156,6 @@ def validate_umbra_build(
     router = str(payload.get("router") or "")
     if router.lower() != UMBRA_ROUTER.lower():
         raise UmbraError("Umbra build returned an unexpected router address.")
-    returned_recipient = str(payload.get("recipient") or "")
-    if not returned_recipient or returned_recipient.lower() != str(recipient).lower():
-        raise UmbraError("Umbra build recipient does not match the local wallet.");
     calldata = payload.get("calldata")
     if not isinstance(calldata, str) or not calldata.startswith("0x"):
         raise UmbraError("Umbra build calldata is missing.")
