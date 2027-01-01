@@ -1264,7 +1264,7 @@ function applyAgentStatus(data){
  state.routerVerified={ok:!!data.routerVerified,checkedAt:Date.now(),error:data.routerError||null};
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,amountRaw:String(data.position.amount_raw),
-  costPcockRaw:String(data.position.cost_raw),pairAddress:data.position.pair_address||data.position.pair,
+  costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
@@ -1301,7 +1301,7 @@ function applyAgentStatus(data){
  }
  state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.activeTakeProfitBps=Number(data.activeTakeProfitBps??state.takeProfitBps);state.adaptiveTargetReason=data.adaptiveTargetReason||"Waiting for live route metrics.";state.marketCandidates=Array.isArray(data.marketCandidates)?data.marketCandidates:[];state.marketScanAt=Number(data.marketScanAt||0)*1000;state.valuationError=data.valuationError||null;
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
- state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0);
+ state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0)*1000;
  setText("walletError",data.lastError||"");
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
  renderAll();
@@ -1634,6 +1634,7 @@ function buildChatReport(s,profile,browserMarkets){
  const positionAmount=p&&(p.amountRaw!==undefined?p.amountRaw:p.amount_raw);
  const positionCost=p&&(p.costPcockRaw!==undefined?p.costPcockRaw:(p.cost_raw!==undefined?p.cost_raw:p.costRaw));
  const positionOpened=p&&(p.openedAt!==undefined?p.openedAt:p.opened_at);
+ const positionBaseline=p&&(p.baselineTargetBalanceRaw!==undefined?p.baselineTargetBalanceRaw:p.baseline_target_balance_raw);
  const quoteAsset=p&&(p.quoteAsset||p.quote_asset)||s.quoteAsset||"PCOCK";
  const entryRoute=p&&p.route||{},entryTokens=Array.isArray(entryRoute.tokens)?entryRoute.tokens.join(">"):"n/a";
  const entryFees=Array.isArray(entryRoute.fees)?entryRoute.fees.join(","):(p&&p.fee!==undefined?String(p.fee):"n/a");
@@ -1681,7 +1682,7 @@ function buildChatReport(s,profile,browserMarkets){
   " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
   "LIBERTY_V3_ONLY";
  const noTrade=s.noTradeReasons&&typeof s.noTradeReasons==="object"?
-  Object.entries(s.noTradeReasons).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","):
+  clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
   "=== HUNTER X CHAT REPORT v1.9.2 ===",
@@ -1711,6 +1712,7 @@ function buildChatReport(s,profile,browserMarkets){
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
    " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
    " openedAt="+stamp(positionOpened)+" entryTx="+clean(entryTx,72)+
+   " baselineTargetRaw="+clean(positionBaseline,48)+
    " route="+clean(entryTokens,45)+" fees="+clean(entryFees,35)+" pools="+clean(entryPools,150)+
    " mismatch="+!!s.positionBalanceMismatch+
    " balanceRaw="+clean(s.positionBalanceRaw,48)+" shortfall="+clean(s.positionShortfall,24)):"NONE"),
@@ -1722,8 +1724,10 @@ function buildChatReport(s,profile,browserMarkets){
   "EXIT_QUOTE="+(x.target?clean(x.target,8)+" quote="+clean(x.quoteAsset||quoteAsset,8)+
    " net="+clean(x.slippage_adjusted_pcock||x.slippage_adjusted_quote,34)+
    " required="+clean(x.required_pcock||x.required_quote,34)+
-   " netPct="+clean(x.estimated_net_pct,16)+"% route="+clean(x.route_name,60)+
-   " path="+clean(exitTokens,45)+" fees="+clean(exitFees,25)+" pools="+clean(exitPools,120):"none"),
+   " estProfit="+clean(x.estimated_profit_pcock,28)+" "+clean(x.quoteAsset||quoteAsset,8)+
+   " netPct="+clean(x.estimated_net_pct,16)+"% gas=NOT_INCLUDED type="+clean(x.quote_type,48)+
+   " route="+clean(x.route_name,60)+" path="+clean(exitTokens,45)+
+   " fees="+clean(exitFees,25)+" pools="+clean(exitPools,120):"none"),
   "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
   "BROWSER_MARKETS="+(marketRows.join(" || ")||"none"),
   "RESEARCH_STATE multicall="+multicall+" | routeGraph="+graph+
@@ -1752,7 +1756,8 @@ function buildChatReport(s,profile,browserMarkets){
   out=lines.join("\n");
  }
  if(out.length>maxChars){
-  out=out.slice(0,maxChars-35)+"\n[CORE REPORT TRUNCATED]\n=== END REPORT ===";
+  const hardTail="\n[CORE REPORT TRUNCATED]\n=== END HUNTER X CHAT REPORT ===";
+  out=out.slice(0,maxChars-hardTail.length)+hardTail;
  }
  return out;
 }
