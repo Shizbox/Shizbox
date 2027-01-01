@@ -1184,12 +1184,12 @@ class Engine:
   cost_model=self.estimate_round_trip_cost(m,amount,quote_asset)
   quote,_=self.quote_route(route,amount)
   min_out=quote*(10000-self.slippage_bps)//10000
+  self.operation_gas_cost_pls_raw=0
   self.approve_exact(quote_asset,amount)
   if not self.armed: return
   fresh,entry_gas=self.quote_route(route,amount)
   min_out=fresh*(10000-self.slippage_bps)//10000
   before_quote=self.balance(quote_asset); before_target=self.balance(m["target"])
-  self.operation_gas_cost_pls_raw=0
   tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
   spent=before_quote-self.balance(quote_asset); bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
@@ -1241,12 +1241,12 @@ class Engine:
    route=market["route"]
    initial_quote,_=self.quote_route(route,amount)
    min_out=initial_quote*(10000-self.slippage_bps)//10000
+   self.operation_gas_cost_pls_raw=0
    self.approve_exact(quote_asset,amount)
    fresh_quote,entry_gas=self.quote_route(route,amount)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
    if min_out<=0: raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
    before_quote=self.balance(quote_asset); before_target=self.balance(target)
-   self.operation_gas_cost_pls_raw=0
    tx=self.swap_route(route,amount,min_out,"FORCE BUY "+target+" via "+market["routeName"])
    spent=before_quote-self.balance(quote_asset); bought=self.balance(target)-before_target
    if spent<=0 or bought<=0: raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
