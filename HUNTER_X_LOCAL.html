@@ -1669,9 +1669,19 @@ function buildChatReport(s,profile,browserMarkets){
  const events=(Array.isArray(s.activity)?s.activity:(Array.isArray(s.events)?s.events:[])).slice(0,6).map(e=>
   stamp(e.at)+" ["+clean(e.kind,8)+"] "+clean(e.msg,180));
  const rpc=s.rpcTelemetry&&typeof s.rpcTelemetry==="object"?s.rpcTelemetry:null;
+ const rpcRows=rpc&&Array.isArray(rpc.providers)?rpc.providers.slice(0,6).map(r=>
+  clean(r.name,16)+"@"+clean(r.host,32)+" last="+clean(r.lastMs,8)+"ms"+
+  " p50="+clean(r.p50Ms,8)+" p95="+clean(r.p95Ms,8)+
+  " head="+clean(r.headNumber,16)+" hash="+clean(String(r.headHash||"").slice(0,10),12)+
+  " lag="+clean(r.lagBlocks,6)+" n="+clean(r.samples,6)+
+  " ok="+clean(r.successes,6)+" err="+clean(r.errors,6)+
+  "/429="+clean(r.rateLimits,6)+"/to="+clean(r.timeouts,6)+
+  " "+clean(r.status,16)+(r.lastError?"("+clean(r.lastError,28)+")":"")
+ ).join(" || "):clean(rpc&&rpc.providers,80);
  const rpcTelemetry=rpc?
-  "providers="+clean(rpc.providers,120)+" p50="+clean(rpc.p50Ms,16)+"ms p95="+clean(rpc.p95Ms,16)+
-  "ms headSkew="+clean(rpc.headSkew,16)+" reconnects="+clean(rpc.reconnects,12):
+  "updated="+stamp(rpc.updatedAt)+" skew="+clean(rpc.headSkewBlocks,8)+
+  " hashConflict="+clean(rpc.sameHeightHashConflict,8)+
+  " freshest="+clean(rpc.freshestHead,16)+" providers="+clean(rpcRows,1350):
   "NOT_CAPTURED";
  const multicall=s.multicallTelemetry&&typeof s.multicallTelemetry==="object"?
   "enabled="+!!s.multicallTelemetry.enabled+" block="+clean(s.multicallTelemetry.blockNumber,20)+
