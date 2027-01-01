@@ -1554,11 +1554,11 @@ function drawPulseMatrix(now){
  });
  if(active.length===0){ctx.textAlign="center";ctx.font="800 9px ui-monospace,Consolas,monospace";ctx.fillStyle="#8baeb0";ctx.fillText("LOCAL PRICE HISTORY ACCUMULATING",w/2,h/2-2);ctx.font="7px ui-monospace,Consolas,monospace";ctx.fillStyle="#597b83";ctx.fillText("NO CURVES DRAWN UNTIL REAL POOL SAMPLES EXIST",w/2,h/2+13);}
  if(!reducedLiquidityMotion()){const scan=pad.l+((now%5200)/5200)*pw;ctx.beginPath();ctx.moveTo(scan,pad.t);ctx.lineTo(scan,pad.t+ph);ctx.strokeStyle="rgba(120,255,224,.28)";ctx.lineWidth=1;ctx.stroke();}
- const coverage=active.length;
- setText("pulseMatrixCoverage",coverage+" / 5 LANES WITH HISTORY");
- setText("pulseMatrixStatus",coverage?coverage+" LIVE · "+active.reduce((n,s)=>n+s.samples,0)+" LOCAL SAMPLES":"COLLECTING LOCAL SAMPLES");
+ const coverage=active.length,fresh=active.filter(s=>s.ageMs!==null&&s.ageMs<=45000).length;
+ setText("pulseMatrixCoverage",coverage+" / 5 LANES · "+fresh+" FRESH");
+ setText("pulseMatrixStatus",!coverage?"COLLECTING LOCAL SAMPLES":fresh?fresh+"/5 FRESH · "+coverage+" WITH HISTORY":coverage+" STALE · WAITING FOR FEED");
  const legend=$("pulseMatrixLegend");
- if(legend){const html=series.map(s=>"<span><i style='background:"+s.color+";color:"+s.color+"'></i>"+s.target+" "+(s.currentPct===null?"—":fmtPct(s.currentPct))+"</span>").join("");if(legend.dataset.readout!==html){legend.innerHTML=html;legend.dataset.readout=html;}}
+ if(legend){const html=series.map(s=>"<span><i style='background:"+s.color+";color:"+s.color+"'></i>"+s.target+" "+(s.currentPct===null?"—":fmtPct(s.currentPct)+(s.ageMs>45000?" · STALE":""))+"</span>").join("");if(legend.dataset.readout!==html){legend.innerHTML=html;legend.dataset.readout=html;}}
 }
 function drawNexusFrame(now){
  const canvas=$("nexusCanvas");if(!canvas||!nexusCtx)return;
