@@ -32,6 +32,10 @@ Low-volume mode uses an 18% quote-inventory ticket, one tracked position at a ti
 
 The low-volume candidate filters currently require at least $10 five-minute pool volume, two transactions, at least one target-side buy, at least 55% target-side buy pressure, at least 0.005% five-minute turnover and the existing $1,500 liquidity floor. The code normalizes buy/sell counts to the target token side of the pair.
 
+## What the learning layer does — and does not do
+
+The current learner retains rolling market-state observations and uses the aggregate history to switch between CALIBRATING, NORMAL and LOW_VOLUME. Per-pool observations are retained for later comparison and research. This version does **not** yet train its thresholds or strategy weights from realized win/loss outcomes, and it does not contain a full historical replay/backtest engine. The live P/L journal and replay validation are still required before calling this a self-improving, evidence-proven trading strategy. A longer memory file is not, by itself, proof of a profitable edge.
+
 ## Execution and cost controls
 
 Normal configured entry allocation remains 90% of the selected quote-asset balance, subject to the existing 90% deployment ceiling. Low-volume entries use 18%. Only one open tracked position is allowed, and a new order is blocked while an earlier transaction is uncertain.
