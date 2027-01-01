@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.0.1 · Liquid Glass Autopilot</title>
+<title>HUNTER X 2.1.0 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -457,6 +457,8 @@ button:focus-visible,.btn:focus-visible,.asset-choice:focus-visible,.target-step
 @media(max-width:760px){.nexus-stage{height:410px;min-height:410px}.nexus-topline,.nexus-bottomline{left:11px;right:11px;font-size:7px}.nexus-bottomline span:last-child{display:none}.mission{padding:16px}.section{padding:13px}}
 @media(prefers-reduced-motion:reduce){.nexus-pulse,.logo:after{animation:none!important}.cashout-stage-track i{transition:none}}
 
+/* NEXUS is the primary scene; disable the older ambient-only canvas to avoid double RAF loops. */
+#ambientCanvas{display:none!important}
 </style>
 </head>
 <body>
@@ -2453,7 +2455,6 @@ function persistMarketHistory(){
  catch(e){setText("footerStatus","Market history storage full; current-session monitoring continues.");}
 }
 async function boot(){
- initAmbientCanvas();
  initNexusExperience();
  loadStrategy();
  loadMarketHistory();
