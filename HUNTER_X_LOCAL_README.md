@@ -149,13 +149,24 @@ The former small ambient field is no longer the primary visual experience. The d
 - PR #7 remains a draft stacked on the 1.12 branch. No merge, production activation or live trade is implied by passing CI.
 
 
-## HUNTER X 2.1.2 — native-PLS Umbra Cash Out correction
+## HUNTER X 2.1.3 — native-PLS Umbra Cash Out correction
 
 ### Root cause and correction
-The 2.1.1 Umbra build validator compared the final execution-hop output address directly with the transaction-level output address. Umbra encodes native PLS as the zero address at the transaction boundary, while its router normalizes native PLS to WPLS for the actual hop graph. A valid native-PLS exit therefore failed local validation before transaction submission. Version 2.1.2 normalizes native PLS to WPLS for both route boundaries, validates every hop's token continuity, and still rejects a route whose final execution asset is incorrect.
+The 2.1.1 Umbra build validator compared the final execution-hop output address directly with the transaction-level output address. Umbra encodes native PLS as the zero address at the transaction boundary, while its router normalizes native PLS to WPLS for the actual hop graph. A valid native-PLS exit therefore failed local validation before transaction submission. Version 2.1.3 normalizes native PLS to WPLS for both route boundaries, validates every hop's token continuity, and still rejects a route whose final execution asset is incorrect.
 
 ### Cash Out stage accuracy
 The signer previously labelled the operation BROADCAST_AND_RECEIPT before Umbra refreshed its quote, built calldata and ran the local eth_call. That made local build/simulation errors look like broadcast failures. The label now changes to BROADCAST_AND_RECEIPT only immediately before send_raw_transaction; earlier failures remain identified as LOCAL_SWAP_SIMULATION. Transaction uncertainty, receipt confirmation and wallet-delta checks remain mandatory.
 
 ### Regression coverage and activation boundary
-Added tests for native-PLS output through a WPLS final hop, rejection of a wrong native output, and discontinuous multi-hop paths. Existing router identity, exact allowance, minOut, native-value and transaction safeguards remain in place. Automated tests do not guarantee a live pool route, tax behavior, a successful wallet sale or profitable execution. Keep AUTO off until the updated local agent and dashboard both report 2.1.2 and a live read-only route check passes. No live transaction was sent by this code change.
+Added tests for native-PLS output through a WPLS final hop, rejection of a wrong native output, and discontinuous multi-hop paths. Existing router identity, exact allowance, minOut, native-value and transaction safeguards remain in place. Automated tests do not guarantee a live pool route, tax behavior, a successful wallet sale or profitable execution. Keep AUTO off until the updated local agent and dashboard both report 2.1.3 and a live read-only route check passes. No live transaction was sent by this code change.
+
+
+## HUNTER X 2.1.3 — position snapshot race and allocation semantics
+
+### Position snapshot safety
+The dashboard's balance check now snapshots the open-position identity while holding the engine lock, performs the RPC balance read without holding that lock, and verifies the same entry/amount/cost is still open before applying the result. A concurrent Cash Out that closes the position causes the stale balance result to be discarded instead of indexing a cleared position or raising a false valuation error. A genuine balance-read failure for the same still-open position continues to lock exit valuation and selling.
+
+### Allocation semantics
+Normal mode uses up to 90% of spendable WPLS-equivalent quote inventory. Native PLS above the protected 250,000 PLS reserve is included in that inventory; any WPLS already held is added. The 90% allocation is not 90% of gross wallet PLS.
+
+Low-volume mode sizes each new entry at 18% of the spendable quote inventory available at that time. The displayed ticket number is a rotating round-trip counter (1/5 through 5/5 and then back to 1/5), not a hard maximum of five trades. The engine still permits only one tracked open position at a time. A low-volume trade is not guaranteed to close quickly: the 30-minute hold threshold switches underwater positions into recovery rather than forcing a loss-making sale.
