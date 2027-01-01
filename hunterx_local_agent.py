@@ -1516,7 +1516,7 @@ class Engine:
    if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
    if self.busy:raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
    if self.position:raise RuntimeError("Force Buy blocked: a tracked position is already open.")
-   was_armed=self.armed;self.armed=False;self.stop_event.set();self.busy=True;old_thread=self.thread
+   was_armed=self.armed;self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="FORCE_BUY";old_thread=self.thread
   restarted=False
   try:
    if old_thread and old_thread.is_alive() and old_thread is not threading.current_thread():
@@ -1581,7 +1581,8 @@ class Engine:
     " "+quote_asset+" · "+str(pct)+"% ticket · route and reverse-quote simulation verified.","good")
    restarted=True;return tx
   finally:
-   with self.lock:self.busy=False;self.last_update=time.time()
+   with self.lock:
+    self.busy=False;self.busy_reason=None;self.last_update=time.time()
    if restarted or (was_armed and not self.tx_outcome_uncertain):
     with self.lock:
      self.armed=True;self.stop_event.clear()
@@ -1884,7 +1885,7 @@ class Engine:
    if self.tx_outcome_uncertain:raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
    if self.busy:raise RuntimeError("Trading cycle is currently busy. Retry Cash out when it finishes.")
    if not self.position:raise RuntimeError("There is no tracked open position to cash out.")
-   self.armed=False;self.stop_event.set();self.busy=True;p=dict(self.position)
+   self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT";p=dict(self.position)
   try:
    liberty_ok=self.verify_deployments();umbra_ok=self.verify_umbra_deployment()
    if not (liberty_ok or umbra_ok):raise RuntimeError("Cash out blocked: no verified direct or Umbra router is available.")
@@ -1942,7 +1943,7 @@ class Engine:
     " · autopilot remains OFF.","good")
    return tx
   finally:
-   with self.lock:self.busy=False;self.last_update=time.time()
+   with self.lock:self.busy=False;self.busy_reason=None;self.last_update=time.time()
  def reconcile_partial_sale(self):
   """Reconcile only a user-confirmed partial disposal; sale proceeds remain unknown."""
   with self.lock:
@@ -1950,7 +1951,7 @@ class Engine:
    if self.armed: raise RuntimeError("Stop autopilot before reconciling a partial disposal.")
    if self.busy: raise RuntimeError("Signer is busy. Retry reconciliation after the current operation.")
    if not self.position: raise RuntimeError("There is no saved position to reconcile.")
-   original=dict(self.position); self.busy=True
+   original=dict(self.position); self.busy=True;self.busy_reason="POSITION_RECONCILE"
   try:
    self.chain_check()
    target=original["target"]; quote_asset=original.get("quote_asset","PCOCK")
@@ -1981,7 +1982,7 @@ class Engine:
     "disposedCostAllocatedQuote":units(disposed_cost,self.decimals_for(quote_asset)),
     "saleProceedsKnown":False}
   finally:
-   with self.lock: self.busy=False; self.last_update=time.time()
+   with self.lock: self.busy=False; self.busy_reason=None; self.last_update=time.time()
  def snapshot(self):
   # Market-board refresh runs outside the HTTP request so the dashboard remains
   # responsive and cannot mistake a concurrent status poll for a new scan.
