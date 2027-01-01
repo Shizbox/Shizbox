@@ -1,6 +1,6 @@
 # HUNTER X 2.3.1 — NEXUS Pulse Matrix + Aurelion Liquid-Metal Cockpit
 
-**Status: HUNTER X 2.3.1 engineering update. Adds a live normalized-price Pulse Matrix and regression coverage. No trading decision, route, sizing or execution setting is changed. Profitability and live execution are not validated by this visual-only update. AUTO remains OFF by default.**
+**Status: HUNTER X 2.3.1 engineering release. GitHub Actions run #542 passed Python compilation, all 58 unit tests, route-safety checks, dashboard JavaScript syntax, five-asset Pulse Matrix normalization, clipboard success/fallback including oversized reports, optional market-tile DOM and strategy/reserve smoke tests. No live wallet transaction or profitability validation is claimed. AUTO remains OFF by default.**
 
 ## HUNTER X 2.3.1 · NEXUS live Pulse Matrix
 
