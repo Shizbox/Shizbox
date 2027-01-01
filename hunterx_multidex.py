@@ -10,6 +10,8 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 import requests
+from eth_abi import decode as abi_decode
+from web3 import Web3
 
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
 UMBRA_ROUTER = "0xEBdA883Db5E1157A1E6dBEa8Dc80F90B727c0fb0"
@@ -18,6 +20,11 @@ ROUTE_TOLERANCE_USD = Decimal("0.05")
 QUOTE_TIMEOUT_SECONDS = 7
 BUILD_TIMEOUT_SECONDS = 7
 BACKOFF_SECONDS = 20
+EXECUTE_TUPLE_TYPE = (
+    "(address,address,uint256,uint256,uint256,uint256,address,uint256,uint8,"
+    "(uint16,(uint8,address,address,uint256,bytes32)[])[],bytes,bytes,uint256,uint256)"
+)
+EXECUTE_SELECTOR = Web3.keccak(text="execute(" + EXECUTE_TUPLE_TYPE + ")")[:4]
 
 
 class UmbraError(RuntimeError):
@@ -141,6 +148,7 @@ def validate_umbra_build(
     token_in: str,
     reviewed_min_out: int,
     recipient: str,
+    token_out: str,
 ) -> dict[str, Any]:
     """Validate single-use signed calldata before the local signer simulates it."""
     if not isinstance(payload, dict):
@@ -157,6 +165,25 @@ def validate_umbra_build(
     raw_data = calldata[2:]
     if not raw_data or len(raw_data) % 2 or any(ch not in "0123456789abcdefABCDEF" for ch in raw_data):
         raise UmbraError("Umbra build calldata is not valid hex.")
+    calldata_bytes = bytes.fromhex(raw_data)
+    if calldata_bytes[:4] != EXECUTE_SELECTOR:
+        raise UmbraError("Umbra build is not the verified UmbraRouterV7 execute() call.")
+    try:
+        params = abi_decode([EXECUTE_TUPLE_TYPE], calldata_bytes[4:])[0]
+    except Exception as exc:
+        raise UmbraError("Umbra execute() calldata could not be decoded.") from exc
+    encoded_token_in, encoded_token_out, encoded_amount, encoded_min_out = params[:4]
+    encoded_recipient = params[6]
+    if str(encoded_recipient).lower() != str(recipient).lower():
+        raise UmbraError("Umbra calldata recipient does not match the local wallet.")
+    if str(encoded_token_in).lower() != str(token_in).lower():
+        raise UmbraError("Umbra calldata input token does not match the reviewed route.")
+    if str(encoded_token_out).lower() != str(token_out).lower():
+        raise UmbraError("Umbra calldata output token does not match the reviewed route.")
+    if int(encoded_amount) != int(amount):
+        raise UmbraError("Umbra calldata amount does not match the exact reviewed input.")
+    if int(encoded_min_out) < int(reviewed_min_out):
+        raise UmbraError("Umbra calldata weakens the locally reviewed minOut.")
     value = _int_field(payload, "value", positive=False)
     native_in = str(token_in).lower() == ZERO_ADDRESS.lower()
     if native_in and value != int(amount):
@@ -175,6 +202,11 @@ def validate_umbra_build(
         "value": value,
         "minOut": min_out,
         "expectedOut": int(payload["expectedOut"]),
+        "encodedRecipient": Web3.to_checksum_address(encoded_recipient),
+        "encodedTokenIn": Web3.to_checksum_address(encoded_token_in),
+        "encodedTokenOut": Web3.to_checksum_address(encoded_token_out),
+        "encodedAmount": int(encoded_amount),
+        "encodedMinOut": int(encoded_min_out),
         "gas": payload.get("gas"),
         "nativeIn": native_in,
     }
@@ -263,7 +295,7 @@ class UmbraClient:
             "slippageBps": int(slippage_bps),
             "minOut": str(reviewed_min_out),
         }, BUILD_TIMEOUT_SECONDS)
-        build = validate_umbra_build(raw, amount, token_in, reviewed_min_out, recipient)
+        build = validate_umbra_build(raw, amount, token_in, reviewed_min_out, recipient, token_out)
         self.build_count += 1
         self.last_status = "BUILD_VALIDATED"
         self.last_error = ""
