@@ -7,7 +7,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import MethodType
 from decimal import Decimal
+from unittest.mock import patch
 
+import hunterx_local_agent as agent_module
 from hunterx_local_agent import Engine, atomic_write_json, build_entry_audit, operative_exit_target_bps, trade_entry_audit_fields
 
 
@@ -102,6 +104,38 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
         self.assertEqual(persisted["entry_tx"], "0xentry")
         self.assertEqual(persisted["entry_route"]["tokens"], ["WPLS", "PCOCK"])
         json.dumps(persisted)
+
+    def test_completed_trade_journal_restores_only_the_same_wallet(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trade-history.json"
+            with patch.object(agent_module, "TRADE_HISTORY_PATH", path):
+                writer = Engine.__new__(Engine)
+                writer.address = "0xabc"
+                writer.trade_history = []
+                writer.trade_history_lock = threading.Lock()
+                writer.log = lambda *args: None
+                writer.record_completed_trade({
+                    "side": "CASH_OUT", "target": "PCOCK",
+                    "entry_regime": "NORMAL", "entry_pct": 90,
+                    "entry_tx": "0xentry", "tx": "0xsale"
+                })
+
+                restored = Engine.__new__(Engine)
+                restored.address = "0xabc"
+                restored.trade_history = []
+                restored.log = lambda *args: None
+                restored.load_trade_history()
+                self.assertEqual(restored.last_trade["entry_tx"], "0xentry")
+                self.assertEqual(restored.last_trade["tx"], "0xsale")
+                self.assertEqual(len(restored.trade_history), 1)
+
+                other_wallet = Engine.__new__(Engine)
+                other_wallet.address = "0xdef"
+                other_wallet.trade_history = []
+                other_wallet.log = lambda *args: None
+                other_wallet.load_trade_history()
+                self.assertIsNone(other_wallet.last_trade)
+                self.assertEqual(other_wallet.trade_history, [])
 
     def test_exit_policy_reports_the_rule_that_actually_controls_the_floor(self):
         self.assertEqual(operative_exit_target_bps(
