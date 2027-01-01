@@ -286,6 +286,12 @@ jobs:
           pns_pool = {"target":"PNS","quoteSymbol":"PCOCK","pairAddress":"pns-pool",
               "liquidity":__import__("decimal").Decimal("25000"),
               "volume5m":__import__("decimal").Decimal("80"),"dexId":"liberty-swap"}
+          pns_9mm = {"target":"PNS","quoteSymbol":"PCOCK","pairAddress":"pns-9mm-pool",
+              "liquidity":__import__("decimal").Decimal("90000"),
+              "volume5m":__import__("decimal").Decimal("200"),"dexId":"9mm"}
+          bridge_9mm = {"target":"WPLS","quoteSymbol":"PDAI","pairAddress":"bridge-9mm-pool",
+              "liquidity":__import__("decimal").Decimal("45000"),
+              "volume5m":__import__("decimal").Decimal("180"),"dexId":"9mm"}
           route_engine = object.__new__(h.Engine)
           route_engine.lock = threading.RLock()
           route_engine.umbra_ok = False
@@ -297,11 +303,13 @@ jobs:
           route_engine.market_regime = {"mode":"NORMAL","updatedAt":__import__("time").time(),"sampleCount":20}
           route_engine.current_entry_pct = lambda: 90
           route_engine.quote_inventory_balance = lambda symbol: 1000 if symbol=="WPLS" else 0
-          route_engine.pair_rows = lambda symbol: [bridge] if symbol=="WPLS" else ([pns_pool] if symbol=="PNS" else [])
+          route_engine.pair_rows = lambda symbol: ([bridge,bridge_9mm] if symbol=="WPLS" else ([pns_pool,pns_9mm] if symbol=="PNS" else []))
           route_engine.update_market_regime = lambda _rows: None
           route_engine.market_pool_eligible = lambda _row, require_buy_flow=True: True
           route_engine.verify_pool = lambda pair, token_a, token_b: 500
           route_engine.quote_route = lambda route, amount: (900, 200)
+          assert route_engine.is_liberty_v3_market({"dexId":"liberty-swap"})
+          assert not route_engine.is_liberty_v3_market({"dexId":"9mm"})
           route_rows = route_engine.verified_market_rows("PNS")
           assert len(route_rows)==1
           assert route_rows[0]["quoteAsset"]=="WPLS"
