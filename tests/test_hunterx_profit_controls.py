@@ -152,6 +152,26 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertIn("MIXED FLOW", reason)
         self.assertNotIn("No qualifying depth row", reason)
 
+    def test_exit_feed_failure_retains_configured_target_instead_of_unbound_error(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = None
+        engine.market_regime = {"mode": "NORMAL"}
+        engine.min_liquidity_usd = Decimal("1500")
+        engine.take_profit_bps = TP_BPS
+        engine.adaptive_market_cache = {"at": 0, "target": None, "bps": 0, "reason": ""}
+        engine.active_take_profit_bps = TP_BPS
+        engine.adaptive_target_reason = ""
+        def unavailable(_target):
+            raise RuntimeError("simulated market feed failure")
+        engine.pair_rows = unavailable
+
+        active, reason = Engine.adaptive_exit_target(engine, "PNS")
+
+        self.assertEqual(active, TP_BPS)
+        self.assertIn("feed unavailable", reason)
+        self.assertIn("simulated market feed failure", reason)
+
     def test_strong_positive_flow_keeps_full_three_percent_ceiling(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
