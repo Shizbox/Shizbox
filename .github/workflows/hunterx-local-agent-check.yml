@@ -115,7 +115,7 @@ jobs:
           const profile = { entryPct: 90, maxExposurePct: 90, minLiquidity: 1500,
             minTurnoverPct: 0.05, minScore: 40 };
           const targets = ["PCOCK", "PNS", "DEX", "LEND", "HEX"];
-          async function exercise(copyRejects) {
+          async function exercise(copyRejects, padding = 0) {
             const elements = makeElements();
             let clipboard = "";
             let fallbackCopyCalls = 0;
@@ -134,7 +134,14 @@ jobs:
               } } },
               document: { execCommand() { fallbackCopyCalls++; return false; } }
             };
-            vm.runInNewContext(code, context);
+            let testCode = code;
+            if (padding > 0) {
+              const needle = "const reportBase=buildChatReport(state,strategy,browserMarkets);";
+              const replacement = 'const reportBase=buildChatReport(state,strategy,browserMarkets).replace("=== END HUNTER X CHAT REPORT ===", "X".repeat(' + padding + ') + "\\n=== END HUNTER X CHAT REPORT ===");';
+              assert(code.includes(needle), "oversized-report regression hook must remain present");
+              testCode = code.replace(needle, replacement);
+            }
+            vm.runInNewContext(testCode, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
             assert(report.includes("HUNTER X CHAT REPORT v2.3.0"));
@@ -160,7 +167,8 @@ jobs:
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
             assert(report.includes("3260.9639"));
             assert(report.includes("EXIT ceiling=+1.50% active=+1.50%"), "basis points must display as profit percent, not gross percentage");
-            assert(report.length <= 18000, "chat report must fit the configured paste limit");
+            assert(report.length <= 14000, "chat report must fit the configured paste limit");
+            if (padding > 0) assert(report.length > 7200, "oversized regression fixture must exceed the old broken 7,200-character gate");
             const lengthMatch = report.match(/REPORT_CHARS=(\d+)\n=== END HUNTER X CHAT REPORT ===$/);
             assert(lengthMatch && Number(lengthMatch[1]) === report.length,
               "report must include an exact self-reported character count");
@@ -216,7 +224,8 @@ jobs:
           (async () => {
             await exercise(false);
             await exercise(true);
-            console.log("HUNTER X chat-report copy and blocked-clipboard fallback tests PASS");
+            await exercise(true, 4500);
+            console.log("HUNTER X chat-report copy, >7,200-character regression and blocked-clipboard fallback tests PASS");
           })().catch(err => { console.error(err); process.exit(1); });
           NODE
       - name: Test missing optional market-tile elements
