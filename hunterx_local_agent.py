@@ -823,6 +823,55 @@ class Engine:
    out.extend(fee.to_bytes(3,"big"))
    out.extend(bytes.fromhex(TOKENS[symbol][2:]))
   return bytes(out)
+ def approval_gas_estimate(self,symbol,amount):
+  contract=self.token(symbol)
+  current=int(contract.functions.allowance(self.address,ROUTER).call())
+  if current>=int(amount): return 0
+  request={"from":self.address,"to":TOKENS[symbol],"value":0,
+   "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,int(amount)])}
+  return int(self.w3.eth.estimate_gas(request))
+ def gas_cost_in_quote(self,quote_asset,gas_units):
+  gas_units=int(gas_units)
+  if gas_units<=0: return None
+  gas_price=gas_price_with_premium(int(self.w3.eth.gas_price))
+  pls_raw=(gas_units*gas_price*130+99)//100
+  if quote_asset=="WPLS":
+   wpls_decimals=self.decimals_for("WPLS")
+   if wpls_decimals>=18: quote_raw=pls_raw*10**(wpls_decimals-18)
+   else: quote_raw=pls_raw//(10**(18-wpls_decimals))
+   return {"quote_raw":quote_raw,"pls_raw":pls_raw,"gas_units":gas_units,"gas_price":gas_price,"conversion":"PLS_WPLS_1_TO_1"}
+  if quote_asset!="PCOCK": return None
+  try: rows=self.pair_rows("PCOCK")
+  except Exception: return None
+  best=None
+  for market in rows:
+   if market.get("quoteSymbol")!="WPLS" or market.get("liquidity",0)<self.min_liquidity_usd: continue
+   try:
+    fee=self.verify_pool(market["pairAddress"],"WPLS","PCOCK")
+    route={"tokens":["WPLS","PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
+    converted,_=self.quote_route(route,pls_raw)
+    if converted>0 and (best is None or converted>best["quote_raw"]):
+     best={"quote_raw":int(converted),"pls_raw":pls_raw,"gas_units":gas_units,
+      "gas_price":gas_price,"conversion":"VERIFIED_WPLS_PCOCK_QUOTER","route":route}
+   except Exception: continue
+  return best
+ def estimate_round_trip_cost(self,market,amount,quote_asset):
+  route=market["route"]
+  expected_out,entry_gas=self.quote_route(route,amount)
+  reverse=self.reverse_route(route)
+  reverse_out,exit_gas=self.quote_route(reverse,expected_out)
+  entry_approval=self.approval_gas_estimate(quote_asset,amount)
+  exit_approval=self.approval_gas_estimate(market["target"],expected_out)
+  total_gas=int(entry_gas)+int(exit_gas)+int(entry_approval)+int(exit_approval)
+  if total_gas<=0: raise RuntimeError("Quoter or approval gas estimate is unavailable; no entry.")
+  gas=self.gas_cost_in_quote(quote_asset,total_gas)
+  if not gas or gas["quote_raw"]<=0:
+   raise RuntimeError("Could not convert estimated PLS gas into "+quote_asset+" using a verified quote route; no entry.")
+  return {"expected_target_raw":int(expected_out),"immediate_reverse_quote_raw":int(reverse_out),
+   "entry_gas_units":int(entry_gas),"exit_gas_units":int(exit_gas),
+   "approval_gas_units":int(entry_approval)+int(exit_approval),"total_gas_units":total_gas,
+   "gas_cost_quote_raw":int(gas["quote_raw"]),"gas_cost_pls_raw":int(gas["pls_raw"]),
+   "gas_conversion":gas["conversion"]}
  def route_for_position(self,position):
   route=position.get("route")
   if isinstance(route,dict) and isinstance(route.get("tokens"),list) and isinstance(route.get("fees"),list):
