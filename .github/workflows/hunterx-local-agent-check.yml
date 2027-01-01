@@ -265,7 +265,7 @@ jobs:
           cost.approval_gas_estimate = lambda symbol, amount: 10
           cost.balance = lambda symbol: 30 if symbol == "WPLS" else 0
           cost.estimate_wpls_wrap_gas = lambda amount: 150 if amount == 70 else (_ for _ in ()).throw(AssertionError("wrong wrap shortfall"))
-          cost.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": 1, "gas_units": gas}
+          cost.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": 1, "gas_units": gas, "conversion":"PLS_WPLS_1_TO_1"}
           model = cost.estimate_round_trip_cost({"route":{"tokens":["WPLS","PNS"],"fees":[500],"pairs":["pool"]},"target":"PNS"},100,"WPLS")
           assert model["wrap_gas_units"] == 150 and model["total_gas_units"] == 370
           # A PCOCK pool may be an intermediate hop while quote accounting stays WPLS.
