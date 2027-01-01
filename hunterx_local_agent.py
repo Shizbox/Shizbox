@@ -559,7 +559,9 @@ class Engine:
  def asset_enabled(self,target):
   name=str(target or "").upper()
   if name not in TRADE_TARGETS:return False
-  with self.lock:return bool(getattr(self,"enabled_assets",{}).get(name,True))
+  lock=getattr(self,"lock",None)
+  if lock is None:return bool(getattr(self,"enabled_assets",{}).get(name,True))
+  with lock:return bool(getattr(self,"enabled_assets",{}).get(name,True))
  def set_asset_enabled(self,target,enabled):
   name=str(target or "").upper()
   if name not in TRADE_TARGETS:raise RuntimeError("Unknown trade asset.")
