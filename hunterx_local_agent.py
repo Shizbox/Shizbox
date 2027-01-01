@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.1.4"
+AGENT_VERSION="2.2.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -375,12 +375,18 @@ class Engine:
   self.umbra_ok=False
   self.umbra_error="Not checked"
   self.pls_usd_price=None
+  self.pls_usd_price_updated_at=0
+  self.wallet_usd_prices={}
   self.current_exit_spender=ROUTER
   self.position=None
   self.last_trade=None
   self.trade_history=[]
   self.trade_history_lock=threading.Lock()
   self.trade_history_retry_at=0
+  self.trade_history_total_count=0
+  self.trade_history_count_exact=True
+  self.trade_history_tracking_since=None
+  self.trade_history_totals_by_quote={}
   self.last_error=None
   self.last_update=0
   self.started_at=time.time()
@@ -1423,6 +1429,32 @@ class Engine:
    results={symbol:futures[symbol].result(timeout=12) for symbol in symbols}
   self.market_feed_duration_ms=max(0,int((time.monotonic()-started)*1000))
   return results["WPLS"],{symbol:results[symbol] for symbol in targets}
+ def update_wallet_usd_prices(self,bridge_feed,target_feed):
+  now=time.time()
+  updated=dict(getattr(self,"wallet_usd_prices",{}))
+  def choose(rows):
+   valid=[row for row in rows if Decimal(str(row.get("priceUsd") or "0"))>0]
+   return max(valid,key=lambda row:(Decimal(str(row.get("liquidity") or 0)),
+    Decimal(str(row.get("volume5m") or 0)))) if valid else None
+  bridge=choose(bridge_feed)
+  if bridge:
+   value=str(bridge["priceUsd"])
+   source={"priceUsd":value,"updatedAt":now,"pool":bridge.get("pairAddress"),
+    "dexId":bridge.get("dexId","unknown"),"liquidityUsd":str(bridge.get("liquidity") or 0),
+    "basis":"WPLS_POOL_SPOT_PROXY"}
+   updated["PLS"]=dict(source,basis="WPLS_POOL_SPOT_PROXY")
+   updated["WPLS"]=dict(source)
+   self.pls_usd_price=Decimal(value)
+   self.pls_usd_price_updated_at=now
+  for symbol,rows in target_feed.items():
+   best=choose(rows)
+   if best:
+    updated[symbol]={"priceUsd":str(best["priceUsd"]),"updatedAt":now,
+     "pool":best.get("pairAddress"),"dexId":best.get("dexId","unknown"),
+     "liquidityUsd":str(best.get("liquidity") or 0),
+     "basis":"DEXSCREENER_PULSECHAIN_TOKEN_PRICE"}
+  self.wallet_usd_prices=updated
+  return updated
  def verified_market_rows(self,target=None):
   self.reset_no_trade_reasons()
   if target is not None and target not in TRADE_TARGETS:
@@ -1434,10 +1466,12 @@ class Engine:
    raw_rows=[]
    for values in target_feed.values():raw_rows.extend(values)
    self.update_market_regime(raw_rows)
+  self.update_wallet_usd_prices(bridge_feed,target_feed)
   pls_prices=[m for m in bridge_feed if Decimal(str(m.get("priceUsd") or "0"))>0]
   if pls_prices:
    best_pls=max(pls_prices,key=lambda x:(x["liquidity"],x["volume5m"]))
    self.pls_usd_price=Decimal(str(best_pls["priceUsd"]))
+   self.pls_usd_price_updated_at=time.time()
   hubs=("PCOCK","PDAI")
   verified_bridges={name:[] for name in hubs}
   # The local direct verifier supports Liberty V3 only. Other venues stay
@@ -1549,6 +1583,8 @@ class Engine:
    if chosen is not None:
     chosen["routeTournament"]={"toleranceUsd":"0.05",
      "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
+    "plsUsdUpdatedAt":self.pls_usd_price_updated_at,
+    "walletUsdPrices":dict(self.wallet_usd_prices),
      "netRoundtripRaw":str(chosen["netRoundtripRaw"]),
      "selected":"UMBRA" if chosen["route"].get("kind")=="umbra" else "DIRECT"}
     selected.append(chosen)
@@ -1652,35 +1688,131 @@ class Engine:
  def load_trade_history(self):
   self.last_trade=getattr(self,"last_trade",None)
   self.trade_history=list(getattr(self,"trade_history",[]))
+  self.trade_history_total_count=0
+  self.trade_history_count_exact=True
+  self.trade_history_tracking_since=time.time()
+  self.trade_history_totals_by_quote={}
   try:
    if not TRADE_HISTORY_PATH.exists(): return
    saved=json.loads(TRADE_HISTORY_PATH.read_text(encoding="utf-8"))
-   if not isinstance(saved,list): return
-   valid=[row for row in saved[-50:] if isinstance(row,dict) and
-    row.get("wallet","").lower()==self.address.lower() and isinstance(row.get("trade"),dict)]
-   self.trade_history=valid
+   if isinstance(saved,list):
+    valid=[row for row in saved[-50:] if isinstance(row,dict) and
+     row.get("wallet","").lower()==self.address.lower() and isinstance(row.get("trade"),dict)]
+    self.trade_history=valid
+    self.trade_history_total_count=len(valid)
+    self.trade_history_count_exact=len(valid)<50
+    self.trade_history_tracking_since=(valid[0].get("recorded_at") if valid else time.time())
+    self.trade_history_totals_by_quote=self.summarize_trade_history(valid)
+   elif isinstance(saved,dict) and saved.get("schema")==2:
+    if saved.get("wallet","").lower()!=self.address.lower():
+     self.log("Saved trade journal belongs to another wallet; starting a separate wallet ledger.","warn")
+     return
+    valid=[row for row in saved.get("records",[])[-50:] if isinstance(row,dict) and
+     row.get("wallet","").lower()==self.address.lower() and isinstance(row.get("trade"),dict)]
+    self.trade_history=valid
+    self.trade_history_total_count=max(len(valid),int(saved.get("totalCount",len(valid))))
+    self.trade_history_count_exact=bool(saved.get("countExact",True))
+    self.trade_history_tracking_since=float(saved.get("trackingSince") or
+     (valid[0].get("recorded_at") if valid else time.time()))
+    self.trade_history_totals_by_quote=saved.get("totalsByQuote") or self.summarize_trade_history(valid)
+   else:
+    return
    if valid:
     self.last_trade=valid[-1]["trade"]
-    self.log("Restored "+str(len(valid))+" realized trade audit record(s).","info")
+    self.log("Restored "+str(self.trade_history_total_count)+" completed round-trip record(s) ("+
+     str(len(valid))+" detailed rows retained).","info")
   except Exception as exc:
    self.log("Saved trade audit ignored · "+str(exc)[:100],"warn")
+ def summarize_trade_history(self,records):
+  totals={}
+  for row in records:
+   trade=row.get("trade") or {}
+   quote=str(trade.get("quote_asset") or "WPLS")
+   item=totals.setdefault(quote,{"count":0,"gross":"0","net":"0","usdNet":"0","usdPricedCount":0})
+   item["count"]+=1
+   try:item["gross"]=str(Decimal(item["gross"])+Decimal(str(trade.get("realized_quote_profit") or 0)))
+   except Exception:pass
+   try:
+    value=trade.get("realized_net_quote_profit")
+    if value not in (None,"unavailable","n/a"):
+     item["net"]=str(Decimal(item["net"])+Decimal(str(value)))
+   except Exception:pass
+   try:
+    usd=trade.get("realized_net_profit_usd")
+    if usd not in (None,"unavailable","n/a"):
+     item["usdNet"]=str(Decimal(item["usdNet"])+Decimal(str(usd)))
+     item["usdPricedCount"]+=1
+   except Exception:pass
+  return totals
  def record_completed_trade(self,trade):
   if not isinstance(trade,dict): return False
   lock=getattr(self,"trade_history_lock",None)
   if lock is None:
    lock=threading.Lock();self.trade_history_lock=lock
   with lock:
-   current=list(getattr(self,"trade_history",[]))
-   current.append({"wallet":self.address,"recorded_at":time.time(),"trade":dict(trade)})
-   current=current[-50:]
+   now=time.time()
+   trade=dict(trade)
+   quote=str(trade.get("quote_asset") or "WPLS")
+   price_row=getattr(self,"wallet_usd_prices",{}).get(quote,{})
+   if quote=="WPLS":
+    quote_usd=self.pls_usd_price
+    price_at=float(getattr(self,"pls_usd_price_updated_at",0) or 0)
+    basis="WPLS/PLS spot proxy"
+   else:
+    quote_usd=Decimal(str(price_row.get("priceUsd"))) if price_row.get("priceUsd") else None
+    price_at=float(price_row.get("updatedAt") or 0)
+    basis=str(price_row.get("basis") or "TOKEN_POOL_SPOT")
+   price_age=max(0,now-price_at) if price_at else None
+   trade["quote_usd_price_at_exit"]=str(quote_usd) if quote_usd is not None else "unavailable"
+   trade["quote_usd_price_age_seconds"]=round(price_age,1) if price_age is not None else None
+   trade["quote_usd_price_basis"]=basis
+   trade["quote_usd_price_status"]="FRESH" if quote_usd is not None and price_age is not None and price_age<=180 else "STALE_OR_UNAVAILABLE"
    try:
-    atomic_write_json(TRADE_HISTORY_PATH,current,indent=2)
-    self.trade_history=current;self.trade_history_retry_at=0
+    net=trade.get("realized_net_quote_profit")
+    gross=trade.get("realized_quote_profit")
+    if trade["quote_usd_price_status"]=="FRESH" and net not in (None,"unavailable","n/a"):
+     trade["realized_net_profit_usd"]=str((Decimal(str(net))*quote_usd).quantize(Decimal("0.01")))
+    else:trade["realized_net_profit_usd"]="unavailable"
+    if trade["quote_usd_price_status"]=="FRESH" and gross not in (None,"unavailable","n/a"):
+     trade["realized_gross_profit_usd"]=str((Decimal(str(gross))*quote_usd).quantize(Decimal("0.01")))
+    else:trade["realized_gross_profit_usd"]="unavailable"
+   except Exception:
+    trade["realized_net_profit_usd"]="unavailable";trade["realized_gross_profit_usd"]="unavailable"
+   total_count=int(getattr(self,"trade_history_total_count",len(getattr(self,"trade_history",[]))))+1
+   trade["trade_number"]=total_count
+   current=list(getattr(self,"trade_history",[]))
+   current.append({"wallet":self.address,"recorded_at":now,"trade":trade})
+   current=current[-50:]
+   totals=self.summarize_trade_history(current)
+   # Keep all-time aggregates independent from the rolling 50-row detail window.
+   previous=getattr(self,"trade_history_totals_by_quote",{})
+   previous_item=dict(previous.get(quote,{ "count":0,"gross":"0","net":"0","usdNet":"0","usdPricedCount":0}))
+   previous_item["count"]=int(previous_item.get("count",0))+1
+   try:previous_item["gross"]=str(Decimal(previous_item.get("gross","0"))+Decimal(str(trade.get("realized_quote_profit") or 0)))
+   except Exception:pass
+   try:
+    v=trade.get("realized_net_quote_profit")
+    if v not in (None,"unavailable","n/a"):previous_item["net"]=str(Decimal(previous_item.get("net","0"))+Decimal(str(v)))
+   except Exception:pass
+   if trade.get("realized_net_profit_usd") not in (None,"unavailable","n/a"):
+    previous_item["usdNet"]=str(Decimal(previous_item.get("usdNet","0"))+Decimal(str(trade["realized_net_profit_usd"])))
+    previous_item["usdPricedCount"]=int(previous_item.get("usdPricedCount",0))+1
+   previous[quote]=previous_item
+   since=getattr(self,"trade_history_tracking_since",None) or now
+   payload={"schema":2,"wallet":self.address,"updatedAt":now,"trackingSince":since,
+    "totalCount":total_count,"countExact":bool(getattr(self,"trade_history_count_exact",True)),
+    "totalsByQuote":previous,"records":current}
+   try:
+    atomic_write_json(TRADE_HISTORY_PATH,payload,indent=2)
+    self.trade_history=current;self.trade_history_total_count=total_count
+    self.trade_history_totals_by_quote=previous;self.trade_history_tracking_since=since
+    self.trade_history_retry_at=0;self.last_trade=trade
     return True
    except Exception as exc:
-    self.trade_history_retry_at=time.time()+30
+    self.trade_history_retry_at=now+30
     self.log("Could not persist realized trade audit · "+str(exc)[:100],"warn")
-    self.trade_history=current
+    self.trade_history=current;self.trade_history_total_count=total_count
+    self.trade_history_totals_by_quote=previous;self.last_trade=trade
     return False
 
  def load_position(self):
@@ -2683,6 +2815,11 @@ class Engine:
     "positionBalanceError":position_balance_error,
     "realizedTradeHistoryCount":len(getattr(self,"trade_history",[])),
     "tradeHistorySavedAt":(getattr(self,"trade_history",[])[-1].get("recorded_at") if getattr(self,"trade_history",[]) else None),
+    "tradeHistoryTotalCount":int(getattr(self,"trade_history_total_count",len(getattr(self,"trade_history",[])))),
+    "tradeHistoryCountExact":bool(getattr(self,"trade_history_count_exact",True)),
+    "tradeHistoryTrackingSince":getattr(self,"trade_history_tracking_since",None),
+    "tradeHistoryTotalsByQuote":dict(getattr(self,"trade_history_totals_by_quote",{})),
+    "tradeHistoryRecords":list(getattr(self,"trade_history",[]))[-50:],
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,
     "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
