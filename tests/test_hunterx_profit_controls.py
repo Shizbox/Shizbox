@@ -134,6 +134,36 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.market_regime = {"mode": "CALIBRATING"}
         self.assertEqual(Engine.current_entry_pct(engine), 0)
 
+    def test_position_balance_snapshot_ignores_position_closed_during_rpc_read(self):
+        engine = bare_engine()
+        engine.valuation_error = None
+
+        def close_during_balance_read(_target):
+            engine.position = None
+            return 100
+
+        engine.balance = close_during_balance_read
+        snapshot, balance_raw, shortfall_raw, error = Engine.read_position_balance_snapshot(engine)
+
+        self.assertIsNone(snapshot)
+        self.assertIsNone(balance_raw)
+        self.assertEqual(shortfall_raw, 0)
+        self.assertIsNone(error)
+        self.assertIsNone(engine.valuation_error)
+
+    def test_position_balance_snapshot_records_error_only_for_same_open_position(self):
+        engine = bare_engine()
+        engine.valuation_error = None
+        engine.balance = lambda _target: (_ for _ in ()).throw(RuntimeError("RPC unavailable"))
+
+        snapshot, balance_raw, shortfall_raw, error = Engine.read_position_balance_snapshot(engine)
+
+        self.assertEqual(snapshot["entry_tx"], "0xentry")
+        self.assertIsNone(balance_raw)
+        self.assertEqual(shortfall_raw, 0)
+        self.assertIn("RPC unavailable", error)
+        self.assertEqual(engine.valuation_error, error)
+
     def test_exit_market_does_not_require_entry_buy_flow(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
