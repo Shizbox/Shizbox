@@ -1408,17 +1408,24 @@ class Engine:
    self.estimate_round_trip_cost(market,amount,market.get("quoteAsset","WPLS"))
  def arm(self):
   with self.lock:
-   if self.armed: return
+   if self.armed:return
    if self.busy:
-    raise RuntimeError("Cannot arm while a quote or transaction is in progress.")
+    raise RuntimeError("Cannot arm while a quote, route scan or transaction is in progress.")
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
-  self.preflight()
+   self.busy=True;self.busy_reason="ARM_PREFLIGHT"
+  try:
+   self.preflight()
+  except Exception:
+   with self.lock:
+    self.busy=False;self.busy_reason=None
+   raise
   with self.lock:
-   self.armed=True; self.stop_event.clear()
+   self.armed=True;self.stop_event.clear()
+   self.busy=False;self.busy_reason=None
   self.log("AUTOPILOT ARMED · "+str(self.current_entry_pct())+"% current quote-asset entry · mode "+
    self.market_regime.get("mode","CALIBRATING")+" · native PLS multi-DEX, direct WPLS and pDAI/PCOCK hub routes; 250,000 PLS reserve protected.","good")
-  self.thread=threading.Thread(target=self.loop,daemon=True); self.thread.start()
+  self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
  def stop(self):
   with self.lock: self.armed=False; self.stop_event.set()
   self.log("Autopilot stopped. Any already-broadcast transaction cannot be recalled.","warn")
@@ -1442,7 +1449,7 @@ class Engine:
  def cycle(self):
   with self.lock:
    if self.busy or not self.armed: return
-   self.busy=True
+   self.busy=True;self.busy_reason="AUTOPILOT_CYCLE"
   try:
    self.chain_check()
    if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
@@ -1453,7 +1460,8 @@ class Engine:
     except Exception as exc: self.log("Background market-board refresh skipped · "+str(exc)[:120],"warn")
    elif time.time()-self.last_trade_at>=POLL_SECONDS: self.enter()
   finally:
-   with self.lock: self.busy=False
+   with self.lock:
+    self.busy=False;self.busy_reason=None
    self.last_update=time.time()
  def enter(self):
   markets=self.markets()
