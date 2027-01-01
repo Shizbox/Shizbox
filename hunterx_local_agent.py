@@ -946,15 +946,16 @@ class Engine:
    out.extend(fee.to_bytes(3,"big"))
    out.extend(bytes.fromhex(TOKENS[symbol][2:]))
   return bytes(out)
- def approval_gas_estimate(self,symbol,amount):
+ def approval_gas_estimate(self,symbol,amount,spender=None):
+  spender=Web3.to_checksum_address(spender or ROUTER)
   contract=self.token(symbol)
-  current=int(contract.functions.allowance(self.address,ROUTER).call())
+  current=int(contract.functions.allowance(self.address,spender).call())
   if current>=int(amount): return 0
   approve=int(self.w3.eth.estimate_gas({"from":self.address,"to":TOKENS[symbol],"value":0,
-   "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,int(amount)])}))
+   "data":sel("0x095ea7b3",["address","uint256"],[spender,int(amount)])}))
   if current<=0: return approve
   reset=int(self.w3.eth.estimate_gas({"from":self.address,"to":TOKENS[symbol],"value":0,
-   "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,0])}))
+   "data":sel("0x095ea7b3",["address","uint256"],[spender,0])}))
   return reset+approve
  def convert_pls_raw_to_quote(self,quote_asset,pls_raw):
   pls_raw=max(0,int(pls_raw))
@@ -986,18 +987,20 @@ class Engine:
    "gas_price":gas_price,"conversion":"PLS_WPLS_1_TO_1" if quote_asset=="WPLS" else "VERIFIED_WPLS_PCOCK_QUOTER"}
  def estimate_round_trip_cost(self,market,amount,quote_asset):
   route=market["route"]
+  is_umbra=route.get("kind")=="umbra"
   expected_out,entry_gas=self.quote_route(route,amount)
   reverse=self.reverse_route(route)
   reverse_out,exit_gas=self.quote_route(reverse,expected_out)
-  entry_approval=self.approval_gas_estimate(quote_asset,amount)
-  exit_approval=self.approval_gas_estimate(market["target"],expected_out)
-  wrap_amount=max(0,int(amount)-self.balance(quote_asset)) if quote_asset=="WPLS" else 0
+  spender=UMBRA_ROUTER if is_umbra else ROUTER
+  entry_approval=0 if is_umbra and route["tokens"][0]=="PLS" else self.approval_gas_estimate(quote_asset,amount,spender)
+  exit_approval=self.approval_gas_estimate(market["target"],expected_out,spender)
+  wrap_amount=max(0,int(amount)-self.balance(quote_asset)) if quote_asset=="WPLS" and not is_umbra else 0
   wrap_gas=self.estimate_wpls_wrap_gas(wrap_amount) if wrap_amount else 0
   total_gas=int(entry_gas)+int(exit_gas)+int(entry_approval)+int(exit_approval)+int(wrap_gas)
   if total_gas<=0: raise RuntimeError("Quoter or approval gas estimate is unavailable; no entry.")
   gas=self.gas_cost_in_quote(quote_asset,total_gas)
   if not gas or gas["quote_raw"]<=0:
-   raise RuntimeError("Could not convert estimated PLS gas into "+quote_asset+" using a verified quote route; no entry.")
+   raise RuntimeError("Could not convert estimated PLS gas into "+quote_asset+"; no entry.")
   reverse_after_slippage=int(reverse_out)*(10000-self.slippage_bps)//10000
   flat_roundtrip_net=max(0,reverse_after_slippage-int(gas["quote_raw"]))
   flat_loss_bps=max(0,(int(amount)-flat_roundtrip_net)*10000//int(amount))
@@ -1007,25 +1010,32 @@ class Engine:
    raise RuntimeError("Estimated flat-price round-trip friction "+str(flat_loss_bps)+" bps exceeds the "+
     str(max_flat_loss)+" bps "+self.market_regime.get("mode","NORMAL")+" risk ceiling; no entry.")
   return {"expected_target_raw":int(expected_out),"immediate_reverse_quote_raw":int(reverse_out),
-   "reverse_after_slippage_quote_raw":int(reverse_after_slippage),
-   "flat_roundtrip_net_quote_raw":int(flat_roundtrip_net),"flat_roundtrip_loss_bps":int(flat_loss_bps),
-   "max_flat_roundtrip_loss_bps":int(max_flat_loss),
+   "reverse_after_slippage_quote_raw":int(reverse_after_slippage),"flat_roundtrip_net_quote_raw":int(flat_roundtrip_net),
+   "flat_roundtrip_loss_bps":int(flat_loss_bps),"max_flat_roundtrip_loss_bps":int(max_flat_loss),
    "entry_gas_units":int(entry_gas),"exit_gas_units":int(exit_gas),
-   "approval_gas_units":int(entry_approval)+int(exit_approval),"wrap_gas_units":int(wrap_gas),"total_gas_units":total_gas,
-   "gas_cost_quote_raw":int(gas["quote_raw"]),"gas_cost_pls_raw":int(gas["pls_raw"]),
-   "gas_conversion":gas["conversion"]}
+   "approval_gas_units":int(entry_approval)+int(exit_approval),"wrap_gas_units":int(wrap_gas),
+   "total_gas_units":total_gas,"gas_cost_quote_raw":int(gas["quote_raw"]),
+   "gas_cost_pls_raw":int(gas["pls_raw"]),"gas_conversion":gas["conversion"]}
  def route_for_position(self,position):
   route=position.get("route")
   if isinstance(route,dict) and isinstance(route.get("tokens"),list) and isinstance(route.get("fees"),list):
-   return {"tokens":list(route["tokens"]),"fees":[int(x) for x in route["fees"]],
-    "pairs":list(route.get("pairs") or [])}
+   return {"kind":route.get("kind"),"tokens":list(route["tokens"]),
+    "fees":[int(x) for x in route["fees"]],"pairs":list(route.get("pairs") or [])}
   quote_asset=position.get("quote_asset","PCOCK")
   return {"tokens":[quote_asset,position["target"]],"fees":[int(position["fee"])],
    "pairs":[position.get("pair")]}
  def reverse_route(self,route):
-  return {"tokens":list(reversed(route["tokens"])),"fees":list(reversed(route["fees"])),
-   "pairs":list(reversed(route.get("pairs") or []))}
+  return {"kind":route.get("kind"),"tokens":list(reversed(route["tokens"])),
+   "fees":list(reversed(route.get("fees") or [])),"pairs":list(reversed(route.get("pairs") or []))}
  def verify_route(self,route):
+  if route.get("kind")=="umbra":
+   allowed=set(TRADE_TARGETS)|{"PLS","WPLS","PCOCK","PDAI"}
+   if len(route.get("tokens") or [])!=2 or any(x not in allowed for x in route["tokens"]):
+    raise RuntimeError("Stored Umbra route is incomplete or contains an unsupported asset.")
+   if not self.verify_umbra_deployment():
+    raise RuntimeError("UmbraRouterV7 verification failed: "+self.umbra_error)
+   return True
+  if not self.router_ok: raise RuntimeError("Stored Liberty V3 route cannot be verified.")
   if len(route["tokens"])<2 or len(route["fees"])!=len(route["tokens"])-1 or len(route.get("pairs") or [])!=len(route["fees"]):
    raise RuntimeError("Stored V3 route is incomplete.")
   for pair,token_a,token_b,fee in zip(route["pairs"],route["tokens"][:-1],route["tokens"][1:],route["fees"]):
@@ -1033,9 +1043,19 @@ class Engine:
    if verified_fee!=int(fee): raise RuntimeError("Stored route fee does not match the verified pool.")
   return True
  def quote_route(self,route,amount):
-  if not self.router_ok: raise RuntimeError("Liberty V3 route not verified.")
   amount=int(amount)
   if amount<=0: raise RuntimeError("Quote input amount must be positive.")
+  if route.get("kind")=="umbra":
+   if not self.umbra_ok and not self.verify_umbra_deployment():
+    raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
+   if len(route.get("tokens") or [])!=2:
+    raise RuntimeError("Umbra route must identify exactly one input and one output asset.")
+   result=self.umbra.quote(self.route_token_address(route["tokens"][0]),
+    self.route_token_address(route["tokens"][1]),amount)
+   if result.get("plsUsd") is not None:
+    self.pls_usd_price=Decimal(str(result["plsUsd"]))
+   return int(result["expectedOut"]),int(result["gas"])
+  if not self.router_ok: raise RuntimeError("Liberty V3 route not verified.")
   if len(route["tokens"])==2:
    data=sel("0xc6a5026a",["(address,address,uint256,uint24,uint160)"],
     [(TOKENS[route["tokens"][0]],TOKENS[route["tokens"][1]],amount,int(route["fees"][0]),0)])
@@ -1047,10 +1067,29 @@ class Engine:
   if amount_out<=0: raise RuntimeError("Quoter returned zero output for the complete route.")
   return amount_out,gas_estimate
  def swap_route(self,route,amount,min_out,label):
+  amount=int(amount)
+  if route.get("kind")=="umbra":
+   if not self.umbra_ok and not self.verify_umbra_deployment():
+    raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
+   if len(route.get("tokens") or [])!=2:
+    raise RuntimeError("Umbra execution requires a two-token route descriptor.")
+   token_in=self.route_token_address(route["tokens"][0])
+   token_out=self.route_token_address(route["tokens"][1])
+   fresh=self.umbra.quote(token_in,token_out,amount)
+   if fresh.get("plsUsd") is not None:
+    self.pls_usd_price=Decimal(str(fresh["plsUsd"]))
+   reviewed_floor=int(fresh["expectedOut"])*(10000-self.slippage_bps)//10000
+   build=self.umbra.build(token_in,token_out,amount,self.address,self.slippage_bps,
+    max(int(min_out or 0),reviewed_floor))
+   if not self.w3.eth.get_code(UMBRA_ROUTER):
+    raise RuntimeError("UmbraRouterV7 code disappeared before local simulation.")
+   request={"from":self.address,"to":UMBRA_ROUTER,"value":int(build["value"]),"data":build["calldata"]}
+   self.w3.eth.call(request)
+   return self.send(UMBRA_ROUTER,build["calldata"],label+" · Umbra ExecuteSim",value=int(build["value"]))
   if len(route["tokens"])==2:
    return self.swap(route["tokens"][0],route["tokens"][1],amount,min_out,int(route["fees"][0]),label)
   path=self.encode_route_path(route)
-  params=(path,self.address,int(time.time())+180,int(amount),int(min_out))
+  params=(path,self.address,int(time.time())+180,amount,int(min_out))
   data=sel("0xc04b8d59",["(bytes,address,uint256,uint256,uint256)"],[params])
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
