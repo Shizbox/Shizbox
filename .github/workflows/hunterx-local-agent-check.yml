@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.9.1', 'maxChars=3600', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.9.2', 'maxChars=7200', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -97,16 +97,22 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v1.9.1"));
+            assert(report.includes("HUNTER X CHAT REPORT v1.9.2"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "lowercase r/n/t in RPC URLs must survive report cleaning");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
             assert(report.includes("ERROR=Runtime transport error"), "error text must retain lowercase r/n/t");
             assert(report.includes("Compact HUNTER X report text preserved"), "event text must retain lowercase r/n/t");
+            assert(report.includes("RPC_TELEMETRY=NOT_CAPTURED"), "missing provider measurements must be explicit");
+            assert(report.includes("multicall=NOT_IMPLEMENTED"), "unimplemented batching must not be implied");
+            assert(report.includes("routeGraph=LIBERTY_V3_ONLY"), "unimplemented multi-DEX graph must be explicit");
+            assert(report.includes("=== END HUNTER X CHAT REPORT ==="), "report end marker must survive trimming");
             assert(report.includes("LAST_TRADE=CASH_OUT PNS"));
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
             assert(report.includes("3260.9639"));
             assert(report.includes("EXIT ceiling=+1.50% active=+1.50%"), "basis points must display as profit percent, not gross percentage");
-            assert(report.length <= 3600, "chat report must fit the configured paste limit");
+            assert(report.length <= 7200, "chat report must fit the configured paste limit");
+            assert(report.includes("SESSION start="), "run timing and data freshness must be present");
+            assert(report.includes("SIGNER_CANDIDATES="), "signer route evidence must be present");
             assert(!report.includes("DRIVER INTERFACE") && !report.includes("<html"),
               "the report must not contain webpage text or markup");
             assert.strictEqual(elements.snapshotBtn.disabled, false, "button must re-enable");
@@ -118,7 +124,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v1.9.1"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v1.9.2"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -150,7 +156,7 @@ jobs:
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.9.1"
+          assert h.AGENT_VERSION == "1.9.2"
           assert h.TRADE_TARGETS == ("PNS", "DEX", "LEND", "HEX")
           # Multi-factor market score and rolling local history persistence.
           sample_score, sample_parts = h.market_intelligence_score({
