@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/b37d6acff3c85fd32c441e91ae7e052e7fd4a965/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/b37d6acff3c85fd32c441e91ae7e052e7fd4a965/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/b37d6acff3c85fd32c441e91ae7e052e7fd4a965/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/b37d6acff3c85fd32c441e91ae7e052e7fd4a965/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/d892c8c04884abf3239040adb09946d996ceba0e/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/d892c8c04884abf3239040adb09946d996ceba0e/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/d892c8c04884abf3239040adb09946d996ceba0e/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/d892c8c04884abf3239040adb09946d996ceba0e/requirements_hunterx.txt"
 echo.
 echo ==========================================
 echo       HUNTER X 2.4.0 - NEXUS COCKPIT / DUAL-GENERATION TAX-AWARE CASH OUT
