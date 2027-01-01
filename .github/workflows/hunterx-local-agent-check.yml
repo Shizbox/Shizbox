@@ -226,6 +226,48 @@ jobs:
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
           assert callable(getattr(h.Engine, "ensure_quote_inventory", None))
+          # Native PLS above the gas floor is counted 1:1 with existing WPLS.
+          inventory = object.__new__(h.Engine)
+          inventory.balance = lambda symbol: 40 if symbol == "WPLS" else 0
+          inventory.pls = lambda: int(h.GAS_RESERVE * (10 ** 18)) + 100
+          inventory.convert_pls_raw_to_quote = lambda quote, amount: amount if quote == "WPLS" else None
+          assert inventory.quote_inventory_balance("WPLS") == 140
+          # Wrap only the precise shortfall after using existing WPLS.
+          wrap_state = {"wpls": 25, "sent": 0}
+          wrapper = object.__new__(h.Engine)
+          wrapper.balance = lambda symbol: wrap_state["wpls"] if symbol == "WPLS" else 0
+          wrapper.pls = lambda: int(h.GAS_RESERVE * (10 ** 18)) + 1000
+          def fake_wrap_send(to, data, label, value=0):
+              assert to == h.TOKENS["WPLS"]
+              assert data == "0xd0e30db0"
+              wrap_state["sent"] = value
+              wrap_state["wpls"] += value
+              return "0xwrap"
+          wrapper.send = fake_wrap_send
+          assert wrapper.ensure_quote_inventory("WPLS", 90) == "0xwrap"
+          assert wrap_state == {"wpls": 90, "sent": 65}
+          # Refuse wrapping when doing so would cross the 250,000 PLS reserve.
+          blocked_wrap = object.__new__(h.Engine)
+          blocked_wrap.balance = lambda symbol: 0
+          blocked_wrap.pls = lambda: int(h.GAS_RESERVE * (10 ** 18)) + 5
+          blocked_wrap.send = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not send"))
+          try:
+              blocked_wrap.ensure_quote_inventory("WPLS", 10)
+          except RuntimeError as exc:
+              assert "protected reserve" in str(exc)
+          else:
+              raise AssertionError("Wrapping must preserve the protected PLS reserve")
+          # Include wrapping gas in exact-size round-trip cost.
+          cost = object.__new__(h.Engine)
+          cost.market_regime = {"mode": "NORMAL"}
+          cost.slippage_bps = 4
+          cost.quote_route = lambda route, amount: (100, 100)
+          cost.approval_gas_estimate = lambda symbol, amount: 10
+          cost.balance = lambda symbol: 30 if symbol == "WPLS" else 0
+          cost.estimate_wpls_wrap_gas = lambda amount: 150 if amount == 70 else (_ for _ in ()).throw(AssertionError("wrong wrap shortfall"))
+          cost.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": 1, "gas_units": gas}
+          model = cost.estimate_round_trip_cost({"route":{"tokens":["WPLS","PNS"],"fees":[500],"pairs":["pool"]},"target":"PNS"},100,"WPLS")
+          assert model["wrap_gas_units"] == 150 and model["total_gas_units"] == 370
           regime = object.__new__(h.Engine)
           regime.entry_pct = 90
           regime.max_deployment_pct = 90
