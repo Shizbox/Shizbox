@@ -2234,9 +2234,9 @@ class Engine:
    self.cashout_status="RUNNING";self.cashout_stage=stage;self.cashout_error=None
    liberty_ok=self.verify_deployments()
    umbra_ok=self.verify_umbra_deployment()
-   pulsex_ok=self.verify_pulsex_v2_deployment()
-   if not (liberty_ok or umbra_ok or pulsex_ok):
-    raise RuntimeError("Cash Out blocked: no verified Liberty V3, PulseX v2 or Umbra router is available.")
+   pulsex_v1_ok=self.verify_pulsex_v1_deployment();pulsex_v2_ok=self.verify_pulsex_v2_deployment()
+   if not (liberty_ok or umbra_ok or pulsex_v1_ok or pulsex_v2_ok):
+    raise RuntimeError("Cash Out blocked: no verified Liberty V3, PulseX v1/v2 or Umbra router is available.")
    self.chain_check();target=p["target"];quote_asset=p.get("quote_asset","PCOCK")
    amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
    if self.balance(target)<amount:
@@ -2266,9 +2266,10 @@ class Engine:
    self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
    stage="EXACT_TOKEN_APPROVAL";self._cashout_stage(stage,"Checking or approving the exact tracked token amount.")
    self.approve_exact(target,amount,spender)
-   if exit_route.get("kind")=="pulsex_v2":
-    stage="TRANSFER_TAX_SIMULATION";self._cashout_stage(stage,"Measuring actual PulseX recipient output with read-only transaction simulations.")
-    fresh_quote=self.simulate_pulsex_v2_output(exit_route,amount)
+   if exit_route.get("kind") in ("pulsex_v1","pulsex_v2"):
+    version="v1" if exit_route.get("kind")=="pulsex_v1" else "v2"
+    stage="TRANSFER_TAX_SIMULATION";self._cashout_stage(stage,"Measuring actual PulseX "+version+" recipient output with read-only transaction simulations.")
+    fresh_quote=self.simulate_pulsex_tax_output(exit_route,amount)
     self.current_exit_gas_estimate=250000
    min_out=int(fresh_quote)*(10000-self.slippage_bps)//10000
    if min_out<=0:raise RuntimeError("Cash Out blocked: slippage-adjusted minimum output is zero.")
@@ -2372,7 +2373,7 @@ class Engine:
   with self.lock:
    now=time.time()
    if (not self.position or self.busy or self.cashout_requested or self.tx_outcome_uncertain or
-       not (self.router_ok or self.umbra_ok or self.pulsex_v2_ok) or self.position_valuation_active or
+       not (self.router_ok or self.umbra_ok or self.pulsex_v1_ok or self.pulsex_v2_ok) or self.position_valuation_active or
        now-self.position_valuation_last_started<POSITION_EXIT_REFRESH_SECONDS):
     return False
    self.position_valuation_active=True;self.position_valuation_last_started=now
@@ -2388,19 +2389,18 @@ class Engine:
   try:
    route,quote,route_name=self.best_exit_route(target,amount,position)
    quote_is_measured=True
-   if route.get("kind")=="pulsex_v2":
-    allowance=int(self.token(target).functions.allowance(self.address,PULSEX_V2_ROUTER).call())
-    if allowance>=amount:
-     quote=self.simulate_pulsex_v2_output(route,amount)
-    else:
-     quote_is_measured=False
+   if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+    spender=self.exit_route_spender(route)
+    allowance=int(self.token(target).functions.allowance(self.address,spender).call())
+    if allowance>=amount:quote=self.simulate_pulsex_tax_output(route,amount)
+    else:quote_is_measured=False
    with self.lock:
     current=self.position
     same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
      current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
     should_value=bool(same_position and not self.cashout_requested)
     if should_value and not quote_is_measured:
-     current["exit_quote_kind"]="pulsex_v2"
+     current["exit_quote_kind"]=route.get("kind")
    if should_value:
     # Do not hold the engine lock across gas conversions or adaptive market reads.
     self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=quote_is_measured)
@@ -2412,7 +2412,7 @@ class Engine:
       if self.exit_status:
        self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
       self.valuation_error=(None if quote_is_measured else
-       "PulseX v2 sell output is gross-only until exact approval and transfer-tax simulation; estimated net P/L is intentionally withheld.")
+       "PulseX v1/v2 sell output is gross-only until exact approval and transfer-tax simulation; estimated net P/L is intentionally withheld.")
   except Exception as exc:
    with self.lock:
     if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
@@ -2464,7 +2464,7 @@ class Engine:
    return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,
     "availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),
     "quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],"gasReserve":str(GAS_RESERVE),
-    "routerVerified":bool(self.router_ok or self.umbra_ok or self.pulsex_v2_ok),"routerError":self.router_error,
+    "routerVerified":bool(self.router_ok or self.umbra_ok or self.pulsex_v1_ok or self.pulsex_v2_ok),"routerError":self.router_error,
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
     "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT+PULSEX_V2_TAX_AWARE_EXIT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
@@ -2474,6 +2474,7 @@ class Engine:
     "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
     "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
     "positionValuationActive":self.position_valuation_active,
+    "pulsexV1Verified":self.pulsex_v1_ok,"pulsexV1Error":self.pulsex_v1_error,
     "pulsexV2Verified":self.pulsex_v2_ok,"pulsexV2Error":self.pulsex_v2_error,
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
@@ -2552,21 +2553,23 @@ def main():
      reconciliation=engine.reconcile_partial_sale()
      self.json(200,{"ok":True,"reconciliation":reconciliation,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
-    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); engine.verify_pulsex_v2_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); engine.verify_pulsex_v1_deployment(); engine.verify_pulsex_v2_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
    except Exception as exc: self.json(400,{"ok":False,"error":str(exc)[:240]})
   def log_message(self,*args): return
  engine.start_rpc_probe()
  engine.verify_deployments()
  engine.verify_umbra_deployment()
+ engine.verify_pulsex_v1_deployment()
  engine.verify_pulsex_v2_deployment()
  print("\nHUNTER X LOCAL SIGNER")
  print("Trading wallet:",engine.address)
  print("PulseChain chain id:",CHAIN_ID)
  print("Liberty V3 router / Quoter verified:",engine.router_ok)
  print("Umbra multi-DEX router verified:",engine.umbra_ok)
+ print("PulseX v1 fee-on-transfer exit router verified:",engine.pulsex_v1_ok)
  print("PulseX v2 fee-on-transfer exit router verified:",engine.pulsex_v2_ok)
- if not (engine.router_ok or engine.umbra_ok or engine.pulsex_v2_ok): print("Route check:",engine.router_error,"|",engine.umbra_error,"|",engine.pulsex_v2_error)
+ if not (engine.router_ok or engine.umbra_ok or engine.pulsex_v1_ok or engine.pulsex_v2_ok): print("Route check:",engine.router_error,"|",engine.umbra_error,"|",engine.pulsex_v1_error,"|",engine.pulsex_v2_error)
  print("\nOpen the local dashboard: http://127.0.0.1:{}/".format(PORT))
  print("Keep this terminal window open while trading is armed. Press Ctrl+C to stop.\n")
  threading.Timer(1.5,lambda:webbrowser.open("http://127.0.0.1:{}/".format(PORT))).start()
