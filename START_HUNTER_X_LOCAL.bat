@@ -1,26 +1,26 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/ef49ec7c79b86a22c27a00b321e585671aa90b47/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/ba9c1715c0e3b9734c36b62cff351eefa8bc3ac6/HUNTER_X_LOCAL.html"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/5d9a8824ef37274eaa2203857278d9f88832a89e/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/67e70071b1e3f33993f14478f450c3b298d87820/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.9.2 - AUTONOMOUS MARKET INTELLIGENCE
+echo       HUNTER X 1.10.0 - FIVE-ASSET ADAPTIVE MARKET ENGINE
 echo ==========================================
 echo.
 echo This installs the local trading process.
-echo Targets: PNS, DEX, LEND and HEX, using PCOCK inventory.
-echo Direct PCOCK and PCOCK-to-WPLS-to-target routes are compared.
-echo WPLS is an intermediate route asset; PLS remains gas-only.
+echo Trade targets: PCOCK (funded with WPLS), PNS, DEX, LEND and HEX (funded with PCOCK).
+echo PCOCK uses WPLS -> PCOCK and PCOCK exits to WPLS; other targets use PCOCK quote routes.
+echo Native PLS is gas-only; keep the protected 250,000 PLS reserve untouched. Fund WPLS separately for PCOCK trades.
 echo RPC failover: PublicNode, LibertySwap RPC, PulseChain official RPC.
 echo Every RPC must pass chain 369 and Liberty deployment verification before use.
-echo Exit goals adapt to live market flow; maximum hold is 30 minutes.
-echo No token is preselected; autopilot ranks the four requested assets from live market data.
+echo Auto regime adapts to six-hour market history; low-volume entries use sequential 18% tickets and +0.50% to +1.00% net targets only when costs allow. P&L is quote-asset denominated.
+echo No token is preselected; autopilot ranks five targets. One position at a time; 90% is the aggregate deployment ceiling, never 90% per lane.
 echo Existing target-token balances do not block new tracked entries.
 echo Evidence-rich ChatGPT report is capped at 7,200 characters; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
-echo Autopilot cannot arm until a fresh fully verified route is available.
+echo Autopilot cannot arm until a fresh, verified route passes quote inventory, reverse quote, gas conversion and flat-round-trip friction checks.
 echo Your wallet key is entered only in this terminal's hidden prompt.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
