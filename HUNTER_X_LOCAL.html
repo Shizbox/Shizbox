@@ -1778,17 +1778,20 @@ async function copySnapshot(event){
     {target,signal:"NO DATA"};
   });
   const reportBase=buildChatReport(state,strategy,browserMarkets);
-  const reportPrefix="\nREPORT_CHARS=";
+  const reportEndMarker="\n=== END HUNTER X CHAT REPORT ===";
+  const markerIndex=reportBase.lastIndexOf(reportEndMarker);
+  const reportHead=markerIndex>=0?reportBase.slice(0,markerIndex):reportBase;
+  const reportTail=markerIndex>=0?reportEndMarker:"";
   let reportedLength=reportBase.length,report=reportBase;
   for(let i=0;i<5;i++){
-   const candidate=reportBase+reportPrefix+String(reportedLength);
+   const candidate=reportHead+"\nREPORT_CHARS="+String(reportedLength)+reportTail;
    const actualLength=candidate.length;
    report=candidate;
    if(actualLength===reportedLength)break;
    reportedLength=actualLength;
   }
   if(report.length>7200)throw new Error("Chat report exceeded its hard 7,200-character limit.");
-  if(Number((report.match(/REPORT_CHARS=(\d+)$/)||[])[1])!==report.length)
+  if(Number((report.match(/REPORT_CHARS=(\d+)\n=== END HUNTER X CHAT REPORT ===$/)||[])[1])!==report.length)
    throw new Error("Chat report length footer did not validate.");
   area.value=report;
   let copied=false,copyError="";
