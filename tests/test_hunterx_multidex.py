@@ -107,7 +107,7 @@ class UmbraBuildValidationTests(unittest.TestCase):
     token_in = ZERO_ADDRESS
     token_out = "0x00000000000000000000000000000000000000bb"
 
-    def calldata(self, recipient=None, token_in=None, token_out=None, amount=5 * 10**18, min_out=900):
+    def calldata(self, recipient=None, token_in=None, token_out=None, amount=5 * 10**18, min_out=900, paths=None):
         resolved_in = token_in or self.token_in
         resolved_out = token_out or self.token_out
         path = (10000, ((0, "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
@@ -115,7 +115,7 @@ class UmbraBuildValidationTests(unittest.TestCase):
         params = (
             resolved_in, resolved_out, amount, min_out,
             0, 1, recipient or self.recipient, 2_000_000_000,
-            (2 if resolved_in.lower() == ZERO_ADDRESS.lower() else 0), [path],
+            (2 if resolved_in.lower() == ZERO_ADDRESS.lower() else 0), [path] if paths is None else paths,
             b"", b"", 0, 0,
         )
         return "0x" + (EXECUTE_SELECTOR + abi_encode([EXECUTE_TUPLE_TYPE], [params])).hex()
@@ -142,6 +142,31 @@ class UmbraBuildValidationTests(unittest.TestCase):
                 self.build(calldata=self.calldata(recipient="0x00000000000000000000000000000000000000bb")),
                 5 * 10**18, ZERO_ADDRESS, 900,
                 "0x00000000000000000000000000000000000000aa", self.token_out
+            )
+
+    def test_rejects_empty_execution_paths(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(calldata=self.calldata(paths=[])),
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
+            )
+
+    def test_rejects_path_allocation_not_equal_to_ten_thousand_bps(self):
+        bad_path = (9999, ((0, "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
+                            self.token_out, 0, bytes(32)),))
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(calldata=self.calldata(paths=[bad_path])),
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
+            )
+
+    def test_rejects_path_that_terminates_at_wrong_token(self):
+        bad_path = (10000, ((0, "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
+                            "0x00000000000000000000000000000000000000cc", 0, bytes(32)),))
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(calldata=self.calldata(paths=[bad_path])),
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
             )
 
     def test_rejects_unexpected_router(self):
