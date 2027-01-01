@@ -227,7 +227,7 @@ jobs:
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.11.0"
+          assert h.AGENT_VERSION == "1.12.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
@@ -268,7 +268,7 @@ jobs:
           cost.market_regime = {"mode": "NORMAL"}
           cost.slippage_bps = 4
           cost.quote_route = lambda route, amount: (100, 100)
-          cost.approval_gas_estimate = lambda symbol, amount: 10
+          cost.approval_gas_estimate = lambda symbol, amount, spender=None: 10
           cost.balance = lambda symbol: 30 if symbol == "WPLS" else 0
           cost.estimate_wpls_wrap_gas = lambda amount: 150 if amount == 70 else (_ for _ in ()).throw(AssertionError("wrong wrap shortfall"))
           cost.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": 1, "gas_units": gas, "conversion":"PLS_WPLS_1_TO_1"}
@@ -283,6 +283,8 @@ jobs:
               "volume5m":__import__("decimal").Decimal("80")}
           route_engine = object.__new__(h.Engine)
           route_engine.lock = threading.RLock()
+          route_engine.umbra_ok = False
+          route_engine.pls_usd_price = None
           route_engine.no_trade_reasons = {}
           route_engine.rejection_log_at = {}
           route_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
@@ -303,6 +305,10 @@ jobs:
           # Exit the same lot back into WPLS on the reversed bridge route.
           exit_engine = object.__new__(h.Engine)
           exit_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
+          exit_engine.umbra_ok = False
+          exit_engine.pls_usd_price = None
+          exit_engine.approval_gas_estimate = lambda symbol, amount, spender=None: 10
+          exit_engine.gas_cost_in_quote = lambda quote, gas: {"quote_raw": 1, "pls_raw": gas, "conversion":"test"}
           exit_engine.pair_rows = route_engine.pair_rows
           exit_engine.verify_pool = route_engine.verify_pool
           exit_engine.quote_route = lambda route, amount: (875, 200)
@@ -350,8 +356,10 @@ jobs:
           market_engine.current_entry_pct = lambda: 90
           market_engine.balance = lambda symbol: 100 if symbol == "WPLS" else 200
           market_engine.quote_inventory_balance = lambda symbol: 200
+          market_engine.pls_usd_price = None
           market_engine.estimate_round_trip_cost = lambda market, amount, quote: {
               "gas_cost_quote_raw": 1, "flat_roundtrip_loss_bps": 50,
+              "flat_roundtrip_net_quote_raw": 900,
               "max_flat_roundtrip_loss_bps": 250}
           market_engine.verified_market_rows = lambda: [
               {"target":"PNS","quoteOut":1000,"volume5m":__import__("decimal").Decimal("80"),
