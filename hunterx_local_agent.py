@@ -4,7 +4,7 @@ HUNTER X local signer. The encrypted keystore and signing key stay on this PC.
 Trade targets are dynamically ranked on verified direct Liberty V3 PCOCK routes.
 """
 from __future__ import annotations
-import getpass, json, os, secrets, threading, time, webbrowser
+import getpass, json, math, os, secrets, threading, time, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,7 +16,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.9.2"
+AGENT_VERSION="1.10.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -40,7 +40,21 @@ TOKENS={
  "HEX":Web3.to_checksum_address("0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39"),
  "WPLS":Web3.to_checksum_address("0xA1077a294dDE1B09bB078844df40758a5D0f9a27"),
 }
-TRADE_TARGETS=("PNS","DEX","LEND","HEX")
+TRADE_TARGETS=("PCOCK","PNS","DEX","LEND","HEX")
+PCOCK_QUOTE_TARGETS=("PNS","DEX","LEND","HEX")
+LOW_VOLUME_HISTORY_SECONDS=21600
+LOW_VOLUME_MIN_SAMPLES=20
+LOW_VOLUME_LOW_PERCENTILE=0.20
+LOW_VOLUME_RECOVERY_PERCENTILE=0.40
+LOW_VOLUME_SWITCH_STREAK=3
+LOW_VOLUME_ENTRY_PCT=18
+LOW_VOLUME_MIN_VOLUME_USD=Decimal("10")
+LOW_VOLUME_MIN_TXNS=2
+LOW_VOLUME_MIN_BUYS=1
+LOW_VOLUME_MIN_BUY_PRESSURE=Decimal("0.55")
+LOW_VOLUME_MIN_TURNOVER_PCT=Decimal("0.005")
+LOW_VOLUME_TARGET_WEAK_BPS=10050
+LOW_VOLUME_TARGET_STRONG_BPS=10100
 TP_ADAPTIVE_FLOOR_BPS=10200
 TP_ADAPTIVE_MID_BPS=10300
 ADAPTIVE_MARKET_CACHE_SECONDS=15
@@ -70,6 +84,7 @@ KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
 POSITION_PATH=APP_DIR/"position.json"
 SETTINGS_PATH=APP_DIR/"settings.json"
 HISTORY_PATH=APP_DIR/"market-history.json"
+REGIME_HISTORY_PATH=APP_DIR/"regime-history.json"
 HTML_PATH=Path(__file__).with_name("HUNTER_X_LOCAL.html")
 HOST="127.0.0.1"
 PORT=8765
@@ -93,6 +108,14 @@ def address_word(raw):
  return Web3.to_checksum_address("0x"+h[-40:])
 def units(raw,decimals=18):
  return format(Decimal(raw)/(Decimal(10)**decimals),"f")
+
+def quote_asset_for_target(target):
+ return "WPLS" if str(target).upper()=="PCOCK" else "PCOCK"
+
+def percentile_rank(value,values):
+ finite=sorted(float(x) for x in values if isinstance(x,(int,float,Decimal)) and math.isfinite(float(x)))
+ if not finite: return None
+ return sum(1 for x in finite if x<=float(value))/len(finite)
 
 def market_intelligence_score(m,max_volume,min_liquidity):
  """Transparent 0..1 score from live volume, turnover, multi-horizon trend, buy pressure, activity and depth."""
