@@ -2362,7 +2362,7 @@ function buildChatReport(s,profile,browserMarkets){
    " route="+clean(entryTokens,45)+" fees="+clean(entryFees,35)+" pools="+clean(entryPools,150)+
    " mismatch="+!!s.positionBalanceMismatch+
    " balanceRaw="+clean(s.positionBalanceRaw,48)+" shortfall="+clean(s.positionShortfall,24)):"NONE"),
-  "ENTRY_MARKET="+(Object.keys(entryMarket).length?[clean(entryMarket.dexId,18)+" pool="+clean(entryMarket.pairAddress,44)+
+  "ENTRY_MARKET="+(Object.keys(entryMarket).length?clean(entryMarket.dexId,18)+" pool="+clean(entryMarket.pairAddress,44)+
    " liq="+clean(entryMarket.liquidity,18)+" vol5="+clean(entryMarket.volume5m,18)+
    " tx="+clean(entryMarket.buys,6)+"/"+clean(entryMarket.sells,6)+
    " r1/r5/r15="+clean(entryMarket.r1,8)+"/"+clean(entryMarket.r5,8)+"/"+clean(entryMarket.r15,8)+
