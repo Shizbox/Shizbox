@@ -1,5 +1,7 @@
 import unittest
 
+from eth_abi import encode as abi_encode
+
 from hunterx_multidex import (
     UMBRA_ROUTER,
     ZERO_ADDRESS,
@@ -8,6 +10,8 @@ from hunterx_multidex import (
     route_tolerance_pls_raw,
     validate_umbra_build,
     validate_umbra_quote,
+    EXECUTE_TUPLE_TYPE,
+    EXECUTE_SELECTOR,
 )
 
 
@@ -91,22 +95,30 @@ class UmbraQuoteValidationTests(unittest.TestCase):
 
 
 class UmbraBuildValidationTests(unittest.TestCase):
+    recipient = "0x00000000000000000000000000000000000000aa"
+    token_in = ZERO_ADDRESS
+    token_out = "0x00000000000000000000000000000000000000bb"
+
+    def calldata(self, recipient=None, token_in=None, token_out=None, amount=5 * 10**18, min_out=900):
+        params = (
+            token_in or self.token_in, token_out or self.token_out, amount, min_out,
+            0, 1, recipient or self.recipient, 2_000_000_000, 0, [],
+            b"", b"", 0, 0,
+        )
+        return "0x" + (EXECUTE_SELECTOR + abi_encode([EXECUTE_TUPLE_TYPE], [params])).hex()
+
     def build(self, **overrides):
         payload = {
-            "router": UMBRA_ROUTER,
-            "recipient": "0x00000000000000000000000000000000000000aa",
-            "calldata": "0x1234abcd",
-            "value": str(5 * 10**18),
-            "minOut": "900",
-            "expectedOut": "1000",
-            "nativeIn": True,
+            "router": UMBRA_ROUTER, "calldata": self.calldata(),
+            "value": str(5 * 10**18), "minOut": "900",
+            "expectedOut": "1000", "nativeIn": True,
         }
         payload.update(overrides)
         return payload
 
     def test_accepts_exact_native_pls_value_and_reviewed_min_out(self):
         parsed = validate_umbra_build(
-            self.build(), 5 * 10**18, ZERO_ADDRESS, 900, "0x00000000000000000000000000000000000000aa"
+            self.build(), 5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
         )
         self.assertEqual(parsed["value"], 5 * 10**18)
         self.assertTrue(parsed["nativeIn"])
@@ -114,7 +126,7 @@ class UmbraBuildValidationTests(unittest.TestCase):
     def test_rejects_wrong_recipient(self):
         with self.assertRaises(UmbraError):
             validate_umbra_build(
-                self.build(recipient="0x00000000000000000000000000000000000000bb"),
+                self.build(calldata=self.calldata(recipient="0x00000000000000000000000000000000000000bb")),
                 5 * 10**18, ZERO_ADDRESS, 900,
                 "0x00000000000000000000000000000000000000aa"
             )
@@ -123,28 +135,28 @@ class UmbraBuildValidationTests(unittest.TestCase):
         with self.assertRaises(UmbraError):
             validate_umbra_build(
                 self.build(router="0x0000000000000000000000000000000000000001"),
-                5 * 10**18, ZERO_ADDRESS, 900, "0x00000000000000000000000000000000000000aa"
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
             )
 
     def test_rejects_wrong_native_value(self):
         with self.assertRaises(UmbraError):
             validate_umbra_build(
                 self.build(value=str(4 * 10**18)),
-                5 * 10**18, ZERO_ADDRESS, 900, "0x00000000000000000000000000000000000000aa"
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
             )
 
     def test_rejects_weakened_min_out(self):
         with self.assertRaises(UmbraError):
             validate_umbra_build(
                 self.build(minOut="899"),
-                5 * 10**18, ZERO_ADDRESS, 900, "0x00000000000000000000000000000000000000aa"
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
             )
 
     def test_rejects_invalid_calldata(self):
         with self.assertRaises(UmbraError):
             validate_umbra_build(
                 self.build(calldata="0x12zz"),
-                5 * 10**18, ZERO_ADDRESS, 900, "0x00000000000000000000000000000000000000aa"
+                5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
             )
 
     def test_erc20_build_must_not_attach_native_value(self):
