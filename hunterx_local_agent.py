@@ -1104,141 +1104,149 @@ class Engine:
    raw_rows=list(bridge_feed)
    for values in target_feed.values(): raw_rows.extend(values)
    self.update_market_regime(raw_rows)
-  # WPLS is the sole quote inventory. PCOCK may be an intermediate hop only.
-  # A bridge must be canonical and sufficiently liquid; zero recent bridge prints
-  # do not by themselves invalidate it because exact-size forward/reverse quotes
-  # and the round-trip friction check determine whether it is usable.
-  verified_bridges=[]
+  pls_prices=[m for m in bridge_feed if Decimal(str(m.get("priceUsd") or "0"))>0]
+  if pls_prices:
+   best_pls=max(pls_prices,key=lambda x:(x["liquidity"],x["volume5m"]))
+   self.pls_usd_price=Decimal(str(best_pls["priceUsd"]))
+  hubs=("PCOCK","PDAI")
+  verified_bridges={name:[] for name in hubs}
   for bridge in sorted(bridge_feed,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
+   hub=bridge.get("quoteSymbol")
+   if hub not in verified_bridges: continue
    if bridge["liquidity"]<self.min_liquidity_usd:
-    self.record_no_trade_reason("WPLS","BRIDGE_LOW_LIQUIDITY")
+    self.record_no_trade_reason("WPLS",hub+"_BRIDGE_LOW_LIQUIDITY")
     continue
    try:
-    fee=self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")
-    verified_bridges.append((bridge,fee))
-   except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
-  candidates=[]
-  quote_asset="WPLS"
-  pct=self.current_entry_pct()
-  amount=self.quote_inventory_balance(quote_asset)*pct//100
+    fee=self.verify_pool(bridge["pairAddress"],"WPLS",hub)
+    verified_bridges[hub].append((bridge,fee))
+   except Exception as exc:
+    self.record_route_rejection("WPLS",hub,bridge["pairAddress"],exc)
+  candidates=[]; quote_asset="WPLS"
+  amount=self.quote_inventory_balance(quote_asset)*self.current_entry_pct()//100
   if amount<=0:
    for symbol in targets:self.record_no_trade_reason(symbol,"NO_WPLS_QUOTE_INVENTORY")
    self.record_no_trade_reason("ALL","NO_WPLS_QUOTE_INVENTORY")
    return []
+  all_eligible=[]
   for symbol in targets:
    target_rows=[m for m in target_feed[symbol] if self.market_pool_eligible(m)]
-   target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]
-   found_route=False
-   if symbol=="PCOCK":
-    for market in target_rows:
-     if market.get("quoteSymbol")!="WPLS": continue
-     try:
-      fee=self.verify_pool(market["pairAddress"],"PCOCK","WPLS")
-      route={"tokens":["WPLS","PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
-      quote_out,gas_estimate=self.quote_route(route,amount)
-      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
-       "gasEstimate":gas_estimate,"quoteAsset":"WPLS","routeName":"WPLS → PCOCK"})
-      candidates.append(item);found_route=True
-     except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
-    if not found_route and not target_rows:self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_POOL")
-    continue
+   target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"],x["pressure"]),reverse=True)[:8]
+   all_eligible.extend(target_rows);found_route=False
    for market in target_rows:
-    quote_symbol=market.get("quoteSymbol")
-    if quote_symbol=="WPLS":
+    hub=market.get("quoteSymbol")
+    if hub=="WPLS":
      try:
       fee=self.verify_pool(market["pairAddress"],symbol,"WPLS")
       route={"tokens":["WPLS",symbol],"fees":[fee],"pairs":[market["pairAddress"]]}
-      quote_out,gas_estimate=self.quote_route(route,amount)
-      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
-       "gasEstimate":gas_estimate,"quoteAsset":"WPLS","routeName":"WPLS → "+symbol})
+      out,gas=self.quote_route(route,amount)
+      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":out,"gasEstimate":gas,
+       "quoteAsset":"WPLS","inputAmountRaw":amount,"routeName":"WPLS → "+symbol+" · Liberty V3"})
       candidates.append(item);found_route=True
-     except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
-    elif quote_symbol=="PCOCK":
-     try:
-      target_fee=self.verify_pool(market["pairAddress"],symbol,"PCOCK")
      except Exception as exc:
-      self.record_route_rejection(symbol,"PCOCK",market["pairAddress"],exc)
-      continue
-     if not verified_bridges:
-      self.record_no_trade_reason(symbol,"NO_VERIFIED_WPLS_PCOCK_BRIDGE")
-      continue
-     for bridge,bridge_fee in verified_bridges:
-      route={"tokens":["WPLS","PCOCK",symbol],"fees":[bridge_fee,target_fee],
+      self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
+    elif hub in verified_bridges:
+     try:target_fee=self.verify_pool(market["pairAddress"],symbol,hub)
+     except Exception as exc:
+      self.record_route_rejection(symbol,hub,market["pairAddress"],exc);continue
+     if not verified_bridges[hub]:
+      self.record_no_trade_reason(symbol,"NO_VERIFIED_WPLS_"+hub+"_BRIDGE");continue
+     for bridge,bridge_fee in verified_bridges[hub][:4]:
+      route={"tokens":["WPLS",hub,symbol],"fees":[bridge_fee,target_fee],
        "pairs":[bridge["pairAddress"],market["pairAddress"]]}
       try:
-       quote_out,gas_estimate=self.quote_route(route,amount)
-       item=dict(market);item.update({"fee":target_fee,"route":route,"quoteOut":quote_out,
-        "gasEstimate":gas_estimate,"quoteAsset":"WPLS",
-        "routeName":"WPLS → PCOCK → "+symbol})
+       out,gas=self.quote_route(route,amount)
+       item=dict(market);item.update({"fee":target_fee,"route":route,"quoteOut":out,"gasEstimate":gas,
+        "quoteAsset":"WPLS","inputAmountRaw":amount,
+        "routeName":"WPLS → "+hub+" → "+symbol+" · Liberty V3"})
        candidates.append(item);found_route=True
-      except Exception as exc:self.record_route_rejection(symbol,"WPLS via PCOCK",market["pairAddress"],exc)
-   if not found_route and not target_rows:self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_OR_PCOCK_POOL")
-  if not candidates:self.record_no_trade_reason("ALL","NO_EXECUTABLE_WPLS_CANDIDATE")
+      except Exception as exc:
+       self.record_route_rejection(symbol,"WPLS via "+hub,market["pairAddress"],exc)
+   if not found_route and not target_rows:
+    self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_PCOCK_OR_PDAI_POOL")
+  # Umbra searches the complete PulseChain venue graph (including split paths).
+  # Only one top-ranked candidate is challenged per market scan to keep API load bounded.
+  reserve=int(GAS_RESERVE*(Decimal(10)**18))
+  native_available=max(0,self.pls()-reserve)
+  if self.umbra_ok and native_available>=amount and all_eligible:
+   market=max(all_eligible,key=lambda x:(x["volume5m"],x["liquidity"],x["pressure"]))
+   route={"kind":"umbra","tokens":["PLS",market["target"]],"fees":[],"pairs":[]}
+   try:
+    out,gas=self.quote_route(route,amount)
+    venues=list((self.umbra.last_quote or {}).get("venues") or [])
+    item=dict(market);item.update({"fee":0,"route":route,"quoteOut":out,"gasEstimate":gas,
+     "quoteAsset":"WPLS","inputAmountRaw":amount,"dexId":"umbra-aggregated","venues":venues,
+     "routeName":"PLS → "+market["target"]+" · Umbra "+("/".join(venues) if venues else "multi-DEX")})
+    candidates.append(item)
+   except Exception as exc:
+    self.record_no_trade_reason(market["target"],"UMBRA_ROUTE_REJECTED")
+    self.log_rejection_once("UMBRA:"+market["target"]+":"+str(type(exc).__name__),
+     "Umbra route not executable for "+market["target"]+" · "+str(exc)[:120],interval=60)
+  if not candidates:self.record_no_trade_reason("ALL","NO_EXECUTABLE_MULTIDEX_WPLS_CANDIDATE")
   return candidates
-
 
  def markets(self):
   verified=self.verified_market_rows()
-  best_by_target={}
-  for market in verified:
-   previous=best_by_target.get(market["target"])
-   if previous is None or int(market["quoteOut"])>int(previous["quoteOut"]):
-    best_by_target[market["target"]]=market
-  rows=list(best_by_target.values())
-  # Apply exact-size reverse quote, approval gas and quote-denominated PLS gas
-  # before an opportunity is displayed as entry-ready or considered for ranking.
-  viable=[]
-  for market in rows:
-   quote_asset=market.get("quoteAsset",quote_asset_for_target(market["target"]))
-   amount=self.quote_inventory_balance(quote_asset)*self.current_entry_pct()//100
-   try:
-    if amount<=0: raise RuntimeError("No "+quote_asset+" quote inventory for current regime allocation.")
-    cost_model=self.estimate_round_trip_cost(market,amount,quote_asset)
-    market["costModel"]=cost_model
-    market["flatRoundtripLossBps"]=int(cost_model["flat_roundtrip_loss_bps"])
-    market["maxFlatRoundtripLossBps"]=int(cost_model["max_flat_roundtrip_loss_bps"])
-    viable.append(market)
-   except Exception as exc:
-    self.record_no_trade_reason(market["target"],"ROUNDTRIP_COST_OR_GAS_REJECT")
-    key=market["target"]+":"+str(market.get("pairAddress",""))+":ROUNDTRIP_COST_OR_GAS_REJECT"
-    self.log_rejection_once(key,"Entry blocked for "+market["target"]+" · "+str(exc)[:150])
-  rows=viable
+  grouped={}
+  for market in verified:grouped.setdefault(market["target"],[]).append(market)
+  selected=[]
+  for symbol,options in grouped.items():
+   direct=sorted((m for m in options if m["route"].get("kind")!="umbra"),
+    key=lambda x:int(x.get("quoteOut",0)),reverse=True)[:3]
+   aggregate=[m for m in options if m["route"].get("kind")=="umbra"]
+   costed=[]
+   for market in direct+aggregate:
+    quote_asset=market.get("quoteAsset",quote_asset_for_target(symbol))
+    amount=int(market.get("inputAmountRaw") or
+     self.quote_inventory_balance(quote_asset)*self.current_entry_pct()//100)
+    try:
+     if amount<=0:raise RuntimeError("No "+quote_asset+" quote inventory for current regime allocation.")
+     model=self.estimate_round_trip_cost(market,amount,quote_asset)
+     market["costModel"]=model;market["inputAmountRaw"]=amount
+     market["flatRoundtripLossBps"]=int(model["flat_roundtrip_loss_bps"])
+     market["maxFlatRoundtripLossBps"]=int(model["max_flat_roundtrip_loss_bps"])
+     market["netRoundtripRaw"]=int(model["flat_roundtrip_net_quote_raw"])
+     costed.append(market)
+    except Exception as exc:
+     self.record_no_trade_reason(symbol,"ROUNDTRIP_COST_OR_GAS_REJECT")
+     key=symbol+":"+str(market.get("pairAddress",""))+":"+str(market.get("routeName",""))+":ROUNDTRIP_COST"
+     self.log_rejection_once(key,"Entry blocked for "+symbol+" · "+str(exc)[:150])
+   chosen=choose_route_candidate(costed,self.pls_usd_price,net_field="netRoundtripRaw")
+   if chosen is not None:
+    chosen["routeTournament"]={"toleranceUsd":"0.05",
+     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
+     "netRoundtripRaw":str(chosen["netRoundtripRaw"]),
+     "selected":"UMBRA" if chosen["route"].get("kind")=="umbra" else "DIRECT"}
+    selected.append(chosen)
+  rows=selected
   if not rows:
-   self.market_board=[]
-   self.market_board_at=time.time()
-   return []
-  max_vol=max(m["volume5m"] for m in rows)
-  ranked=[]
+   self.market_board=[];self.market_board_at=time.time();return []
+  max_vol=max(m["volume5m"] for m in rows);ranked=[]
   for m in rows:
    score,components=market_intelligence_score(m,max_vol,self.min_liquidity_usd)
-   m["rankScore"]=score
-   m["scoreComponents"]=components
+   m["rankScore"]=score;m["scoreComponents"]=components
    m["volumeLeader"]=m["volume5m"]==max_vol
    m["upward"]=any(value is not None and value>0 for value in (m.get("r1"),m.get("r5"),m.get("r15")))
    m["autoEligible"]=bool(score*100>=self.min_score)
-   if m["autoEligible"]: ranked.append(m)
+   if m["autoEligible"]:ranked.append(m)
    r1=float(m.get("r1") or 0);r5=float(m.get("r5") or 0)
-   if r1>0 and r5>0 and m["pressure"]>=Decimal("0.55") and score>=Decimal("0.72"):
-    m["signal"]="SURGE"
-   elif r1>0 or r5>0 or (m.get("r15") is not None and m["r15"]>0):
-    m["signal"]="BUILD"
-   elif r1<0 and r5<0 and m["pressure"]<Decimal("0.50"):
-    m["signal"]="COOLING"
-   else:
-    m["signal"]="WATCH"
+   if r1>0 and r5>0 and m["pressure"]>=Decimal("0.55") and score>=Decimal("0.72"):m["signal"]="SURGE"
+   elif r1>0 or r5>0 or (m.get("r15") is not None and m.get("r15")>0):m["signal"]="BUILD"
+   elif r1<0 and r5<0 and m["pressure"]<Decimal("0.50"):m["signal"]="COOLING"
+   else:m["signal"]="WATCH"
   ranked.sort(key=lambda x:(x["rankScore"],x["volume5m"],x["liquidity"]),reverse=True)
   self.market_board=[{
-   "target":m["target"],"quoteAsset":m.get("quoteAsset",quote_asset_for_target(m["target"])),"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
-   "pairAddress":m["pairAddress"],"dexId":m.get("dexId","unknown"),"priceUsd":str(m["priceUsd"]),"quoteSymbol":m["quoteSymbol"],
-   "route":m["route"],"liquidity":str(m["liquidity"]),
-   "flatRoundtripLossBps":m.get("flatRoundtripLossBps"),
-   "maxFlatRoundtripLossBps":m.get("maxFlatRoundtripLossBps"),
+   "target":m["target"],"quoteAsset":m.get("quoteAsset",quote_asset_for_target(m["target"])),
+   "routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
+   "pairAddress":m.get("pairAddress"),"dexId":m.get("dexId","unknown"),"venues":list(m.get("venues") or []),
+   "routeKind":m["route"].get("kind","direct"),"routeTournament":m.get("routeTournament"),
+   "netRoundtripRaw":str(m.get("netRoundtripRaw","")),"priceUsd":str(m["priceUsd"]),
+   "quoteSymbol":m["quoteSymbol"],"route":m["route"],"liquidity":str(m["liquidity"]),
+   "flatRoundtripLossBps":m.get("flatRoundtripLossBps"),"maxFlatRoundtripLossBps":m.get("maxFlatRoundtripLossBps"),
    "roundTripGasQuoteRaw":str((m.get("costModel") or {}).get("gas_cost_quote_raw","")),
    "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
    "r1":m["r1"],"r5":m["r5"],"r15":m.get("r15"),"acceleration":m.get("acceleration"),
-   "pressure":str(m["pressure"]),"scoreComponents":m["scoreComponents"],
-   "rankScore":str(m["rankScore"]),"autoEligible":m["autoEligible"],
-   "volumeLeader":m["volumeLeader"],"upward":m["upward"],"signal":m["signal"]
+   "pressure":str(m["pressure"]),"scoreComponents":m["scoreComponents"],"rankScore":str(m["rankScore"]),
+   "autoEligible":m["autoEligible"],"volumeLeader":m["volumeLeader"],"upward":m["upward"],"signal":m["signal"]
   } for m in sorted(rows,key=lambda x:(x["rankScore"],x["volume5m"],x["liquidity"]),reverse=True)]
   self.market_board_at=time.time()
   return ranked
