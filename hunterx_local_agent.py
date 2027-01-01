@@ -4,7 +4,7 @@ HUNTER X local signer. The encrypted keystore and signing key stay on this PC.
 Trade targets are dynamically ranked on verified direct Liberty V3 WPLS routes.
 """
 from __future__ import annotations
-import getpass, json, math, os, secrets, threading, time, webbrowser
+import getpass, json, math, os, secrets, socket, threading, time, webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -12,13 +12,13 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 import requests
-from eth_abi import encode
+from eth_abi import encode, decode
 from eth_account import Account
 from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.0.1"
+AGENT_VERSION="2.1.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -34,6 +34,11 @@ DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
 FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
 ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")
 QUOTER=Web3.to_checksum_address("0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95")
+# PulseX v2 Router02 / Factory02. Both identities and each pool are checked on-chain.
+PULSEX_V2_ROUTER=Web3.to_checksum_address("0x165C3410fC91EF562C50559f7d2289fEbed552d9")
+PULSEX_V2_FACTORY=Web3.to_checksum_address("0x29eA7545DEf87022BAdc76323F373EA1e707C523")
+PULSEX_V2_MINOUT_SIM_STEPS=32
+POSITION_EXIT_REFRESH_SECONDS=8
 TOKENS={
  "PCOCK":Web3.to_checksum_address("0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f"),
  "PNS":Web3.to_checksum_address("0x1e0bbbd12207279fa8e6919ef27139849022032e"),
@@ -338,6 +343,15 @@ class Engine:
   self.busy_reason=None
   self.cashout_requested=False
   self.cashout_thread=None
+  self.cashout_status="IDLE"
+  self.cashout_stage="IDLE"
+  self.cashout_error=None
+  self.cashout_updated_at=0
+  self.position_valuation_active=False
+  self.position_valuation_last_started=0
+  self.position_valuation_thread=None
+  self.pulsex_v2_ok=False
+  self.pulsex_v2_error="Not checked"
   self.market_scan_active=False
   self.market_scan_started_at=0
   self.market_scan_completed_at=0
@@ -1048,6 +1062,9 @@ class Engine:
   return {"kind":route.get("kind"),"tokens":list(reversed(route["tokens"])),
    "fees":list(reversed(route.get("fees") or [])),"pairs":list(reversed(route.get("pairs") or []))}
  def verify_route(self,route):
+  if route.get("kind")=="pulsex_v2":
+   self.verify_pulsex_v2_route(route)
+   return True
   if route.get("kind")=="umbra":
    allowed=set(TRADE_TARGETS)|{"PLS","WPLS","PCOCK","PDAI"}
    if len(route.get("tokens") or [])!=2 or any(x not in allowed for x in route["tokens"]):
@@ -1065,6 +1082,14 @@ class Engine:
  def quote_route(self,route,amount):
   amount=int(amount)
   if amount<=0: raise RuntimeError("Quote input amount must be positive.")
+  if route.get("kind")=="pulsex_v2":
+   self.verify_pulsex_v2_route(route)
+   path=[self.route_token_address(x) for x in route["tokens"]]
+   data=sel("0x1f00ca74",["uint256","address[]"],[amount,path])
+   amounts=decode(["uint256[]"],self.call(PULSEX_V2_ROUTER,data))[0]
+   if len(amounts)!=len(path) or int(amounts[-1])<=0:
+    raise RuntimeError("PulseX v2 getAmountsOut returned no usable exit quote.")
+   return int(amounts[-1]),250000
   if route.get("kind")=="umbra":
    if not self.umbra_ok and not self.verify_umbra_deployment():
     raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
@@ -1088,6 +1113,16 @@ class Engine:
   return amount_out,gas_estimate
  def swap_route(self,route,amount,min_out,label):
   amount=int(amount)
+  if route.get("kind")=="pulsex_v2":
+   self.verify_pulsex_v2_route(route)
+   if int(min_out)<=0:raise RuntimeError("PulseX fee-on-transfer minimum output must be positive.")
+   path=[self.route_token_address(x) for x in route["tokens"]]
+   data=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],
+    [amount,int(min_out),path,self.address,int(time.time())+180])
+   # SupportingFeeOnTransferTokens checks the receiver's actual balance delta.
+   # This read-only call is mandatory immediately before the local signer sends.
+   self.w3.eth.call({"from":self.address,"to":PULSEX_V2_ROUTER,"data":data})
+   return self.send(PULSEX_V2_ROUTER,data,label+" · PulseX v2 fee-on-transfer-safe")
   if route.get("kind")=="umbra":
    if not self.umbra_ok and not self.verify_umbra_deployment():
     raise RuntimeError("UmbraRouterV7 is not verified: "+self.umbra_error)
@@ -1113,6 +1148,90 @@ class Engine:
   data=sel("0xc04b8d59",["(bytes,address,uint256,uint256,uint256)"],[params])
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
+ def verify_pulsex_v2_deployment(self):
+  try:
+   if not self.w3.eth.get_code(PULSEX_V2_ROUTER):
+    raise RuntimeError("PulseX v2 Router02 has no bytecode on PulseChain 369.")
+   if not self.w3.eth.get_code(PULSEX_V2_FACTORY):
+    raise RuntimeError("PulseX v2 Factory02 has no bytecode on PulseChain 369.")
+   router_factory=address_word(self.call(PULSEX_V2_ROUTER,"0xc45a0155"))
+   if router_factory.lower()!=PULSEX_V2_FACTORY.lower():
+    raise RuntimeError("PulseX v2 Router02 factory() does not match the configured Factory02.")
+   self.pulsex_v2_ok=True;self.pulsex_v2_error=""
+   return True
+  except Exception as exc:
+   self.pulsex_v2_ok=False;self.pulsex_v2_error=str(exc)[:180]
+   return False
+
+ def verify_pulsex_v2_pair(self,pair,token_a,token_b):
+  if not self.verify_pulsex_v2_deployment():
+   raise RuntimeError("PulseX v2 unavailable: "+self.pulsex_v2_error)
+  pair=Web3.to_checksum_address(pair)
+  if not self.w3.eth.get_code(pair):
+   raise RuntimeError("PulseX v2 candidate pair has no bytecode.")
+  expected=address_word(self.call(PULSEX_V2_FACTORY,
+   sel("0xe6a43905",["address","address"],[self.route_token_address(token_a),self.route_token_address(token_b)])))
+  if expected.lower()!=pair.lower() or expected.lower()==ZERO_ADDRESS.lower():
+   raise RuntimeError("Candidate pair is not the canonical PulseX v2 Factory02 pair.")
+  t0=address_word(self.call(pair,"0x0dfe1681"))
+  t1=address_word(self.call(pair,"0xd21220a7"))
+  factory=address_word(self.call(pair,"0xc45a0155"))
+  if factory.lower()!=PULSEX_V2_FACTORY.lower():
+   raise RuntimeError("PulseX v2 pair factory() mismatch.")
+  if sorted([t0.lower(),t1.lower()])!=sorted([self.route_token_address(token_a).lower(),self.route_token_address(token_b).lower()]):
+   raise RuntimeError("PulseX v2 pair token composition mismatch.")
+  return True
+
+ def verify_pulsex_v2_route(self,route):
+  tokens=list(route.get("tokens") or [])
+  pairs=list(route.get("pairs") or [])
+  if len(tokens)<2 or len(pairs)!=len(tokens)-1:
+   raise RuntimeError("PulseX v2 route path/pair count mismatch.")
+  if any(token not in TOKENS for token in tokens):
+   raise RuntimeError("PulseX v2 route contains an unsupported token.")
+  for pair,a,b in zip(pairs,tokens[:-1],tokens[1:]):
+   self.verify_pulsex_v2_pair(pair,a,b)
+  return True
+
+ def simulate_pulsex_v2_output(self,route,amount):
+  """Binary-search actual fee-on-transfer output with read-only Router02 calls."""
+  amount=int(amount)
+  if amount<=0:raise RuntimeError("PulseX simulation amount must be positive.")
+  self.verify_pulsex_v2_route(route)
+  token_in=route["tokens"][0]
+  allowance=int(self.token(token_in).functions.allowance(self.address,PULSEX_V2_ROUTER).call())
+  if allowance<amount:
+   raise RuntimeError("PulseX transfer-tax simulation requires a confirmed exact allowance.")
+  path=[self.route_token_address(x) for x in route["tokens"]]
+  raw=self.call(PULSEX_V2_ROUTER,sel("0x1f00ca74",["uint256","address[]"],[amount,path]))
+  amounts=decode(["uint256[]"],raw)[0]
+  high=int(amounts[-1]) if amounts else 0
+  if high<=0:raise RuntimeError("PulseX v2 returned zero gross output.")
+  low=0;best=0
+  for _ in range(PULSEX_V2_MINOUT_SIM_STEPS):
+   if low>=high:break
+   mid=(low+high+1)//2
+   calldata=sel("0x5c11d795",["uint256","uint256","address[]","address","uint256"],
+    [amount,mid,path,self.address,int(time.time())+180])
+   try:
+    self.w3.eth.call({"from":self.address,"to":PULSEX_V2_ROUTER,"data":calldata})
+    best=mid;low=mid
+   except Exception as exc:
+    if self.is_transport_error(exc):raise
+    high=mid-1
+  if best<=0:
+   raise RuntimeError("PulseX v2 could not prove a fee-on-transfer sale at this amount. No sell was broadcast.")
+  return int(best)
+
+ def exit_route_spender(self,route):
+  if route.get("kind")=="umbra":return UMBRA_ROUTER
+  if route.get("kind")=="pulsex_v2":return PULSEX_V2_ROUTER
+  return ROUTER
+
+ def is_pulsex_v2_market(self,market):
+  dex=str(market.get("dexId") or "").strip().lower().replace("-","").replace("_","").replace(" ","")
+  return dex in ("pulsex","pulsexv2","pulsexrouter02")
+
  def is_liberty_v3_market(self,market):
   dex=str(market.get("dexId") or "").strip().lower().replace("-","").replace("_","").replace(" ","")
   return dex in ("libertyswap","libertyswapv3")
@@ -1634,7 +1753,7 @@ class Engine:
   quote_asset=position.get("quote_asset",quote_asset_for_target(target))
   feed_errors=[];candidates=[]
   if quote_asset=="WPLS":
-   try:rows=[m for m in self.pair_rows(target) if self.is_liberty_v3_market(m)]
+   try:rows=list(self.pair_rows(target))
    except Exception as exc:rows=[];feed_errors.append("target pools: "+str(exc)[:100])
    try:bridge_rows=[m for m in self.pair_rows("WPLS") if self.is_liberty_v3_market(m)]
    except Exception as exc:bridge_rows=[];feed_errors.append("WPLS hub pools: "+str(exc)[:100])
@@ -1647,6 +1766,17 @@ class Engine:
    for market in rows:
     try:
      hub=market.get("quoteSymbol")
+     if self.is_pulsex_v2_market(market) and hub=="WPLS":
+      route={"kind":"pulsex_v2","tokens":[target,"WPLS"],"fees":[],"pairs":[market["pairAddress"]]}
+      self.verify_pulsex_v2_route(route)
+      out,gas=self.quote_route(route,amount)
+      approval_gas=self.approval_gas_estimate(target,amount,PULSEX_V2_ROUTER)
+      gas_quote=self.gas_cost_in_quote("WPLS",int(gas)+int(approval_gas))
+      if gas_quote:
+       candidates.append({"route":route,"out":int(out),"gas":int(gas),
+        "name":target+" → WPLS · PulseX v2 tax-aware","netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+      continue
+     if not self.is_liberty_v3_market(market):continue
      if hub=="WPLS":
       fee=self.verify_pool(market["pairAddress"],target,"WPLS")
       route={"tokens":[target,"WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
@@ -1687,7 +1817,7 @@ class Engine:
    chosen=choose_route_candidate(candidates,self.pls_usd_price,net_field="netOutRaw")
    if chosen is not None:
     self.current_exit_gas_estimate=int(chosen["gas"])
-    self.current_exit_spender=UMBRA_ROUTER if chosen["route"].get("kind")=="umbra" else ROUTER
+    self.current_exit_spender=self.exit_route_spender(chosen["route"])
     return chosen["route"],int(chosen["out"]),chosen["name"]
   else:
    # Preserve original PCOCK-denominated positions without silently re-denominating them.
@@ -1726,7 +1856,7 @@ class Engine:
    self.verify_route(saved)
    out,gas=self.quote_route(saved,amount)
    self.current_exit_gas_estimate=int(gas)
-   self.current_exit_spender=UMBRA_ROUTER if saved.get("kind")=="umbra" else ROUTER
+   self.current_exit_spender=self.exit_route_spender(saved)
    self.log("No new alternative exit route qualified for "+target+"; using saved reverse route after fresh verification and quote. "+
     ("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
@@ -2173,6 +2303,10 @@ class Engine:
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
     "cashoutRequested":self.cashout_requested,
+    "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
+    "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
+    "positionValuationActive":self.position_valuation_active,
+    "pulsexV2Verified":self.pulsex_v2_ok,"pulsexV2Error":self.pulsex_v2_error,
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
     "marketScanError":self.market_scan_error,"marketFeedDurationMs":self.market_feed_duration_ms,
