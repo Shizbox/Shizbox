@@ -2,6 +2,7 @@ name: HUNTER X local agent syntax check
 on:
   push:
     paths:
+      - ".github/workflows/hunterx-local-agent-check.yml"
       - "hunterx_local_agent.py"
       - "hunterx_multidex.py"
       - "tests/**"
@@ -10,6 +11,7 @@ on:
       - ".github/workflows/hunterx-local-agent-check.yml"
   pull_request:
     paths:
+      - ".github/workflows/hunterx-local-agent-check.yml"
       - "hunterx_local_agent.py"
       - "hunterx_multidex.py"
       - "tests/**"
