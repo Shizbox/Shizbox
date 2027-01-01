@@ -199,6 +199,8 @@ jobs:
           assert h.LOW_VOLUME_SWITCH_STREAK == 3
           assert h.LOW_VOLUME_MIN_SAMPLES == 20
           assert h.LOW_VOLUME_HISTORY_SECONDS == 21600
+          assert h.LOW_VOLUME_PAIR_SAMPLE_SECONDS == 60
+          assert h.REGIME_PERSIST_INTERVAL_SECONDS == 30
           assert h.LOW_VOLUME_ENTRY_PCT == 18
           assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10050
           assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10100
@@ -290,11 +292,12 @@ jobs:
           assert agent_source.count('"baseline_target_balance_raw":str(before_target)') == 2
           import time, tempfile
           from pathlib import Path
-          old_history_path, old_app_dir = h.HISTORY_PATH, h.APP_DIR
+          old_history_path, old_regime_path, old_app_dir = h.HISTORY_PATH, h.REGIME_HISTORY_PATH, h.APP_DIR
           try:
               with tempfile.TemporaryDirectory() as temp_dir:
                   h.APP_DIR = Path(temp_dir)
                   h.HISTORY_PATH = Path(temp_dir) / "market-history.json"
+                  h.REGIME_HISTORY_PATH = Path(temp_dir) / "regime-history.json"
                   history_writer = object.__new__(h.Engine)
                   history_writer.history = {"0xabc": [(time.time()-1200, 1.25), (time.time()-5, 1.5)]}
                   history_writer.history_saved_at = 0
@@ -307,8 +310,25 @@ jobs:
                   history_reader.load_market_history()
                   assert len(history_reader.history["0xabc"]) == 2
                   assert history_reader.history["0xabc"][-1][1] == 1.5
+                  regime_writer = object.__new__(h.Engine)
+                  regime_writer.regime_history = [{"at":time.time(),"volume5mUsd":30,"turnoverPct":0.02,"txns":5,"poolCount":1}]
+                  regime_writer.regime_pair_history = {"PCOCK:0xabc":[{"at":time.time(),"target":"PCOCK","volume5mUsd":30,"turnoverPct":0.02,"buys":3}]}
+                  regime_writer.low_volume_round_trips = 2
+                  regime_writer.regime_last_saved_at = 0
+                  regime_writer.log = lambda *_args: None
+                  regime_writer.persist_market_regime(force=True)
+                  regime_reader = object.__new__(h.Engine)
+                  regime_reader.regime_history = []
+                  regime_reader.regime_pair_history = {}
+                  regime_reader.low_volume_round_trips = 0
+                  regime_reader.regime_last_saved_at = 0
+                  regime_reader.log = lambda *_args: None
+                  regime_reader.load_market_regime()
+                  assert regime_reader.low_volume_round_trips == 2
+                  assert "PCOCK:0xabc" in regime_reader.regime_pair_history
+                  assert len(regime_reader.regime_history) == 1
           finally:
-              h.HISTORY_PATH, h.APP_DIR = old_history_path, old_app_dir
+              h.HISTORY_PATH, h.REGIME_HISTORY_PATH, h.APP_DIR = old_history_path, old_regime_path, old_app_dir
           assert h.TOKENS["WPLS"].lower() == "0xa1077a294dde1b09bb078844df40758a5d0f9a27"
           assert h.TP_ADAPTIVE_FLOOR_BPS == 10200
           assert h.TP_ADAPTIVE_MID_BPS == 10300
@@ -448,6 +468,19 @@ jobs:
               "turnover":__import__("decimal").Decimal("5")/__import__("decimal").Decimal("41481")}
           assert diag.market_pool_eligible(low_turnover) is False
           assert diag.no_trade_reasons["LEND:TURNOVER_BELOW_MIN"] == 1
+          diag.market_regime = {"mode":"LOW_VOLUME","updatedAt":time.time(),"sampleCount":25}
+          low_good = {"target":"PCOCK","liquidity":__import__("decimal").Decimal("20000"),
+              "volume5m":__import__("decimal").Decimal("50"),"txns":3,"buys":2,
+              "pressure":__import__("decimal").Decimal("0.67"),
+              "turnover":__import__("decimal").Decimal("0.0025")}
+          assert diag.market_pool_eligible(low_good) is True
+          low_sell_only = dict(low_good, buys=0, sells=3, pressure=__import__("decimal").Decimal("0"))
+          assert diag.market_pool_eligible(low_sell_only) is False
+          assert diag.no_trade_reasons["PCOCK:LOW_VOLUME_NO_BUY_FLOW"] == 1
+          assert diag.no_trade_reasons["PCOCK:LOW_VOLUME_SELL_PRESSURE"] == 1
+          low_tiny_volume = dict(low_good, volume5m=__import__("decimal").Decimal("9"))
+          assert diag.market_pool_eligible(low_tiny_volume) is False
+          assert diag.no_trade_reasons["PCOCK:LOW_VOLUME_BELOW_ABSOLUTE_FLOOR"] == 1
           diag.record_route_rejection("HEX","WPLS","0xpool",RuntimeError("Pool factory mismatch."))
           diag.record_route_rejection("HEX","WPLS","0xpool",RuntimeError("Pool factory mismatch."))
           assert diag.no_trade_reasons["HEX:POOL_FACTORY_MISMATCH"] == 2
