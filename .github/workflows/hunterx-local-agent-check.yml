@@ -43,7 +43,7 @@ jobs:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
           for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"',
-            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'HUNTER_X_BUILD_VERSION="2.1.0"', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.1.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'HUNTER_X_BUILD_VERSION="2.1.1"', 'PULSEX_V1='+ 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.1.1', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -116,7 +116,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v2.1.0"));
+            assert(report.includes("HUNTER X CHAT REPORT v2.1.1"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -162,7 +162,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v2.1.0"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v2.1.1"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -240,11 +240,15 @@ jobs:
           assert h.TRAIL_GIVEBACK_BPS == 100
           assert h.TRAIL_LOCK_PROFIT_BPS == 150
           assert h.PULSEX_V2_ROUTER.lower() == "0x165c3410fc91ef562c50559f7d2289febed552d9"
+          assert h.PULSEX_V1_ROUTER.lower() == "0x98bf93ebf5c380c0e6ae8e192a7e2ae08edacc02"
+          assert h.PULSEX_V1_FACTORY.lower() == "0x1715a3e4a142d8b698131108995174f37aeba10d"
+          assert callable(getattr(h.Engine, "verify_pulsex_v1_deployment", None))
+          assert callable(getattr(h.Engine, "simulate_pulsex_v1_output", None))
           assert h.PULSEX_V2_FACTORY.lower() == "0x29ea7545def87022badc76323f373ea1e707c523"
           assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
           assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
           assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
-          assert h.AGENT_VERSION == "2.1.0"
+          assert h.AGENT_VERSION == "2.1.1"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "quote_inventory_balance", None))
