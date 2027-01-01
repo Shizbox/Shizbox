@@ -1401,7 +1401,9 @@ class Engine:
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote":units(slip_net,self.decimals_for(quote_asset)),
    "estimated_exit_gas_quote":units(int(exit_gas["quote_raw"]),self.decimals_for(quote_asset)) if exit_gas else "unavailable",
+   "estimated_exit_gas_quote_raw":str(int(exit_gas["quote_raw"])) if exit_gas else "0",
    "exit_prep_gas_quote":units(int(prep_gas_quote),self.decimals_for(quote_asset)) if prep_gas_quote is not None else "unavailable",
+   "exit_prep_gas_quote_raw":str(int(prep_gas_quote or 0)) if prep_gas_quote is not None else "0",
    "entry_gas_quote":units(int(entry_gas_quote),self.decimals_for(quote_asset)) if entry_gas_quote is not None else "unavailable",
    "net_after_gas_quote":units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
    "required_quote":units(threshold,self.decimals_for(quote_asset)),
@@ -1475,58 +1477,62 @@ class Engine:
    " · realized net after converted PLS gas "+(units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
    " · next sequential ticket "+str((self.low_volume_round_trips%5)+1)+"/5.","good")
  def cashout(self):
-  # Manual full-position sale bypasses take-profit, but uses a verified best-quote route and strict slippage floor.
   with self.lock:
-   if self.tx_outcome_uncertain:
-    raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
-   if self.busy:
-    raise RuntimeError("Trading cycle is currently busy. Wait for it to finish, then retry Cash out.")
-   if not self.position:
-    raise RuntimeError("There is no tracked open position to cash out.")
-   self.armed=False
-   self.stop_event.set()
-   self.busy=True
-   p=dict(self.position)
+   if self.tx_outcome_uncertain: raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
+   if self.busy: raise RuntimeError("Trading cycle is currently busy. Retry Cash out when it finishes.")
+   if not self.position: raise RuntimeError("There is no tracked open position to cash out.")
+   self.armed=False; self.stop_event.set(); self.busy=True; p=dict(self.position)
   try:
-   if not self.verify_deployments():
-    raise RuntimeError("Cash out blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
+   if not self.verify_deployments(): raise RuntimeError("Cash out blocked: Liberty V3 router / Quoter verification failed: "+self.router_error)
    self.chain_check()
-   target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
-   if self.balance(target)<amount:
-    raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
+   target=p["target"]; quote_asset=p.get("quote_asset","PCOCK")
+   amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
+   if self.balance(target)<amount: raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
    exit_route,initial_quote,route_name=self.best_exit_route(target,amount,p)
-   self.log("MANUAL CASH OUT requested · "+target+" full position · best route "+route_name+" · initial quote "+units(initial_quote,self.decimals_for("PCOCK"))+" PCOCK · "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"% maximum quote slippage · autopilot paused.","warn")
+   self.log("MANUAL CASH OUT · "+target+" · receive asset "+quote_asset+
+    " · initial quote "+units(initial_quote,self.decimals_for(quote_asset))+" "+quote_asset+
+    " · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot paused.","warn")
+   self.operation_gas_cost_pls_raw=0
+   self.exit_approval_gas_pls_raw=0
    self.approve_exact(target,amount)
+   exit_approval_gas=int(self.operation_gas_cost_pls_raw)
    exit_route,fresh_quote,route_name=self.best_exit_route(target,amount,p)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
    if min_out<=0: raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
-   before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
-   tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT full "+target+" via best "+route_name)
-   received=self.balance("PCOCK")-before_pcock
-   sold=before_target-self.balance(target)
+   before_quote=self.balance(quote_asset); before_target=self.balance(target)
+   tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT "+target+" → "+quote_asset+" via "+route_name)
+   received=self.balance(quote_asset)-before_quote; sold=before_target-self.balance(target)
+   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
+   actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
+   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(p.get("entry_gas_pls_raw","0") or 0))
    if received<min_out or sold<amount:
-    raise RuntimeError("Cash-out transaction confirmed but output / full quantity could not be verified; position retained for reconciliation.")
-   profit=received-cost
-   self.last_trade={"side":"CASH_OUT","target":target,"tx":tx,
-    "realized_pcock_profit":units(profit,self.decimals_for("PCOCK")),
-    "received_pcock":units(received,self.decimals_for("PCOCK")),"route":exit_route}
+    raise RuntimeError("Cash-out transaction confirmed but quote output / full quantity could not be verified; position retained for reconciliation.")
+   gross_profit=received-cost
+   net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
+    if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
+   self.last_trade={"side":"CASH_OUT","target":target,"quote_asset":quote_asset,"tx":tx,
+    "received_quote":units(received,self.decimals_for(quote_asset)),
+    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
+    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
+    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
+    "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route}
    with self.lock:
-    self.position=None
-    self.save_position()
-    self.last_trade_at=time.time()
-    self.exit_status={"target":target,"quoted_pcock":units(fresh_quote,self.decimals_for("PCOCK")),
-     "slippage_adjusted_pcock":units(min_out,self.decimals_for("PCOCK")),
-     "required_pcock":"manual cash out","estimated_profit_pcock":units(profit,self.decimals_for("PCOCK")),
-     "estimated_net_pct":format((Decimal(received)/Decimal(cost)-Decimal(1))*Decimal(100),".3f"),
-     "eligible":True,"manual":True,"updatedAt":time.time(),"route":exit_route,"routeName":route_name}
-   self.log("MANUAL CASH OUT confirmed · sold full "+target+" via best "+route_name+" · received "+units(received,self.decimals_for("PCOCK"))+
-    " PCOCK · realized "+units(profit,self.decimals_for("PCOCK"))+
-    " PCOCK before PLS gas · autopilot remains OFF.","good")
+    self.position=None; self.save_position(); self.last_trade_at=time.time()
+    self.exit_status={"target":target,"quote_asset":quote_asset,
+     "quoted_quote":units(fresh_quote,self.decimals_for(quote_asset)),
+     "slippage_adjusted_quote":units(min_out,self.decimals_for(quote_asset)),
+     "estimated_profit_quote":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
+     "estimated_net_pct":format((Decimal(net_profit)/Decimal(cost)*100),".3f") if net_profit is not None else "unavailable",
+     "gas_conversion_ready":net_profit is not None,"eligible":True,"manual":True,
+     "updatedAt":time.time(),"route":exit_route,"route_name":route_name}
+   self.log("MANUAL CASH OUT confirmed · "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
+    " · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
+    " · realized net after converted PLS gas "+(units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
+    " · autopilot remains OFF.","good")
    return tx
   finally:
    with self.lock:
-    self.busy=False
-    self.last_update=time.time()
+    self.busy=False; self.last_update=time.time()
  def reconcile_partial_sale(self):
   """Reconcile a user-confirmed partial disposal against the current on-chain balance."""
   with self.lock:
