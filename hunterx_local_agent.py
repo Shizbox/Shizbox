@@ -62,12 +62,15 @@ LOW_VOLUME_MODE_MAX_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_MAX_TURNOVER_PCT=Decimal("0.05")
 LOW_VOLUME_MODE_NORMAL_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_NORMAL_TURNOVER_PCT=Decimal("0.05")
-LOW_VOLUME_TARGET_WEAK_BPS=10050
-LOW_VOLUME_TARGET_STRONG_BPS=10100
+LOW_VOLUME_TARGET_WEAK_BPS=10100
+LOW_VOLUME_TARGET_STRONG_BPS=10150
 LOW_VOLUME_MAX_FLAT_ROUNDTRIP_LOSS_BPS=100
 NORMAL_MAX_FLAT_ROUNDTRIP_LOSS_BPS=250
-TP_ADAPTIVE_FLOOR_BPS=10200
-TP_ADAPTIVE_MID_BPS=10300
+TP_ADAPTIVE_FLOOR_BPS=10150
+TP_ADAPTIVE_MID_BPS=10250
+TRAIL_START_PROFIT_BPS=300
+TRAIL_GIVEBACK_BPS=100
+TRAIL_LOCK_PROFIT_BPS=150
 ADAPTIVE_MARKET_CACHE_SECONDS=15
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
@@ -78,11 +81,11 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=2
+SETTINGS_SCHEMA_VERSION=3
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 RECOVERY_PROFIT_BPS=10050
-TP_BPS=10500
+TP_BPS=10300
 TP_MIN_BPS=10050
 TP_MAX_BPS=11500
 TP_STEP_BPS=50
@@ -333,6 +336,8 @@ class Engine:
   self.market_board=[]
   self.market_board_at=0
   self.busy_reason=None
+  self.cashout_requested=False
+  self.cashout_thread=None
   self.market_scan_active=False
   self.market_scan_started_at=0
   self.market_scan_completed_at=0
@@ -605,31 +610,38 @@ class Engine:
    if not isinstance(data,dict): return
    try: schema=int(data.get("schema_version",0))
    except (TypeError,ValueError): schema=0
+   migrated=False;tp_migrated=False
    value=data.get("take_profit_bps",TP_BPS)
-   if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0: self.take_profit_bps=value
-   slip=data.get("slippage_bps",SLIPPAGE_BPS); migrated=False
+   if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
+    # The user explicitly requested a more aggressive profit ceiling. Upgrade
+    # legacy +0.50%/+1.00% ceilings to +3.00%; keep higher custom ceilings.
+    if schema<SETTINGS_SCHEMA_VERSION and value<=10100:
+     self.take_profit_bps=TP_BPS;tp_migrated=True;migrated=True
+    else:self.take_profit_bps=value
+   slip=data.get("slippage_bps",SLIPPAGE_BPS)
    if isinstance(slip,int) and not isinstance(slip,bool) and SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS:
-    if schema<SETTINGS_SCHEMA_VERSION and slip==9: self.slippage_bps=SLIPPAGE_BPS; migrated=True
-    else: self.slippage_bps=slip
+    if schema<SETTINGS_SCHEMA_VERSION and slip==9:self.slippage_bps=SLIPPAGE_BPS;migrated=True
+    else:self.slippage_bps=slip
    entry=data.get("entry_pct",ENTRY_PCT)
-   if isinstance(entry,int) and not isinstance(entry,bool) and 1<=entry<=90: self.entry_pct=entry
+   if isinstance(entry,int) and not isinstance(entry,bool) and 1<=entry<=90:self.entry_pct=entry
    deployment=data.get("max_deployment_pct",self.entry_pct)
-   if isinstance(deployment,int) and not isinstance(deployment,bool) and self.entry_pct<=deployment<=90: self.max_deployment_pct=deployment
+   if isinstance(deployment,int) and not isinstance(deployment,bool) and self.entry_pct<=deployment<=90:self.max_deployment_pct=deployment
    try:
     liq=Decimal(str(data.get("min_liquidity_usd",MIN_LIQ)))
-    if liq.is_finite() and Decimal("1000")<=liq<=Decimal("10000000"): self.min_liquidity_usd=liq
-   except Exception: pass
+    if liq.is_finite() and Decimal("1000")<=liq<=Decimal("10000000"):self.min_liquidity_usd=liq
+   except Exception:pass
    try:
     turnover=Decimal(str(data.get("min_5m_turnover_pct",MIN_TURNOVER_PCT)))
-    if turnover.is_finite() and Decimal("0")<=turnover<=Decimal("25"): self.min_5m_turnover_pct=turnover
-   except Exception: pass
+    if turnover.is_finite() and Decimal("0")<=turnover<=Decimal("25"):self.min_5m_turnover_pct=turnover
+   except Exception:pass
    try:
     score=Decimal(str(data.get("min_score",MIN_SCORE)))
-    if score.is_finite() and Decimal("40")<=score<=Decimal("95"): self.min_score=score
-   except Exception: pass
+    if score.is_finite() and Decimal("40")<=score<=Decimal("95"):self.min_score=score
+   except Exception:pass
    if migrated:
     self.persist_settings()
-    self.log("Legacy slippage setting migrated from 0.09% to the requested 0.04%; saved settings upgraded safely.","warn")
+    if tp_migrated:self.log("Legacy take-profit ceiling raised to +3.00% per the aggressive profit-chasing update; higher custom ceilings retained.","warn")
+    if slip==9:self.log("Legacy slippage setting migrated to the requested 0.04%; saved settings upgraded safely.","warn")
   except Exception as exc:
    self.log("Saved settings could not be read; using default trade controls: "+str(exc)[:100],"warn")
  def set_take_profit_bps(self,value):
@@ -1427,6 +1439,8 @@ class Engine:
    if self.armed:return
    if self.busy:
     raise RuntimeError("Cannot arm while a quote, route scan or transaction is in progress.")
+   if self.cashout_requested:
+    raise RuntimeError("Cannot arm while a requested Cash Out is queued.")
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
    self.busy=True;self.busy_reason="ARM_PREFLIGHT"
@@ -1471,6 +1485,8 @@ class Engine:
    if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
    if self.position:
     self.manage_exit()
+    # A queued manual Cash Out takes priority over non-essential market refresh work.
+    if self.cashout_requested:return
     # Keep all five quote-aware trade routes fresh while a position is open.
     try: self.markets()
     except Exception as exc: self.log("Background market-board refresh skipped · "+str(exc)[:120],"warn")
@@ -1537,6 +1553,7 @@ class Engine:
   target=str(target or "").upper()
   if target not in TRADE_TARGETS:raise RuntimeError("Force Buy target must be PCOCK, PNS, DEX, LEND or HEX.")
   with self.lock:
+   if self.cashout_requested:raise RuntimeError("Force Buy blocked: a manual Cash Out is queued.")
    if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
    if self.busy:raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
    if self.position:raise RuntimeError("Force Buy blocked: a tracked position is already open.")
@@ -1718,41 +1735,52 @@ class Engine:
   now=time.time()
   cached=self.adaptive_market_cache
   if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
-   return int(cached.get("bps",TP_ADAPTIVE_FLOOR_BPS)),cached.get("reason","Cached live market metrics.")
-  reason=""; market=None
+   return int(cached.get("bps",self.take_profit_bps)),cached.get("reason","Cached live exit-market metrics.")
+  market=None;reason=""
   try:
    position=self.position or {}
    saved_route=self.route_for_position(position) if position else None
    saved_target_pool=(saved_route.get("pairs") or [None])[-1] if saved_route else None
    rows=self.pair_rows(target)
-   eligible=[m for m in rows if self.market_pool_eligible(m)]
-   market=next((m for m in eligible if saved_target_pool and m["pairAddress"].lower()==str(saved_target_pool).lower()),None)
-   if market is None and eligible: market=max(eligible,key=lambda m:(m["volume5m"],m["liquidity"]))
-  except Exception as exc: reason="Market feed unavailable; conservative minimum target used: "+str(exc)[:100]
+   # Exit analysis must not inherit entry buy-flow / turnover gates. A liquid
+   # sell-only pool is still valid evidence about the market we're trying to exit.
+   exit_rows=[m for m in rows if m.get("liquidity",Decimal("0"))>=self.min_liquidity_usd and
+    Decimal(str(m.get("priceUsd") or "0"))>0]
+   market=next((m for m in exit_rows if saved_target_pool and
+    m["pairAddress"].lower()==str(saved_target_pool).lower()),None)
+   if market is None and exit_rows:
+    market=max(exit_rows,key=lambda m:(m.get("volume5m",Decimal("0")),m.get("liquidity",Decimal("0")),
+     m.get("txns",0),m.get("pressure",Decimal("0.5"))))
+  except Exception as exc:
+   reason="Exit market feed unavailable; retaining configured profit ceiling: "+str(exc)[:90]
   if market:
-   turnover_pct=float(market["turnover"]*100)
+   turnover_pct=max(0.0,float(market["turnover"]*100))
    volume_strength=max(0.0,min(1.0,turnover_pct/0.50))
-   trend_strength=max(0.0,min(1.0,max(0.0,float(market["r1"] or 0))*0.18+
-    max(0.0,float(market["r5"] or 0))*0.045))
-   pressure=float(market["pressure"])
-   score=volume_strength*0.60+trend_strength*0.25+pressure*0.15
-   rising=(market["r1"] is not None and market["r1"]>0) and (market["r5"] is not None and market["r5"]>0)
-   some_up=(market["r1"] is not None and market["r1"]>0) or (market["r5"] is not None and market["r5"]>0)
+   r1=float(market.get("r1") or 0);r5=float(market.get("r5") or 0)
+   r15=float(market.get("r15") or 0);accel=float(market.get("acceleration") or 0)
+   trend_strength=max(0.0,min(1.0,max(0.0,r1)*0.18+max(0.0,r5)*0.045+
+    max(0.0,r15)*0.012+max(0.0,accel)*0.08))
+   pressure=float(market.get("pressure",Decimal("0.5")))
+   score=volume_strength*0.55+trend_strength*0.30+max(0.0,min(1.0,pressure))*0.15
+   rising=(r1>0 and r5>0) or (r5>0 and r15>0)
+   some_up=r1>0 or r5>0 or r15>0
    if self.market_regime.get("mode")=="LOW_VOLUME":
-    bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.72 and rising and pressure>=0.60 else LOW_VOLUME_TARGET_WEAK_BPS
-    band="LOW-VOLUME HIGH-CONVICTION · +1.00%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE TARGET · +0.50%"
-   elif score>=0.72 and rising and pressure>=0.60:
-    bps=self.take_profit_bps; band="STRONG FLOW · configured goal retained"
-   elif score>=0.55 and some_up:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS); band="BUILDING FLOW · +3.00% efficiency target"
+    bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.68 and rising and pressure>=0.55 else LOW_VOLUME_TARGET_WEAK_BPS
+    band="LOW-VOLUME FLOW CHASE · +1.50%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE · +1.00%"
+   elif score>=0.68 and rising and pressure>=0.52:
+    bps=self.take_profit_bps;band="STRONG FLOW · full configured ceiling"
+   elif score>=0.42 and some_up:
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS);band="BUILDING FLOW · +2.50% target"
    else:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS); band="WEAK/MIXED FLOW · +2.00% efficiency target"
-   reason=(band+" · score "+format(score*100,".1f")+
-    "/100 · 5m turnover "+format(turnover_pct,".3f")+"% · 1m "+str(market["r1"])+
-    "% · 5m "+str(market["r5"])+"% · buy pressure "+format(pressure*100,".1f")+"%.")
-  else:
-   bps=LOW_VOLUME_TARGET_WEAK_BPS if self.market_regime.get("mode")=="LOW_VOLUME" else min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS)
-   if not reason: reason="No fresh eligible pool metrics; conservative minimum target used."
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS);band="MIXED FLOW · +1.50% target"
+   reason=(band+" · score "+format(score*100,".1f")+"/100 · 5m turnover "+
+    format(turnover_pct,".3f")+"% · 1m "+str(market.get("r1"))+"% · 5m "+
+    str(market.get("r5"))+"% · 15m "+str(market.get("r15"))+
+    "% · buy pressure "+format(pressure*100,".1f")+"% · pool "+str(market.get("pairAddress",""))[:12]+".")
+  elif not reason:
+   # Missing activity data is not a signal to silently lower the user's target.
+   bps=self.take_profit_bps
+   reason="No qualifying depth row; keeping the configured profit ceiling until fresh exit-market data returns."
   active=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
   with self.lock:
    self.active_take_profit_bps=active
@@ -1795,11 +1823,10 @@ class Engine:
   slip_net=int(quote)*(10000-self.slippage_bps)//10000
   amount=int(position.get("amount_raw",0))
   entry_gas_quote=self.ensure_entry_gas_basis(position)
-  try: approval_gas=self.approval_gas_estimate(target,amount,getattr(self,"current_exit_spender",ROUTER))
-  except Exception: approval_gas=0
-  try:
-   prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
-  except Exception: prep_gas_quote=None
+  try:approval_gas=self.approval_gas_estimate(target,amount,getattr(self,"current_exit_spender",ROUTER))
+  except Exception:approval_gas=0
+  try:prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
+  except Exception:prep_gas_quote=None
   exit_gas=self.gas_cost_in_quote(quote_asset,int(self.current_exit_gas_estimate)+int(approval_gas))
   gas_ready=bool(exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None and prep_gas_quote is not None)
   estimated_exit_cost=(int(exit_gas["quote_raw"])+int(prep_gas_quote or 0)) if gas_ready else 0
@@ -1807,19 +1834,36 @@ class Engine:
   economic_cost=int(cost)+int(entry_gas_quote or 0)
   opened_at=position.get("opened_at") if position.get("target")==target else None
   recovery_mode=bool(position.get("hold_recovery_mode"))
-  try: age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
-  except (TypeError,ValueError,OverflowError): age=None
+  try:age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
+  except (TypeError,ValueError,OverflowError):age=None
   if age is not None and age>=HOLD_MAX_SECONDS and net_after_exit_gas<economic_cost and position and not recovery_mode:
    with self.lock:
     if self.position and self.position.get("target")==target:
-     self.position["hold_recovery_mode"]=True; self.save_position()
+     self.position["hold_recovery_mode"]=True;self.save_position()
      recovery_mode=True
      self.log("MAX HOLD 30 MIN reached underwater after estimated gas · recovery mode latched.","warn")
   active_target,adaptive_reason=self.adaptive_exit_target(target)
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode)
+  trailing_triggered=False;peak_net=0;peak_return_bps=0;trailing_floor=economic_cost*(10000+TRAIL_LOCK_PROFIT_BPS)//10000
+  if gas_ready and economic_cost>0 and position:
+   previous_peak=max(economic_cost,int(position.get("peak_net_quote_raw") or economic_cost))
+   peak_net=max(previous_peak,net_after_exit_gas)
+   peak_return_bps=max(0,peak_net*10000//economic_cost-10000)
+   if peak_net>previous_peak:
+    with self.lock:
+     if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
+      self.position["peak_net_quote_raw"]=str(peak_net)
+      self.position["peak_net_quote_at"]=int(time.time())
+      self.save_position()
+   pullback_floor=peak_net*(10000-TRAIL_GIVEBACK_BPS)//10000
+   trailing_triggered=(peak_return_bps>=TRAIL_START_PROFIT_BPS and
+    net_after_exit_gas<=pullback_floor and net_after_exit_gas>=trailing_floor)
+   if trailing_triggered:
+    threshold=trailing_floor
+    exit_reason="TRAILING_PROFIT_LOCK_AFTER_3PCT_PEAK"
   pct=(Decimal(net_after_exit_gas)/Decimal(economic_cost)-Decimal(1))*Decimal(100) if gas_ready and economic_cost>0 else Decimal(0)
-  eligible=bool(gas_ready and net_after_exit_gas>=threshold)
+  eligible=bool(gas_ready and (net_after_exit_gas>=threshold or trailing_triggered))
   profit=net_after_exit_gas-economic_cost if gas_ready else None
   self.exit_status={"target":target,"quote_asset":quote_asset,
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
@@ -1838,6 +1882,10 @@ class Engine:
    "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
    "recovery_mode":recovery_mode,"active_take_profit_bps":active_target,
    "adaptive_target_reason":adaptive_reason,
+   "peak_net_after_gas_quote":units(peak_net,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
+   "peak_net_return_bps":peak_return_bps if gas_ready else None,
+   "trailing_profit_triggered":trailing_triggered,
+   "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,
    "quote_type":"slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost",
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
@@ -1847,13 +1895,16 @@ class Engine:
     "estimated_profit_pcock":self.exit_status["estimated_profit_quote"]})
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
-   state_msg=("EXIT THRESHOLD MET" if eligible else
+   state_msg=("TRAILING PROFIT LOCK" if trailing_triggered else
+    "EXIT THRESHOLD MET" if eligible else
     "waiting for "+exit_reason if gas_ready else "blocked · quote conversion for gas unavailable")
    self.log("EXIT CHECK "+target+" · quote "+quote_asset+" · net after gas "+
     (units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable")+
     " / floor "+units(threshold,self.decimals_for(quote_asset))+" "+quote_asset+
     " · "+(format(pct,"+.2f")+"%" if gas_ready else "n/a")+
-    " · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+"% · "+state_msg,
+    " · adaptive goal "+format(Decimal(active_target-10000)/Decimal(100),".2f")+
+    "% · peak +"+format(Decimal(peak_return_bps)/Decimal(100),".2f")+
+    "% · "+adaptive_reason[:90]+" · "+state_msg,
     "good" if eligible else "info")
   return net_after_exit_gas,threshold
  def manage_exit(self):
@@ -1879,6 +1930,7 @@ class Engine:
   min_out=int(threshold)+exit_gas_quote+prep_gas_quote
   if min_out<=0:raise RuntimeError("Exit minimum output could not be calculated safely.")
   native_output=fresh_route.get("kind")=="umbra" and fresh_route["tokens"][-1]=="PLS"
+  if not self.armed or self.cashout_requested:return
   tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")))
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
   received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
@@ -1905,17 +1957,70 @@ class Engine:
    (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
    " · next sequential ticket "+str((self.low_volume_round_trips%5)+1)+"/5.","good")
  def cashout(self):
+  queued=False;p=None;worker=None
   with self.lock:
-   if self.tx_outcome_uncertain:raise RuntimeError("Cash out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
-   if self.busy:raise RuntimeError("Trading cycle is currently busy. Retry Cash out when it finishes.")
+   if self.tx_outcome_uncertain:
+    raise RuntimeError("Cash Out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
    if not self.position:raise RuntimeError("There is no tracked open position to cash out.")
-   self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT";p=dict(self.position)
+   if self.busy:
+    if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE"):
+     raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current operation")+
+      ". Wait for the transaction/operation to finish; no replacement transaction was submitted.")
+    if not self.cashout_requested:
+     self.cashout_requested=True
+     self.armed=False;self.stop_event.set()
+     self.log("MANUAL CASH OUT QUEUED · autopilot stopped; waiting for the current read/quote cycle to release the signer. No sell has been broadcast yet.","warn")
+     worker=threading.Thread(target=self._cashout_when_idle,name="HUNTERX-manual-cashout",daemon=True)
+     self.cashout_thread=worker;queued=True
+    else:queued=True
+   else:
+    self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT";p=dict(self.position)
+  if queued:
+   if worker:worker.start()
+   return {"queued":True,"message":"Cash Out queued. The signer will sell after the current safe read/quote cycle finishes."}
+  tx=self._cashout_execute(p)
+  return {"queued":False,"tx":tx}
+
+ def _cashout_when_idle(self):
+  deadline=time.monotonic()+180
+  position=None
+  while time.monotonic()<deadline:
+   with self.lock:
+    if not self.cashout_requested:return
+    if self.tx_outcome_uncertain:
+     self.cashout_requested=False
+     self.last_error=("Queued Cash Out cancelled: transaction status became uncertain; reconcile "+
+      str(self.pending_tx_hash)+" before retrying.")[:220]
+     self.log(self.last_error,"bad")
+     return
+    if not self.position:
+     self.cashout_requested=False
+     self.log("Queued Cash Out cancelled: the tracked position was already closed by the current cycle.","warn")
+     return
+    if not self.busy:
+     self.cashout_requested=False
+     self.busy=True;self.busy_reason="CASH_OUT"
+     position=dict(self.position)
+     break
+   time.sleep(0.1)
+  if position is None:
+   with self.lock:
+    self.cashout_requested=False
+    self.last_error="Queued Cash Out expired after 180 seconds because the current signer operation did not release."
+    self.log(self.last_error,"bad")
+   return
+  try:self._cashout_execute(position)
+  except Exception as exc:
+   with self.lock:self.last_error=("Queued Cash Out failed: "+str(exc))[:220]
+   self.log(self.last_error,"bad")
+
+ def _cashout_execute(self,p):
   try:
    liberty_ok=self.verify_deployments();umbra_ok=self.verify_umbra_deployment()
-   if not (liberty_ok or umbra_ok):raise RuntimeError("Cash out blocked: no verified direct or Umbra router is available.")
+   if not (liberty_ok or umbra_ok):raise RuntimeError("Cash Out blocked: no verified direct or Umbra router is available.")
    self.chain_check();target=p["target"];quote_asset=p.get("quote_asset","PCOCK")
    amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
-   if self.balance(target)<amount:raise RuntimeError("Cash out blocked: tracked target balance is below the saved position.")
+   if self.balance(target)<amount:raise RuntimeError("Cash Out blocked: tracked target balance is below the saved position.")
    exit_route,initial_quote,route_name=self.best_exit_route(target,amount,p)
    before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
    self.log("MANUAL CASH OUT · "+target+" · return accounting "+quote_asset+
@@ -1927,7 +2032,7 @@ class Engine:
    if self.current_exit_spender.lower()!=approved_spender.lower():
     self.approve_exact(target,amount,self.current_exit_spender)
    min_out=fresh_quote*(10000-self.slippage_bps)//10000
-   if min_out<=0:raise RuntimeError("Cash out blocked: slippage-adjusted minimum output is zero.")
+   if min_out<=0:raise RuntimeError("Cash Out blocked: slippage-adjusted minimum output is zero.")
    native_output=exit_route.get("kind")=="umbra" and exit_route["tokens"][-1]=="PLS"
    if native_output and self.pls()<int(GAS_RESERVE*(Decimal(10)**18)):
     raise RuntimeError("Native PLS cash out blocked: protected reserve check failed.")
@@ -1939,7 +2044,7 @@ class Engine:
    actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
    entry_gas_quote=self.ensure_entry_gas_basis(p)
    if received<min_out or sold<amount:
-    raise RuntimeError("Cash-out transaction confirmed but quote output / full quantity could not be verified; position retained for reconciliation.")
+    raise RuntimeError("Cash Out transaction confirmed but quote output / full quantity could not be verified; position retained for reconciliation.")
    gross_profit=received-cost
    net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
     if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
@@ -1967,7 +2072,9 @@ class Engine:
     " · autopilot remains OFF.","good")
    return tx
   finally:
-   with self.lock:self.busy=False;self.busy_reason=None;self.last_update=time.time()
+   with self.lock:
+    self.busy=False;self.busy_reason=None;self.cashout_requested=False;self.last_update=time.time()
+
  def reconcile_partial_sale(self):
   """Reconcile only a user-confirmed partial disposal; sale proceeds remain unknown."""
   with self.lock:
@@ -2061,6 +2168,7 @@ class Engine:
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
+    "cashoutRequested":self.cashout_requested,
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
     "marketScanError":self.market_scan_error,"marketFeedDurationMs":self.market_feed_duration_ms,
@@ -2119,7 +2227,9 @@ def main():
     payload=json.loads(raw.decode("utf-8")) if raw else {}
     if not isinstance(payload,dict): raise RuntimeError("Request body must be a JSON object.")
     if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
-    elif self.path=="/api/cashout": engine.cashout(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/cashout":
+     cashout_result=engine.cashout()
+     self.json(200,{"ok":True,**cashout_result,"status":engine.snapshot()})
     elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/profile": engine.set_profile(payload); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
