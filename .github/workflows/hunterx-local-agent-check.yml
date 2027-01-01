@@ -88,6 +88,7 @@ jobs:
               autoEligible: true, liquidity: "130187", volume5m: "559", r1: 0.07, r5: 2.1,
               rankScore: "0.657", pairAddress: "0x55ad0000000000000000000000000000000080ce" }],
             pendingTxHash: null, txOutcomeUncertain: false, positionError: null,
+            busyReason: "ROUTE_SCAN", marketScanActive: true, marketScanDurationMs: 14500, marketScanError: null,
             valuationError: "Runtime transport error", activity: [{ at: Date.now(), kind: "good", msg: "Compact HUNTER X report text preserved" }]
           };
           const profile = { entryPct: 90, maxExposurePct: 90, minLiquidity: 1500,
