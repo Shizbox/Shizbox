@@ -87,6 +87,28 @@ class ProfitChasingControlsTests(unittest.TestCase):
         # A weak-flow +1.00% adaptive base is never allowed to decay below +0.50%.
         self.assertEqual(taper_take_profit_for_hold(10100, 900), (10050, "TAPER_15_TO_30M"))
 
+    def test_cached_market_signal_still_recomputes_age_taper(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {"target": "PNS", "opened_at": time.time() - 750}
+        engine.take_profit_bps = TP_BPS
+        engine.active_take_profit_bps = TP_BPS
+        engine.adaptive_target_reason = ""
+        engine.time_taper_status = {}
+        engine.adaptive_market_cache = {
+            "at": time.time() - 1,
+            "target": "PNS",
+            "base_bps": TP_BPS,
+            "bps": TP_BPS,
+            "market_reason": "STRONG FLOW",
+            "reason": "STRONG FLOW",
+        }
+        active, reason = Engine.adaptive_exit_target(engine, "PNS")
+        self.assertEqual(active, 10225)
+        self.assertEqual(engine.active_take_profit_bps, 10225)
+        self.assertEqual(engine.time_taper_status["stage"], "TAPER_10_TO_15M")
+        self.assertIn("active +2.25%", reason)
+
     def test_legacy_one_percent_ceiling_is_upgraded_but_higher_custom_goal_is_preserved(self):
         old_app_dir, old_settings_path = agent_module.APP_DIR, agent_module.SETTINGS_PATH
         try:
