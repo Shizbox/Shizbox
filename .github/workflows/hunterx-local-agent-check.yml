@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - "hunterx_local_agent.py"
+      - "hunterx_multidex.py"
+      - "tests/**"
       - "HUNTER_X_LOCAL.html"
       - "requirements_hunterx.txt"
       - ".github/workflows/hunterx-local-agent-check.yml"
@@ -22,8 +24,10 @@ jobs:
           python-version: "3.11"
       - name: Install local agent dependencies
         run: python -m pip install -r requirements_hunterx.txt
-      - name: Compile local agent
-        run: python -m py_compile hunterx_local_agent.py
+      - name: Compile local agent and route helpers
+        run: python -m py_compile hunterx_local_agent.py hunterx_multidex.py
+      - name: Test route safety and five-cent selection
+        run: python -m unittest discover -s tests -v
       - name: Check dashboard JavaScript syntax
         run: |
           python - <<'PY'
@@ -34,7 +38,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.11.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.12.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -59,7 +63,9 @@ jobs:
           });
           const state = {
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
-            agentVersion: "1.10.0", localMode: true, routerVerified: { ok: true },
+            agentVersion: "1.12.0", localMode: true, routerVerified: { ok: true },
+            routeGraph: "UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT", routeToleranceUsd: "0.05",
+            libertyRouterVerified: true, umbraVerified: true, umbraApiStatus: "EXECUTE_SIM",
             autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com?apikey=DO_NOT_REPORT",
             rpcTelemetry: { updatedAt: Date.now(), headSkewBlocks: 1, sameHeightHashConflict: false,
               freshestHead: 123, providers: [{ name: "PublicNode", host: "pulsechain-rpc.publicnode.com",
@@ -113,7 +119,7 @@ jobs:
             assert(report.includes("RPC_TELEMETRY=updated="), "provider measurement time must be present");
             assert(report.includes("PublicNode@pulsechain-rpc.publicnode.com last=74ms p50=78 p95=96 head=123"), "RPC per-provider measurements must be present");
             assert(report.includes("multicall=NOT_IMPLEMENTED"), "unimplemented batching must not be implied");
-            assert(report.includes("routeGraph=LIBERTY_V3_ONLY"), "unimplemented multi-DEX graph must be explicit");
+            assert(report.includes("routeGraph=UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT toleranceUsd=0.05"), "multi-DEX route graph and five-cent tolerance must be explicit");
             assert(report.includes("=== END HUNTER X CHAT REPORT ==="), "report end marker must survive trimming");
             assert(report.includes("LAST_TRADE=CASH_OUT PNS"));
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
