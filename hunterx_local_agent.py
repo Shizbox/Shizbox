@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.1.0"
+AGENT_VERSION="2.1.1"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -2062,7 +2062,7 @@ class Engine:
    "peak_net_return_bps":peak_return_bps if gas_ready else None,
    "trailing_profit_triggered":trailing_triggered,
    "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,
-   "quote_type":("PulseX v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and (self.position or {}).get("exit_quote_kind")=="pulsex_v2" else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
+   "quote_type":("PulseX v1/v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and (self.position or {}).get("exit_quote_kind") in ("pulsex_v1","pulsex_v2") else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
    self.exit_status.update({"quoted_pcock":self.exit_status["quoted_quote"],
@@ -2466,7 +2466,7 @@ class Engine:
     "quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],"gasReserve":str(GAS_RESERVE),
     "routerVerified":bool(self.router_ok or self.umbra_ok or self.pulsex_v1_ok or self.pulsex_v2_ok),"routerError":self.router_error,
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
-    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT+PULSEX_V2_TAX_AWARE_EXIT","routeToleranceUsd":"0.05",
+    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT+PULSEX_V1_V2_TAX_AWARE_EXIT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
