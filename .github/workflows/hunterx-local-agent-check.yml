@@ -68,6 +68,7 @@ jobs:
             footerStatus: { textContent: "" }
           });
           const state = {
+            pairs: { PCOCK: [], PNS: [], DEX: [], LEND: [], HEX: [] },
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
             agentVersion: "1.12.0", localMode: true, routerVerified: { ok: true },
             routeGraph: "UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT", routeToleranceUsd: "0.05",
