@@ -2243,16 +2243,19 @@ function buildChatReport(s,profile,browserMarkets){
  const entryRoute=p&&p.route||{},entryTokens=Array.isArray(entryRoute.tokens)?entryRoute.tokens.join(">"):"n/a";
  const entryFees=Array.isArray(entryRoute.fees)?entryRoute.fees.join(","):(p&&p.fee!==undefined?String(p.fee):"n/a");
  const entryPools=Array.isArray(entryRoute.pairs)?entryRoute.pairs.join(","):(p&&p.pair||"n/a");
- const entryTx=p&&(p.entry_tx||p.entryTx)||"n/a";
- const entryRegime=field(p,"entryRegime","entry_regime")||"NOT_RECORDED";
- const entryPct=field(p,"entryPct","entry_pct")??"NOT_RECORDED";
- const entryGasQuoteRaw=field(p,"entryGasQuoteRaw","entry_gas_quote_raw");
- const entryGasPlsRaw=field(p,"entryGasPlsRaw","entry_gas_pls_raw");
- const entryGasBasis=field(p,"entryGasQuoteBasis","entry_gas_quote_basis")||"NOT_RECORDED";
- const entryTrigger=field(p,"entryTrigger","entry_trigger")||"NOT_RECORDED";
- const entryAutopilot=field(p,"entryAutopilotArmed","entry_autopilot_armed");
- const entryInventory=field(p,"entryQuoteInventoryRaw","entry_quote_inventory_raw");
- const entryMarket=field(p,"entryMarketSnapshot","entry_market_snapshot")||{};
+ const entryTx=(p&&(p.entry_tx||p.entryTx))||field(t,"entryTx","entry_tx")||"n/a";
+ const entryRegime=field(p,"entryRegime","entry_regime")??field(t,"entryRegime","entry_regime")??"NOT_RECORDED";
+ const entryPct=field(p,"entryPct","entry_pct")??field(t,"entryPct","entry_pct")??"NOT_RECORDED";
+ const entryGasQuoteRaw=field(p,"entryGasQuoteRaw","entry_gas_quote_raw")??field(t,"entryGasQuoteRaw","entry_gas_quote_raw");
+ const entryGasPlsRaw=field(p,"entryGasPlsRaw","entry_gas_pls_raw")??field(t,"entryGasPlsRaw","entry_gas_pls_raw");
+ const entryGasBasis=field(p,"entryGasQuoteBasis","entry_gas_quote_basis")??field(t,"entryGasQuoteBasis","entry_gas_quote_basis")??"NOT_RECORDED";
+ const entryTrigger=field(p,"entryTrigger","entry_trigger")??field(t,"entryTrigger","entry_trigger")??"NOT_RECORDED";
+ const entryAutopilot=field(p,"entryAutopilotArmed","entry_autopilot_armed")??field(t,"entryAutopilotArmed","entry_autopilot_armed");
+ const entryInventory=field(p,"entryQuoteInventoryRaw","entry_quote_inventory_raw")??field(t,"entryQuoteInventoryRaw","entry_quote_inventory_raw");
+ const entryAgentVersion=field(p,"entryAgentVersion","entry_agent_version")??field(t,"entryAgentVersion","entry_agent_version");
+ const entryAuditVersion=field(p,"entryAuditVersion","entry_audit_version")??field(t,"entryAuditVersion","entry_audit_version");
+ const entryMarket=field(p,"entryMarketSnapshot","entry_market_snapshot")||field(t,"entryMarketSnapshot","entry_market_snapshot")||{};
+ const entryRouteAudit=field(p,"entryRoute","entry_route")||p&&p.route||{};
  const operativeTargetBps=Number(x.operative_target_bps??(x.recovery_mode?10050:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:x.active_take_profit_bps??s.activeTakeProfitBps));
  const operativeExitMode=x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":x.exit_reason?"ADAPTIVE":"NONE");
  const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
@@ -2351,19 +2354,27 @@ function buildChatReport(s,profile,browserMarkets){
    " entryRegime="+clean(entryRegime,20)+" entryPct="+clean(entryPct,8)+
    " openedAt="+stamp(positionOpened)+" entryTx="+clean(entryTx,72)+
     " entryTrigger="+clean(entryTrigger,20)+" entryAutoArmed="+clean(entryAutopilot,8)+
-    " entryInventoryRaw="+clean(entryInventory,40)+" auditVersion="+clean(field(p,"entryAuditVersion","entry_audit_version"),8)+
-    " entryAgent="+clean(field(p,"entryAgentVersion","entry_agent_version"),12)+
+    " entryInventoryRaw="+clean(entryInventory,40)+" auditVersion="+clean(entryAuditVersion,8)+
+    " entryAgent="+clean(entryAgentVersion,12)+
     " entryGasPlsRaw="+clean(entryGasPlsRaw,40)+" entryGasQuoteRaw="+clean(entryGasQuoteRaw,40)+" entryGasBasis="+clean(entryGasBasis,50)+
     " flatRoundtripLossBps="+clean(field(p,"flatRoundtripLossBps","flat_roundtrip_loss_bps"),12)+
    " baselineTargetRaw="+clean(positionBaseline,48)+
    " route="+clean(entryTokens,45)+" fees="+clean(entryFees,35)+" pools="+clean(entryPools,150)+
    " mismatch="+!!s.positionBalanceMismatch+
    " balanceRaw="+clean(s.positionBalanceRaw,48)+" shortfall="+clean(s.positionShortfall,24)):"NONE"),
-  "ENTRY_MARKET="+(p?[clean(entryMarket.dexId,18)+" pool="+clean(entryMarket.pairAddress,44)+
+  "ENTRY_MARKET="+(Object.keys(entryMarket).length?[clean(entryMarket.dexId,18)+" pool="+clean(entryMarket.pairAddress,44)+
    " liq="+clean(entryMarket.liquidity,18)+" vol5="+clean(entryMarket.volume5m,18)+
    " tx="+clean(entryMarket.buys,6)+"/"+clean(entryMarket.sells,6)+
    " r1/r5/r15="+clean(entryMarket.r1,8)+"/"+clean(entryMarket.r5,8)+"/"+clean(entryMarket.r15,8)+
    " pressure="+clean(entryMarket.pressure,8)+" score="+clean(entryMarket.rankScore,8)+" signal="+clean(entryMarket.signal,10):"NOT_RECORDED"),
+  "LAST_TRADE_ENTRY_AUDIT="+(t.side?"regime="+clean(entryRegime,18)+" pct="+clean(entryPct,8)+
+   " trigger="+clean(entryTrigger,18)+" autoArmed="+clean(entryAutopilot,8)+
+   " agent="+clean(entryAgentVersion,12)+" auditVersion="+clean(entryAuditVersion,8)+
+   " inventoryRaw="+clean(entryInventory,40)+" entryTx="+clean(entryTx,72)+
+   " entryGasQuoteRaw="+clean(entryGasQuoteRaw,40)+" entryGasPlsRaw="+clean(entryGasPlsRaw,40)+
+   " gasBasis="+clean(entryGasBasis,45)+" roundTripLossBps="+clean(field(p,"flatRoundtripLossBps","flat_roundtrip_loss_bps")??field(t,"flatRoundtripLossBps","flat_roundtrip_loss_bps"),12)+
+   " entryRoute="+clean((entryRouteAudit.tokens||[]).join(">"),50)+
+   " entryPairs="+clean((entryRouteAudit.pairs||[]).join(","),100):"none"),
   "LAST_TRADE="+(t.side?clean(t.side,16)+" "+clean(t.target,8)+" quote="+clean(t.quote_asset,8)+
    " received="+clean(t.received_quote,28)+" gross="+clean(t.realized_quote_profit,28)+
    " net="+clean(t.realized_net_quote_profit,28)+" tx="+clean(t.tx,72):"NONE")+
@@ -2371,6 +2382,7 @@ function buildChatReport(s,profile,browserMarkets){
   "CASHOUT_RESULT="+(t.side==="CASH_OUT"?clean(t.target,8)+" received="+clean(t.received_quote,30)+
    " gross="+clean(t.realized_quote_profit,28)+" net="+clean(t.realized_net_quote_profit,28)+
    " settlement="+clean(t.settlement_asset,8)+" tx="+clean(t.tx,72):"none"),
+  "TRADE_AUDIT_HISTORY records="+clean(s.realizedTradeHistoryCount,8)+" lastSaved="+stamp(s.tradeHistorySavedAt),
 
   "EXIT_QUOTE="+(x.target&&!x.manual?clean(x.target,8)+" quote="+clean(x.quote_asset||quoteAsset,8)+
    " netAfterGas="+clean(x.net_after_gas_quote,34)+
