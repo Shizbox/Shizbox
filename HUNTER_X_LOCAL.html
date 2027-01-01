@@ -269,7 +269,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       </div>
       <div class="intel-leader-copy">
        <span>TOP LIVE-RANKED OPPORTUNITY</span>
-       <strong id="intelLeader">SCANNING FOUR ASSETS</strong>
+       <strong id="intelLeader">SCANNING FIVE ASSETS</strong>
        <p id="intelReason">No asset is favoured by default. The signer compares live volume, turnover, momentum, buy pressure, transaction activity and complete-route quotes.</p>
       </div>
       <div class="intel-kpis">
@@ -403,7 +403,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
   <div class="content">
    <div class="left">
     <section class="section">
-     <div class="secthead"><h3>Four assets · multi-route live intelligence</h3><span id="pairFeedState">DexScreener · PulseChain</span></div>
+     <div class="secthead"><h3>Five assets · multi-route live intelligence</h3><span id="pairFeedState">DexScreener · PulseChain</span></div>
      <div class="pairgrid">
       <article class="pair" id="pairPns">
        <div class="pairtop"><div><div class="pairname">PNS <span style="color:var(--muted)">/</span> PCOCK</div><div class="pairsub" id="pnsPoolSub">Searching exact pair pools…</div></div><span class="signal warn" id="pnsSignal">FORMING</span></div>
@@ -882,8 +882,8 @@ function renderAutonomyBoard(){
   setText("intelPressure",fmtPct(Number(marketLeader.pressure||0)*100));
   setText("intelLiquidity",fmtMoney(marketLeader.liquidity,0));
  }else{
-  setText("intelLeader",fresh?"SCANNING FOUR ASSETS":"SCANNING · NO DEFAULT");
-  setText("intelReason","No asset is favoured by default. PNS, DEX, LEND and HEX remain on the live market watch; all four await usable pool data.");
+  setText("intelLeader",fresh?"SCANNING FIVE ASSETS":"SCANNING · NO DEFAULT");
+  setText("intelReason","No asset is favoured by default. PCOCK/WPLS, PNS, DEX, LEND and HEX remain on the live market watch; all five await usable pool data.");
   setText("intelVolume","—");setText("intelMomentum","—");setText("intelPressure","—");setText("intelLiquidity","—");
  }
  root.innerHTML=rows.map((c,i)=>{
@@ -893,7 +893,7 @@ function renderAutonomyBoard(){
   const note="V "+Math.round(Number(comps.volume||0)*100)+" · M "+Math.round(Number(comps.momentum||0)*100)+" · B "+Math.round(Number(comps.buyPressure||0)*100)+" · A "+Math.round(Number(comps.transactionConfidence||0)*100);
   return "<div class='intel-row "+(c===leader?"leader":"")+"'>"+
    "<span class='intel-rank'>"+String(i+1).padStart(2,"0")+"</span>"+
-   "<div class='intel-asset'><b>"+escapeHtml(c.target)+" / PCOCK</b><small>"+escapeHtml(c.routeName)+" · "+note+"</small></div>"+
+   "<div class='intel-asset'><b>"+escapeHtml(c.target)+" / "+escapeHtml(c.quoteAsset||QUOTE_ASSET_FOR_TARGET(c.target))+"</b><small>"+escapeHtml(c.routeName)+" · "+note+"</small></div>"+
    "<div class='intel-score-wrap'><div class='intel-score-bar'><i style='width:"+score.toFixed(1)+"%'></i></div><span class='intel-score'>"+score.toFixed(0)+"</span></div>"+
    "<span class='intel-status "+(c.signerRoute&&c.autoEligible?"":"muted")+"'>"+stateLabel+"</span></div>";
  }).join("");
@@ -912,7 +912,7 @@ function renderTargetMarketCue(){
  if(!state.position){
   const w=chooseLeader();cue.className="market-cue";
   cue.textContent=w?"AUTONOMOUS SCAN · "+w.m.target+" currently leads the verified route ranking · 5m volume "+fmtMoney(w.m.volume5m,0)+" · "+fmtPct(w.m.r1)+" 1m / "+fmtPct(w.m.r5)+" 5m · adaptive "+targetReference(w.m)+". No asset is preselected; autopilot chooses from the live board.":
-   "AUTONOMOUS SCAN · no qualified signer-quoted leader yet. All four requested assets remain under observation; no token is selected by default.";
+   "AUTONOMOUS SCAN · no qualified signer-quoted leader yet. All five trade assets remain under observation; PCOCK is funded in WPLS.";
   return;
  }
  const m=bestMetric(state.position.target);
@@ -1215,7 +1215,7 @@ function renderPools(){
  setText("poolCount",candidates.length+" signer-quoted routes · "+all.length+" indexed target pools");
  const el=$("poolRows");
  if(!candidates.length&&!all.length){el.innerHTML="<div class='tiny'>Waiting for direct PCOCK and PCOCK→WPLS→target route scans.</div>";return;}
- const routes=candidates.map(c=>"<div class='poolrow'><div class='poolpair'>"+escapeHtml(c.target+" · "+c.routeName)+"<small>"+short(c.pairAddress)+" · full Quoter output "+fmtQty(Number(formatUnits(BigInt(c.quoteOut),state.tokenMeta.PCOCK??18)),4)+" PCOCK</small></div>"+
+ const routes=candidates.map(c=>"<div class='poolrow'><div class='poolpair'>"+escapeHtml(c.target+" · "+c.routeName)+"<small>"+short(c.pairAddress)+" · full Quoter output "+fmtQty(Number(formatUnits(BigInt(c.quoteOut),state.tokenMeta[c.quoteAsset||QUOTE_ASSET_FOR_TARGET(c.target)]??18)),4)+" "+escapeHtml(c.quoteAsset||QUOTE_ASSET_FOR_TARGET(c.target))+"</small></div>"+
   "<div class='poolval'>"+fmtMoney(c.liquidity,0)+"</div><div class='poolval'>"+fmtMoney(c.volume5m,0)+"</div><div class='verify "+(c.autoEligible?"":"pending")+"'>"+(c.autoEligible?"RANKED":"FORCE ONLY")+"</div></div>");
  const pools=all.map(x=>{
   const p=x.p,v=state.verified[String(p.pairAddress).toLowerCase()]||{},verified=v.ok?"VERIFIED":v.error?"CHECK ERROR":"PENDING";
@@ -1244,15 +1244,15 @@ function renderAll(){
   setText("statLeader","—");setText("statLeaderSub","No candidate passed live route and activity checks");setText("statTarget","—");
   setText("readyCandidate","NO QUALIFIED ROUTE");setClass("readyCandidate","warntext");setText("readyMomentum","Collecting history");
   setText("decisionTitle","Preserve PCOCK");setText("decisionSub","No qualified rotation signal");setText("decisionMode","WAIT");setClass("decisionMode","tag warn");
-  setText("decisionExplain",all.length?"Markets are visible, but no full direct or PCOCK→WPLS route currently passes pool, liquidity, activity and Quoter checks.":"Waiting for PNS, DEX, LEND and HEX direct/WPLS pools.");
+  setText("decisionExplain",all.length?"Markets are visible, but no full direct or PCOCK→WPLS route currently passes pool, liquidity, activity and Quoter checks.":"Waiting for PCOCK/WPLS, PNS, DEX, LEND and HEX routes.");
  }
  const active=state.marketCandidates.filter(x=>x.routeName&&Number(x.quoteOut)>0&&Number(x.liquidity)>=strategy.minLiquidity).length;
  setText("readyLiquidity",active+" route candidates · "+verifiedCount+" browser pools verified");setClass("readyLiquidity",active?"ok":"warntext");
- setText("marketTag","AUTONOMOUS ROTATION · FOUR ASSETS");setClass("marketTag","tag");
+ setText("marketTag","AUTONOMOUS ROTATION · FIVE ASSETS");setClass("marketTag","tag");
  setText("engineStatus",all.length||active?"COMPOUNDING INTELLIGENCE LIVE":"WAITING FOR MARKETS");setClass("liveDot",all.length||active?"dot live":"dot");
- setText("enginePhase","CONTINUOUS AUTONOMOUS FOUR-ASSET MARKET RANKING");
+ setText("enginePhase","CONTINUOUS AUTONOMOUS FIVE-ASSET MARKET RANKING");
  renderAutonomyBoard();
- setText("pairFeedState","DexScreener · direct PCOCK + PCOCK→WPLS routes · local Quoter");setText("marketError",state.lastMarketError||"");
+ setText("pairFeedState","DexScreener · WPLS→PCOCK plus PCOCK and WPLS target routes · local Quoter");setText("marketError",state.lastMarketError||"");
  renderPools();renderWallet();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
 }
 function renderWallet(){
