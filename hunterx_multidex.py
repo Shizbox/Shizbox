@@ -140,6 +140,7 @@ def validate_umbra_build(
     amount: int,
     token_in: str,
     reviewed_min_out: int,
+    recipient: str,
 ) -> dict[str, Any]:
     """Validate single-use signed calldata before the local signer simulates it."""
     if not isinstance(payload, dict):
@@ -147,6 +148,9 @@ def validate_umbra_build(
     router = str(payload.get("router") or "")
     if router.lower() != UMBRA_ROUTER.lower():
         raise UmbraError("Umbra build returned an unexpected router address.")
+    returned_recipient = str(payload.get("recipient") or "")
+    if not returned_recipient or returned_recipient.lower() != str(recipient).lower():
+        raise UmbraError("Umbra build recipient does not match the local wallet.");
     calldata = payload.get("calldata")
     if not isinstance(calldata, str) or not calldata.startswith("0x"):
         raise UmbraError("Umbra build calldata is missing.")
@@ -259,7 +263,7 @@ class UmbraClient:
             "slippageBps": int(slippage_bps),
             "minOut": str(reviewed_min_out),
         }, BUILD_TIMEOUT_SECONDS)
-        build = validate_umbra_build(raw, amount, token_in, reviewed_min_out)
+        build = validate_umbra_build(raw, amount, token_in, reviewed_min_out, recipient)
         self.build_count += 1
         self.last_status = "BUILD_VALIDATED"
         self.last_error = ""
