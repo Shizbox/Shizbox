@@ -25,6 +25,8 @@ from hunterx_local_agent import (
     TRAIL_LOCK_PROFIT_BPS,
     TRAIL_START_PROFIT_BPS,
     taper_take_profit_for_hold,
+    normalize_enabled_assets,
+    build_entry_audit,
     Engine,
 )
 
@@ -60,8 +62,57 @@ def bare_engine():
 
 
 class ProfitChasingControlsTests(unittest.TestCase):
+    def test_asset_allowlist_defaults_on_and_ignores_invalid_persisted_values(self):
+        self.assertEqual(
+            normalize_enabled_assets(),
+            {"PCOCK": True, "PNS": True, "DEX": True, "LEND": True, "HEX": True},
+        )
+        self.assertEqual(
+            normalize_enabled_assets({"PCOCK": False, "DEX": False, "HEX": "off", "UNKNOWN": False}),
+            {"PCOCK": False, "PNS": True, "DEX": False, "LEND": True, "HEX": True},
+        )
+
+    def test_asset_toggle_can_be_changed_while_autopilot_is_armed_and_persists(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.enabled_assets = normalize_enabled_assets()
+        engine.armed = True
+        engine.persisted = None
+        engine.persist_settings = lambda: setattr(engine, "persisted", dict(engine.enabled_assets))
+        engine.log = lambda *_args, **_kwargs: None
+        result = Engine.set_asset_enabled(engine, "DEX", False)
+        self.assertFalse(result["DEX"])
+        self.assertTrue(result["PNS"])
+        self.assertEqual(engine.persisted, result)
+
+    def test_force_buy_refuses_a_globally_disabled_asset_before_other_work(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.enabled_assets = normalize_enabled_assets({"DEX": False})
+        with self.assertRaisesRegex(RuntimeError, "globally disabled"):
+            Engine.force_buy(engine, "DEX")
+
+    def test_entry_audit_retains_source_timestamp_for_historical_comparison(self):
+        snapshot = build_entry_audit(
+            {"target": "DEX", "observedAt": 1767297600.0,
+             "observationSource": "DEXSCREENER_TOKEN_PAIRS", "pairAddress": "0xpool"},
+            "NORMAL", 90, 1000, "AUTOPILOT", True,
+        )["entry_market_snapshot"]
+        self.assertEqual(snapshot["observedAt"], 1767297600.0)
+        self.assertEqual(snapshot["observationSource"], "DEXSCREENER_TOKEN_PAIRS")
+
+    def test_trade_history_usd_summary_marks_partial_coverage(self):
+        engine = Engine.__new__(Engine)
+        totals = Engine.summarize_trade_history(engine, [
+            {"trade": {"quote_asset": "WPLS", "realized_net_profit_usd": "-0.24"}},
+            {"trade": {"quote_asset": "WPLS", "realized_net_profit_usd": "unavailable"}},
+        ])
+        self.assertEqual(totals["WPLS"]["usdCoverage"], "1/2")
+        self.assertFalse(totals["WPLS"]["usdComplete"])
+        self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
+
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.3.1")
+        self.assertEqual(AGENT_VERSION, "2.4.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
