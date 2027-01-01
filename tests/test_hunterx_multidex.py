@@ -5,6 +5,7 @@ from eth_abi import encode as abi_encode
 from hunterx_multidex import (
     UMBRA_ROUTER,
     ZERO_ADDRESS,
+    WPLS_ADDRESS,
     UmbraError,
     choose_route_candidate,
     route_tolerance_pls_raw,
@@ -110,12 +111,16 @@ class UmbraBuildValidationTests(unittest.TestCase):
     def calldata(self, recipient=None, token_in=None, token_out=None, amount=5 * 10**18, min_out=900, paths=None):
         resolved_in = token_in or self.token_in
         resolved_out = token_out or self.token_out
-        path = (10000, ((0, "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
-                         resolved_out, 0, bytes(32)),))
+        hop_input = WPLS_ADDRESS if resolved_in.lower() == ZERO_ADDRESS.lower() else resolved_in
+        hop_output = WPLS_ADDRESS if resolved_out.lower() == ZERO_ADDRESS.lower() else resolved_out
+        path = (10000, ((0, hop_input, hop_output, 0, bytes(32)),))
+        native_in = resolved_in.lower() == ZERO_ADDRESS.lower()
+        native_out = resolved_out.lower() == ZERO_ADDRESS.lower()
+        flags = (2 if native_in else 0) | (4 if native_out else 0)
         params = (
             resolved_in, resolved_out, amount, min_out,
             0, 1, recipient or self.recipient, 2_000_000_000,
-            (2 if resolved_in.lower() == ZERO_ADDRESS.lower() else 0), [path] if paths is None else paths,
+            flags, [path] if paths is None else paths,
             b"", b"", 0, 0,
         )
         return "0x" + (EXECUTE_SELECTOR + abi_encode([EXECUTE_TUPLE_TYPE], [params])).hex()
@@ -149,6 +154,46 @@ class UmbraBuildValidationTests(unittest.TestCase):
             validate_umbra_build(
                 self.build(calldata=self.calldata(paths=[])),
                 5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
+            )
+
+    def test_accepts_native_pls_output_wrapped_as_wpls_on_last_hop(self):
+        erc20_input = "0x0000000000000000000000000000000000000010"
+        payload = self.build(
+            calldata=self.calldata(token_in=erc20_input, token_out=ZERO_ADDRESS),
+            value="0",
+            nativeIn=False,
+        )
+        parsed = validate_umbra_build(
+            payload, 5 * 10**18, erc20_input, 900, self.recipient, ZERO_ADDRESS
+        )
+        self.assertEqual(parsed["encodedTokenOut"].lower(), ZERO_ADDRESS.lower())
+        self.assertTrue(parsed["nativeOut"])
+
+    def test_rejects_native_pls_output_if_final_hop_does_not_end_in_wpls(self):
+        erc20_input = "0x0000000000000000000000000000000000000010"
+        wrong_path = (10000, ((0, erc20_input,
+            "0x00000000000000000000000000000000000000cc", 0, bytes(32)),))
+        payload = self.build(
+            calldata=self.calldata(token_in=erc20_input, token_out=ZERO_ADDRESS, paths=[wrong_path]),
+            value="0",
+            nativeIn=False,
+        )
+        with self.assertRaisesRegex(UmbraError, "native PLS paths must terminate at WPLS"):
+            validate_umbra_build(
+                payload, 5 * 10**18, erc20_input, 900, self.recipient, ZERO_ADDRESS
+            )
+
+    def test_rejects_discontinuous_multi_hop_path(self):
+        first_out = "0x0000000000000000000000000000000000000020"
+        wrong_second_in = "0x0000000000000000000000000000000000000021"
+        bad_path = (10000, (
+            (0, WPLS_ADDRESS, first_out, 0, bytes(32)),
+            (0, wrong_second_in, self.token_out, 0, bytes(32)),
+        ))
+        payload = self.build(calldata=self.calldata(paths=[bad_path]))
+        with self.assertRaisesRegex(UmbraError, "token continuity mismatch"):
+            validate_umbra_build(
+                payload, 5 * 10**18, ZERO_ADDRESS, 900, self.recipient, self.token_out
             )
 
     def test_rejects_path_allocation_not_equal_to_ten_thousand_bps(self):
