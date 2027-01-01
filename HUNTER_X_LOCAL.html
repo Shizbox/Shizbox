@@ -1311,7 +1311,10 @@ function applyAgentStatus(data){
  state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,quoteAsset:data.position.quote_asset||"PCOCK",amountRaw:String(data.position.amount_raw),
   costQuoteRaw:String(data.position.cost_raw),costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
-  fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
+  fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,
+  entryGasPlsRaw:data.position.entry_gas_pls_raw??null,entryGasQuoteRaw:data.position.entry_gas_quote_raw??null,
+  entryGasQuoteBasis:data.position.entry_gas_quote_basis||"UNKNOWN",flatRoundtripLossBps:data.position.flat_roundtrip_loss_bps??null,
+  openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
@@ -1320,7 +1323,7 @@ function applyAgentStatus(data){
  state.routeQuoteAssets=Array.isArray(data.routeQuoteAssets)?data.routeQuoteAssets:["PCOCK","WPLS"];
  state.tradeableAssets=Array.isArray(data.tradeableAssets)?data.tradeableAssets:TRADE_TARGETS.slice();
  state.marketModelVersion=data.marketModelVersion||null;
- state.marketHistorySeconds=Number(data.marketHistorySeconds||1800);
+ state.marketHistorySeconds=Number(data.marketHistorySeconds||21600);state.regimePairHistoryPools=Number(data.regimePairHistoryPools||0);state.regimePairHistorySamples=Number(data.regimePairHistorySamples||0);
  state.marketHistoryPools=Number(data.marketHistoryPools||0);
  state.marketHistorySamples=Number(data.marketHistorySamples||0);
  state.marketHistorySavedAt=Number(data.marketHistorySavedAt||0)*1000;
@@ -1775,13 +1778,16 @@ function buildChatReport(s,profile,browserMarkets){
   "REGIME mode="+clean(s.marketRegime&&s.marketRegime.mode,20)+" confidence="+num(s.marketRegime&&s.marketRegime.confidence,1)+
    "% samples="+clean(s.marketRegime&&s.marketRegime.sampleCount,8)+" entryPct="+num(s.currentEntryPct,0)+
    "% lowVolumeTickets="+clean(s.lowVolumeRoundTrips,8)+" nextTicket="+clean(s.lowVolumeTicket,4)+
-   " reason="+clean(s.marketRegime&&s.marketRegime.reason,120),
+   " pairPools="+clean(s.regimePairHistoryPools,8)+" pairSamples="+clean(s.regimePairHistorySamples,12)+
+    " reason="+clean(s.marketRegime&&s.marketRegime.reason,120),
   "STRATEGY quote="+clean(s.quoteAsset||"MULTI",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
    " routeAssets="+clean((s.routeQuoteAssets||[]).join(","),40)+
-   " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s",
+   " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s pairHistory="+clean(s.regimePairHistoryPools,8)+" pools/"+clean(s.regimePairHistorySamples,12)+" samples",
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
    " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
    " openedAt="+stamp(positionOpened)+" entryTx="+clean(entryTx,72)+
+    " entryGasQuoteRaw="+clean(p.entry_gas_quote_raw,40)+" entryGasBasis="+clean(p.entry_gas_quote_basis,50)+
+    " flatRoundtripLossBps="+clean(p.flat_roundtrip_loss_bps,12)+
    " baselineTargetRaw="+clean(positionBaseline,48)+
    " route="+clean(entryTokens,45)+" fees="+clean(entryFees,35)+" pools="+clean(entryPools,150)+
    " mismatch="+!!s.positionBalanceMismatch+
