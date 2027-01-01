@@ -102,7 +102,8 @@ class UmbraBuildValidationTests(unittest.TestCase):
     def calldata(self, recipient=None, token_in=None, token_out=None, amount=5 * 10**18, min_out=900):
         params = (
             token_in or self.token_in, token_out or self.token_out, amount, min_out,
-            0, 1, recipient or self.recipient, 2_000_000_000, 0, [],
+            0, 1, recipient or self.recipient, 2_000_000_000,
+            (2 if (token_in or self.token_in).lower() == ZERO_ADDRESS.lower() else 0), [],
             b"", b"", 0, 0,
         )
         return "0x" + (EXECUTE_SELECTOR + abi_encode([EXECUTE_TUPLE_TYPE], [params])).hex()
