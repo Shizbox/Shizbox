@@ -183,6 +183,20 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(engine.busy)  # Current cycle still owns the signer.
         worker.start.assert_called_once()
 
+    def test_duplicate_queued_cashout_is_idempotent(self):
+        engine = bare_engine()
+        engine.busy = False
+        engine.busy_reason = None
+        engine.cashout_requested = True
+        engine.armed = False
+
+        with patch("hunterx_local_agent.threading.Thread") as thread_type:
+            result = Engine.cashout(engine)
+
+        self.assertTrue(result["queued"])
+        self.assertFalse(engine.busy)
+        thread_type.assert_not_called()
+
     def test_cashout_never_queues_over_uncertain_transaction(self):
         engine = bare_engine()
         engine.tx_outcome_uncertain = True
