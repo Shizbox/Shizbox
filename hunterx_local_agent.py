@@ -555,7 +555,7 @@ class Engine:
   return {"entryPct":self.entry_pct,"maxDeploymentPct":self.max_deployment_pct,
    "minLiquidityUSD":str(self.min_liquidity_usd),"min5mTurnoverPct":str(self.min_5m_turnover_pct),
    "minScore":str(self.min_score),"maxSlippagePct":format(Decimal(self.slippage_bps)/Decimal(100),".2f"),
-   "slippageBps":self.slippage_bps,"enabledAssets":dict(self.enabled_assets)}
+   "slippageBps":self.slippage_bps,"enabledAssets":dict(getattr(self,"enabled_assets",normalize_enabled_assets()))}
  def asset_enabled(self,target):
   name=str(target or "").upper()
   if name not in TRADE_TARGETS:return False
