@@ -14,7 +14,7 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.9.1"
+AGENT_VERSION="1.9.2"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
