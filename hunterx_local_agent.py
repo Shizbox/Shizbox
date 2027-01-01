@@ -53,6 +53,10 @@ LOW_VOLUME_MIN_TXNS=2
 LOW_VOLUME_MIN_BUYS=1
 LOW_VOLUME_MIN_BUY_PRESSURE=Decimal("0.55")
 LOW_VOLUME_MIN_TURNOVER_PCT=Decimal("0.005")
+LOW_VOLUME_MODE_MAX_VOLUME_USD=Decimal("100")
+LOW_VOLUME_MODE_MAX_TURNOVER_PCT=Decimal("0.05")
+LOW_VOLUME_MODE_NORMAL_VOLUME_USD=Decimal("100")
+LOW_VOLUME_MODE_NORMAL_TURNOVER_PCT=Decimal("0.05")
 LOW_VOLUME_TARGET_WEAK_BPS=10050
 LOW_VOLUME_TARGET_STRONG_BPS=10100
 TP_ADAPTIVE_FLOOR_BPS=10200
@@ -449,7 +453,7 @@ class Engine:
    if not isinstance(saved,dict): return
    cutoff=time.time()-LOW_VOLUME_HISTORY_SECONDS
    self.regime_history=[row for row in saved.get("samples",[]) if isinstance(row,dict) and
-    cutoff<=float(row.get("at",0))<=time.time()+5][-1440:]
+    cutoff<=float(row.get("at",0))<=time.time()+5][-2160:]
    self.low_volume_round_trips=max(0,int(saved.get("lowVolumeRoundTrips",0)))
    self.log("Adaptive market regime restored · "+str(len(self.regime_history))+" retained samples.","info")
   except Exception as exc:
@@ -457,7 +461,7 @@ class Engine:
  def persist_market_regime(self):
   try:
    APP_DIR.mkdir(parents=True,exist_ok=True)
-   data={"version":1,"samples":self.regime_history[-1440:],
+   data={"version":1,"samples":self.regime_history[-2160:],
     "lowVolumeRoundTrips":self.low_volume_round_trips}
    tmp=REGIME_HISTORY_PATH.with_suffix(".tmp")
    tmp.write_text(json.dumps(data,separators=(",",":")),encoding="utf-8")
@@ -478,7 +482,7 @@ class Engine:
   if not self.regime_history or now-float(self.regime_history[-1].get("at",0))>=10:
    self.regime_history.append(sample)
   cutoff=now-LOW_VOLUME_HISTORY_SECONDS
-  self.regime_history=[x for x in self.regime_history if cutoff<=float(x.get("at",0))<=now+5][-1440:]
+  self.regime_history=[x for x in self.regime_history if cutoff<=float(x.get("at",0))<=now+5][-2160:]
   history=[x for x in self.regime_history if now-float(x.get("at",0))>=10]
   count=len(history)
   previous=self.market_regime.get("mode","CALIBRATING")
@@ -486,11 +490,16 @@ class Engine:
   turnover_values=[float(x.get("turnoverPct",0)) for x in history]
   volume_rank=percentile_rank(volume,volume_values)
   turnover_rank=percentile_rank(turnover,turnover_values)
-  low_candidate=bool(count>=LOW_VOLUME_MIN_SAMPLES and volume_rank is not None and turnover_rank is not None and
+  absolute_low=(Decimal(str(volume))<LOW_VOLUME_MODE_MAX_VOLUME_USD or
+   Decimal(str(turnover))<LOW_VOLUME_MODE_MAX_TURNOVER_PCT)
+  relative_low=(volume_rank is not None and turnover_rank is not None and
    volume_rank<=LOW_VOLUME_LOW_PERCENTILE and turnover_rank<=LOW_VOLUME_LOW_PERCENTILE)
-  normal_candidate=bool(count>=LOW_VOLUME_MIN_SAMPLES and (
-   (volume_rank is not None and volume_rank>=LOW_VOLUME_RECOVERY_PERCENTILE) or
-   (turnover_rank is not None and turnover_rank>=LOW_VOLUME_RECOVERY_PERCENTILE)))
+  low_candidate=bool(count>=LOW_VOLUME_MIN_SAMPLES and (absolute_low or relative_low))
+  normal_candidate=bool(count>=LOW_VOLUME_MIN_SAMPLES and
+   Decimal(str(volume))>=LOW_VOLUME_MODE_NORMAL_VOLUME_USD and
+   Decimal(str(turnover))>=LOW_VOLUME_MODE_NORMAL_TURNOVER_PCT and
+   ((volume_rank is not None and volume_rank>=LOW_VOLUME_RECOVERY_PERCENTILE) or
+    (turnover_rank is not None and turnover_rank>=LOW_VOLUME_RECOVERY_PERCENTILE)))
   candidate="LOW_VOLUME" if low_candidate else ("NORMAL" if normal_candidate else previous)
   if count<LOW_VOLUME_MIN_SAMPLES:
    mode="CALIBRATING"; self.regime_candidate_streak=0
@@ -522,8 +531,9 @@ class Engine:
   self.persist_market_regime()
   return dict(self.market_regime)
  def current_entry_pct(self):
-  if self.market_regime.get("mode")=="LOW_VOLUME":
-   return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
+  mode=self.market_regime.get("mode","CALIBRATING")
+  if mode=="CALIBRATING": return 0
+  if mode=="LOW_VOLUME": return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
   return min(self.entry_pct,self.max_deployment_pct)
  def persist_settings(self):
   APP_DIR.mkdir(parents=True,exist_ok=True)
@@ -1137,8 +1147,8 @@ class Engine:
   self.preflight()
   with self.lock:
    self.armed=True; self.stop_event.clear()
-  self.log("AUTOPILOT ARMED · 90% PCOCK entries · full exit at +{}% net PCOCK proceeds.".format(
-   format(Decimal(self.take_profit_bps-10000)/Decimal(100),".2f")),"good")
+  self.log("AUTOPILOT ARMED · "+str(self.current_entry_pct())+"% current quote-asset entry · mode "+
+   self.market_regime.get("mode","CALIBRATING")+" · PCOCK funded with WPLS; PNS/DEX/LEND/HEX funded with PCOCK · PLS gas reserve protected.","good")
   self.thread=threading.Thread(target=self.loop,daemon=True); self.thread.start()
  def stop(self):
   with self.lock: self.armed=False; self.stop_event.set()
@@ -1169,7 +1179,7 @@ class Engine:
    if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
    if self.position:
     self.manage_exit()
-    # Keep the full four-token route board fresh while a position is open.
+    # Keep all five quote-aware trade routes fresh while a position is open.
     try: self.markets()
     except Exception as exc: self.log("Background market-board refresh skipped · "+str(exc)[:120],"warn")
    elif time.time()-self.last_trade_at>=POLL_SECONDS: self.enter()
@@ -1197,7 +1207,7 @@ class Engine:
   tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
   spent=before_quote-self.balance(quote_asset); bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0: raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
-  self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
+  self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,"entry_regime":self.market_regime.get("mode","NORMAL"),
    "amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m["pairAddress"],"fee":m["fee"],
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
@@ -1254,7 +1264,7 @@ class Engine:
    tx=self.swap_route(route,amount,min_out,"FORCE BUY "+target+" via "+market["routeName"])
    spent=before_quote-self.balance(quote_asset); bought=self.balance(target)-before_target
    if spent<=0 or bought<=0: raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
-   self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
+   self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,"entry_regime":self.market_regime.get("mode","NORMAL"),
     "amount_raw":str(bought),"cost_raw":str(spent),"baseline_target_balance_raw":str(before_target),
     "pair":market["pairAddress"],"fee":market["fee"],"route":route,"entry_tx":tx,"opened_at":int(time.time()),
     "entry_gas_pls_raw":str(self.operation_gas_cost_pls_raw),"entry_gas_estimate_units":int(entry_gas),
@@ -1472,7 +1482,7 @@ class Engine:
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
    "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route}
-  if self.market_regime.get("mode")=="LOW_VOLUME":
+  if p.get("entry_regime")=="LOW_VOLUME":
    self.low_volume_round_trips+=1; self.persist_market_regime()
   self.position=None; self.save_position(); self.last_trade_at=time.time()
   self.exit_status=None; self.exit_approval_gas_pls_raw=0
