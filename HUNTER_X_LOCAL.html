@@ -2037,6 +2037,7 @@ function buildChatReport(s,profile,browserMarkets){
  const entryFees=Array.isArray(entryRoute.fees)?entryRoute.fees.join(","):(p&&p.fee!==undefined?String(p.fee):"n/a");
  const entryPools=Array.isArray(entryRoute.pairs)?entryRoute.pairs.join(","):(p&&p.pair||"n/a");
  const entryTx=p&&(p.entry_tx||p.entryTx)||"n/a";
+ const entryRegime=p&&p.entry_regime||"UNKNOWN",entryPct=p&&p.entry_pct!==undefined?p.entry_pct:"n/a";
  const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
  const exitFees=Array.isArray(exitRoute.fees)?exitRoute.fees.join(","):"n/a";
  const exitPools=Array.isArray(exitRoute.pairs)?exitRoute.pairs.join(","):"n/a";
@@ -2128,6 +2129,7 @@ function buildChatReport(s,profile,browserMarkets){
    " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s pairHistory="+clean(s.regimePairHistoryPools,8)+" pools/"+clean(s.regimePairHistorySamples,12)+" samples",
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
    " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
+   " entryRegime="+clean(entryRegime,20)+" entryPct="+clean(entryPct,8)+
    " openedAt="+stamp(positionOpened)+" entryTx="+clean(entryTx,72)+
     " entryGasQuoteRaw="+clean(p.entry_gas_quote_raw,40)+" entryGasBasis="+clean(p.entry_gas_quote_basis,50)+
     " flatRoundtripLossBps="+clean(p.flat_roundtrip_loss_bps,12)+
