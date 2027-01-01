@@ -1670,7 +1670,7 @@ function renderAutomationPlan(){
  }else{
   lines.push("No entry yet: waiting for a fresh, auto-eligible, canonical Liberty V3 route with adequate liquidity, live activity, positive buy flow, and quote-denominated gas estimates.");
   lines.push("Regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" rolling samples.");
-  lines.push("Tradeable lanes: PCOCK funded by WPLS; PNS, DEX, LEND and HEX funded by PCOCK. Native PLS remains gas-only.");
+  lines.push("Tradeable lanes: PCOCK, PNS, DEX, LEND and HEX all use WPLS. Native PLS above the 250,000 reserve is wrapped only for the exact required ticket; exit proceeds return to WPLS.");
  }
  lines.push("Execution safety: 250,000 PLS reserve protected · slippage "+slippagePctText(state.slippageBps)+" · full route Quoter before approval and a fresh quote before signing.");
  lines.push("The 90% cap is aggregate, not per lane. Low-volume trades are sequential, never five simultaneous deployments. More activity does not guarantee profit; no trade is the correct response when net edge or route safety is unverified.");
@@ -1782,8 +1782,8 @@ function buildChatReport(s,profile,browserMarkets){
    "% lowVolumeTickets="+clean(s.lowVolumeRoundTrips,8)+" nextTicket="+clean(s.lowVolumeTicket,4)+
    " pairPools="+clean(s.regimePairHistoryPools,8)+" pairSamples="+clean(s.regimePairHistorySamples,12)+
     " reason="+clean(s.marketRegime&&s.marketRegime.reason,120),
-  "STRATEGY quote="+clean(s.quoteAsset||"MULTI",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
-   " routeAssets="+clean((s.routeQuoteAssets||[]).join(","),40)+
+  "STRATEGY quote="+clean(s.quoteAsset||"WPLS",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
+   " routeAssets="+clean((s.routeQuoteAssets||[]).join(","),40)+" availableQuote="+clean(s.availableQuoteBalance,30)+" WPLS(PLS above reserve)"+
    " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s pairHistory="+clean(s.regimePairHistoryPools,8)+" pools/"+clean(s.regimePairHistorySamples,12)+" samples",
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
    " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
