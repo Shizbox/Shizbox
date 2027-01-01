@@ -2,11 +2,11 @@
 setlocal
 cd /d "%~dp0"
 set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/7b2d27f4fd0e8ff3f240335ed8000ff502e562a7/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/57598cb73a07eb8c09d27ca6f79b318125242ba1/HUNTER_X_LOCAL.html"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/1219911a7ae83e10daf20f95d5268cf4bd9f9f37/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.8.1 - LOCAL AUTO SIGNER
+echo       HUNTER X 1.8.2 - LOCAL AUTO SIGNER
 echo ==========================================
 echo.
 echo This installs the local trading process.
@@ -14,7 +14,8 @@ echo Targets: PNS, DEX, LEND and HEX, using PCOCK inventory.
 echo Direct PCOCK and PCOCK-to-WPLS-to-target routes are compared.
 echo WPLS is an intermediate route asset; PLS remains gas-only.
 echo Exit goals adapt to live market flow; maximum hold is 30 minutes.
-echo Structured snapshot copy and saved signer-profile controls are fixed in this release.
+echo Compact ChatGPT report copy is capped at 3,600 characters.
+echo Saved signer-profile controls and route readiness checks are included.
 echo Autopilot cannot arm until a fresh fully verified route is available.
 echo Your wallet key is entered only in this terminal's hidden prompt.
 echo Never paste your key or recovery phrase into a website or chat.
