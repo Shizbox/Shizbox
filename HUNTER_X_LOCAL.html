@@ -157,6 +157,52 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
 @media(max-width:390px){.asset-selector{gap:6px}.asset-choice{padding:10px}.force-allocation{font-size:7px}.target-value{min-width:66px}.target-step{width:32px;height:32px}}
 @media(prefers-reduced-motion:reduce){.cockpit-hero .trade-console:after,.slippage-orbit:before,.pulse-dot{animation:none}}
 
+
+/* HUNTER X 1.9 · autonomous intelligence command deck */
+.intel-board{position:relative;isolation:isolate;overflow:hidden;margin:12px 0 16px;padding:15px 16px 12px;border:1px solid #35625e;border-radius:18px;background:radial-gradient(ellipse at 11% 36%,#1b565233,transparent 34%),radial-gradient(ellipse at 88% 10%,#8aaa3920,transparent 27%),linear-gradient(115deg,#0c1c20,#0a1216 58%,#101b18);box-shadow:inset 0 1px 0 #c7fff21b,0 12px 34px #0006}
+.intel-board:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.22;background-image:linear-gradient(#80e5d018 1px,transparent 1px),linear-gradient(90deg,#80e5d018 1px,transparent 1px);background-size:22px 22px;mask-image:linear-gradient(100deg,#000,transparent 85%)}
+.intel-board:after{content:"";position:absolute;z-index:-1;left:0;right:0;top:-70%;height:70%;background:linear-gradient(180deg,transparent,#80fff00c,transparent);animation:intelScan 7s linear infinite;pointer-events:none}
+.intel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:11px;border-bottom:1px solid #28413e}
+.intel-kicker{font-size:7px;letter-spacing:.22em;font-weight:950;color:#76dcc7}
+.intel-head strong{display:block;font-size:11px;letter-spacing:.11em;color:#e0fff4;margin-top:4px}
+.intel-sync{font-size:7px;letter-spacing:.13em;font-weight:950;color:#b9e978;border:1px solid #46653d;background:#18271c;padding:7px 9px;border-radius:8px;white-space:nowrap}
+.intel-main{display:grid;grid-template-columns:100px minmax(0,1.1fr) minmax(260px,1fr);gap:15px;align-items:center;padding:13px 0 12px}
+.intel-radar{width:96px;height:96px;border:1px solid #37655e;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#153b36 0,#0b191c 68%);box-shadow:0 0 30px #53e6cb20,inset 0 0 18px #53e6cb16}
+.intel-radar svg{width:100%;height:100%;overflow:visible}
+.intel-radar circle,.intel-radar path{fill:none;stroke:#4c8d7f;stroke-width:.8;opacity:.65}
+.intel-radar path.intel-sweep{fill:#6de0c5;stroke:none;opacity:.18;transform-origin:60px 60px;animation:intelOrbit 5s linear infinite}
+.intel-radar circle.intel-core{fill:#c8f477;stroke:#c8f477;opacity:1;filter:drop-shadow(0 0 5px #c8f477)}
+.intel-leader-copy{min-width:0}
+.intel-leader-copy>span{display:block;font-size:7px;letter-spacing:.2em;color:#90aaa5;font-weight:900}
+.intel-leader-copy>strong{display:block;font-size:clamp(19px,2.4vw,30px);letter-spacing:-.05em;color:#effff8;margin-top:5px;text-shadow:0 0 18px #61e4c524;overflow-wrap:anywhere}
+.intel-leader-copy>p{font-size:9px;line-height:1.5;color:#9db5af;margin:5px 0 0}
+.intel-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.intel-kpis>div{min-width:0;padding:8px 9px;border:1px solid #2a4340;border-radius:9px;background:#071115a8}
+.intel-kpis span{display:block;font-size:6px;letter-spacing:.13em;color:#84a29b;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.intel-kpis b{display:block;font-size:12px;color:#e6f8ef;font-variant-numeric:tabular-nums;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.intel-rows-head,.intel-row{display:grid;grid-template-columns:42px minmax(120px,1fr) minmax(100px,.8fr) 82px;gap:10px;align-items:center}
+.intel-rows-head{padding:7px 9px 5px;color:#78928d;font-size:6px;font-weight:950;letter-spacing:.16em}
+.intel-rows-head span:nth-child(3){text-align:right}
+.intel-rows{display:grid;gap:5px}
+.intel-row{padding:7px 9px;border:1px solid #203734;border-radius:9px;background:#091417b9;transition:border-color .25s,background .25s}
+.intel-row.leader{border-color:#668b4d;background:linear-gradient(95deg,#203126a8,#0c1b1c)}
+.intel-rank{font-size:9px;font-weight:950;color:#80a49a;font-variant-numeric:tabular-nums}
+.intel-asset{min-width:0}
+.intel-asset b{display:block;font-size:10px;color:#e5f8ee;letter-spacing:.03em}
+.intel-asset small{display:block;font-size:7px;color:#78928d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.intel-score-wrap{display:flex;align-items:center;gap:8px;min-width:0}
+.intel-score-bar{height:5px;flex:1;min-width:20px;overflow:hidden;border-radius:10px;background:#213633}
+.intel-score-bar i{display:block;height:100%;width:0;border-radius:10px;background:linear-gradient(90deg,#43a995,#c8f477);box-shadow:0 0 9px #75ebc85c;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.intel-score{min-width:26px;text-align:right;font-size:9px;color:#dff7e8;font-weight:900;font-variant-numeric:tabular-nums}
+.intel-status{font-size:7px;text-align:right;font-weight:950;letter-spacing:.08em;color:#83d8c2}
+.intel-status.muted{color:#c2aa6e}
+.intel-empty{padding:13px;border:1px dashed #294640;border-radius:9px;color:#8ca49d;font-size:9px;text-align:center}
+.intel-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;margin-top:8px;border-top:1px solid #29413c;color:#78918a;font-size:7px;letter-spacing:.08em}
+@keyframes intelOrbit{to{transform:rotate(360deg)}}
+@keyframes intelScan{0%{top:-70%}100%{top:120%}}
+@media(max-width:900px){.intel-main{grid-template-columns:85px minmax(0,1fr)}.intel-radar{width:82px;height:82px}.intel-kpis{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.intel-main{grid-template-columns:1fr}.intel-radar{display:none}.intel-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.intel-rows-head,.intel-row{grid-template-columns:28px minmax(80px,1fr) minmax(70px,.8fr) 62px;gap:6px}.intel-rows-head{font-size:5px}.intel-status{font-size:6px}.intel-head{align-items:flex-start;flex-direction:column}.intel-sync{white-space:normal}}
+@media(prefers-reduced-motion:reduce){.intel-board:after,.intel-radar path.intel-sweep{animation:none}.intel-score-bar i,.intel-row{transition:none}}
 </style>
 </head>
 <body>
@@ -184,9 +230,39 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
    <div class="trade-console" id="tradeConsole">
     <div class="console-head">
      <div class="signal-orbit" aria-hidden="true"><i class="signal-core"></i></div>
-     <div class="console-title"><div class="eyebrow">PULSECHAIN · REAL-TIME POSITION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">Scanning PNS, DEX, LEND and HEX for eligible PCOCK routes · awaiting a verified position.</small></div>
+     <div class="console-title"><div class="eyebrow">PULSECHAIN · AUTONOMOUS ROTATION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">No token is preselected · ranking PNS, DEX, LEND and HEX from live verified routes.</small></div>
      <span class="console-state warn" id="positionSignal">SCANNING</span>
     </div>
+    <section class="intel-board" aria-label="Autonomous live market intelligence">
+     <div class="intel-head">
+      <div><div class="intel-kicker">HUNTER X · ADAPTIVE MARKET INTELLIGENCE 2.0</div><strong>NO TOKEN BIAS · LIVE MARKET-LED ROTATION</strong></div>
+      <span class="intel-sync" id="intelSyncState">WAITING FOR SIGNER SCAN</span>
+     </div>
+     <div class="intel-main">
+      <div class="intel-radar" aria-hidden="true">
+       <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="48"/><circle cx="60" cy="60" r="33"/><circle cx="60" cy="60" r="17"/>
+        <path d="M60 6V114M6 60H114M22 22L98 98M98 22L22 98"/>
+        <path class="intel-sweep" d="M60 60L60 12A48 48 0 0 1 101 36Z"/>
+        <circle class="intel-core" cx="60" cy="60" r="4"/>
+       </svg>
+      </div>
+      <div class="intel-leader-copy">
+       <span>TOP LIVE-RANKED OPPORTUNITY</span>
+       <strong id="intelLeader">SCANNING FOUR ASSETS</strong>
+       <p id="intelReason">No asset is favoured by default. The signer compares live volume, turnover, momentum, buy pressure, transaction activity and complete-route quotes.</p>
+      </div>
+      <div class="intel-kpis">
+       <div><span>5M VOLUME</span><b id="intelVolume">—</b></div>
+       <div><span>MOMENTUM · 1M / 5M / 15M</span><b id="intelMomentum">—</b></div>
+       <div><span>BUY PRESSURE</span><b id="intelPressure">—</b></div>
+       <div><span>POOL DEPTH</span><b id="intelLiquidity">—</b></div>
+      </div>
+     </div>
+     <div class="intel-rows-head"><span>LIVE RANK</span><span>ASSET / VERIFIED ROUTE</span><span>INTELLIGENCE SCORE</span><span>STATUS</span></div>
+     <div class="intel-rows" id="intelRows"><div class="intel-empty">Waiting for the local signer to quote eligible routes. No token is selected.</div></div>
+     <div class="intel-foot"><span>Rolling 30-minute market history · adaptive multi-horizon scoring</span><span id="intelUpdated">Awaiting first market scan</span></div>
+    </section>
     <div class="hero-instrument-row">
      <div class="instrument-panel">
       <div class="instrument-kicker">MARKET STRENGTH</div>
@@ -258,10 +334,10 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
      </div>
     </div>
     <div class="force-order">
-     <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY OVERRIDE</div><strong>CHOOSE YOUR ASSET</strong><small>Force Buy skips leader/score ranking for this entry only. Route, liquidity, activity and gas checks remain active.</small></div><span class="force-allocation">90% PCOCK ALLOCATION</span></div>
+     <div class="force-heading"><div><div class="instrument-kicker">MANUAL ENTRY · OPTIONAL OVERRIDE</div><strong>NO ASSET PRESELECTED</strong><small>Autopilot is the default after you arm it. Choose an asset below only when you deliberately want to override live ranking for one manual entry.</small></div><span class="force-allocation">90% PCOCK ALLOCATION</span></div>
      <div class="asset-selector" role="group" aria-label="Select a PCOCK-quoted trade target">
       <button class="asset-choice" id="selectPns" data-buy-target="PNS" type="button" aria-pressed="false"><span class="asset-index">01 / TARGET</span><strong>PNS <i>/ PCOCK</i></strong><small id="forcePnsMeta">Scanning market…</small><b id="forcePnsPrice">—</b></button>
-      <button class="asset-choice selected" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="true"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Scanning market…</small><b id="forceDexPrice">—</b></button>
+      <button class="asset-choice" id="selectDex" data-buy-target="DEX" type="button" aria-pressed="false"><span class="asset-index">02 / TARGET</span><strong>DEX <i>/ PCOCK</i></strong><small id="forceDexMeta">Scanning market…</small><b id="forceDexPrice">—</b></button>
       <button class="asset-choice" id="selectLend" data-buy-target="LEND" type="button" aria-pressed="false"><span class="asset-index">03 / TARGET</span><strong>LEND <i>/ PCOCK</i></strong><small id="forceLendMeta">Scanning direct quote route…</small><b id="forceLendPrice">—</b></button>
       <button class="asset-choice" id="selectHex" data-buy-target="HEX" type="button" aria-pressed="false"><span class="asset-index">04 / TARGET</span><strong>HEX <i>/ PCOCK</i></strong><small id="forceHexMeta">Scanning direct quote route…</small><b id="forceHexPrice">—</b></button>
      </div>
@@ -271,7 +347,7 @@ button,input{font:inherit}button{cursor:pointer;border:0}.app{max-width:1360px;m
       <div class="market-reference"><b>PCOCK · external market</b><span id="pcockReference">Waiting for reference market data…</span></div>
        <div class="market-reference"><b>WPLS · quote bridge</b><span id="wplsReference">Waiting for WPLS/PCOCK bridge data…</span></div>
      </div>
-     <button class="force-buy-button" id="forceBuyBtn" type="button" disabled><span class="force-buy-icon">↗</span><span><b id="forceBuyLabel">FORCE BUY DEX</b><small>EXECUTE SELECTED PAIR · LOCAL SIGNER</small></span><span class="force-buy-arrow">→</span></button>
+     <button class="force-buy-button" id="forceBuyBtn" type="button" disabled><span class="force-buy-icon">↗</span><span><b id="forceBuyLabel">SELECT ASSET</b><small>MANUAL OVERRIDE · AUTOPILOT IGNORES THIS CHOICE</small></span><span class="force-buy-arrow">→</span></button>
      <div class="force-buy-hint" id="forceBuyHint" aria-live="polite">Force Buy remains locked until the local signer is ready and all transaction states are reconciled.</div>
     </div>
     <div class="market-cue" id="targetMarketCue">Market cue: waiting for live volume, momentum and buy-pressure samples.</div>
@@ -462,7 +538,7 @@ const state={
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},autoArmed:false,autoBusy:false,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,slippageBps:4,
- takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:"DEX",positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:1800,gasPricePremiumBps:1000
+ takeProfitBps:DEFAULT_TAKE_PROFIT_BPS,valuationError:null,txOutcomeUncertain:false,selectedBuyTarget:null,positionBalanceMismatch:false,positionShortfall:"0",maxHoldSeconds:1800,gasPricePremiumBps:1000
 };
 const STRATEGY_DEFAULTS={entryPct:90,maxExposurePct:90,minLiquidity:1500,minTurnoverPct:0.05,minScore:40,maxSlippagePct:0.04};
 const strategy={...STRATEGY_DEFAULTS};
@@ -620,26 +696,31 @@ function bestRouteCandidate(target){
  return rows.sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0]||null;
 }
 function chooseLeader(){
- const board=state.marketCandidates.filter(x=>x.autoEligible&&x.routeName&&Number(x.quoteOut)>0&&Date.now()-Number(state.marketScanAt||0)<=60000);
+ const fresh=Date.now()-Number(state.marketScanAt||0)<=60000;
+ const board=state.marketCandidates.filter(x=>x.autoEligible&&x.routeName&&Number(x.quoteOut)>0&&fresh);
  if(board.length){
   const c=board.slice().sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0))[0];
   const m=Object.assign({},c,{score:Number(c.rankScore||0)*100,volume5m:Number(c.volume5m||0),
-   r1:num(c.r1),r5:num(c.r5),pressure:num(c.pressure),signal:c.signal||"WATCH",targetPct:5,
-   reason:"Signer-verified "+c.routeName+" · routes ranked using live activity and complete-route Quoter output."});
-  return {m,score:Number(c.rankScore||0),sizeBoost:1,volumeLeader:true,upward:(m.r1||0)>0||(m.r5||0)>0};
+   r1:num(c.r1),r5:num(c.r5),r15:num(c.r15),acceleration:num(c.acceleration),
+   pressure:num(c.pressure),signal:c.signal||"WATCH",targetPct:5,
+   reason:"Signer-verified "+c.routeName+" · multi-factor rolling market rank and complete-route Quoter output."});
+  return {m,score:Number(c.rankScore||0),sizeBoost:1,volumeLeader:!!c.volumeLeader,upward:!!c.upward};
  }
  const markets=TRADE_TARGETS.map(t=>bestMetric(t)).filter(Boolean)
   .filter(m=>m.eligible&&state.verified[m.key]&&state.verified[m.key].ok&&automationMarketCheck(m).pass);
  if(!markets.length)return null;
  const maxVol=Math.max(...markets.map(m=>m.volume5m),0.000001);
  return markets.map(m=>{
-  const volumeStrength=m.volume5m/maxVol;
-  const trendStrength=Math.max(0,Math.min(1,(Math.max(0,m.r1||0)*0.18)+(Math.max(0,m.r5||0)*0.045)));
+  const volumeStrength=Math.max(0,Math.min(1,m.volume5m/maxVol));
+  const turnoverStrength=Math.max(0,Math.min(1,m.turnover/0.005));
+  const momentum=(v,limit)=>Math.max(0,Math.min(1,0.5+0.5*Math.max(-1,Math.min(1,(v||0)/limit))));
+  const momentumStrength=momentum(m.r1,2)*0.40+momentum(m.r5,8)*0.30+momentum(m.r15,20)*0.18+momentum(m.acceleration,2)*0.12;
   const buyPressure=m.pressure===null?0.5:m.pressure;
-  const score=volumeStrength*0.60+trendStrength*0.25+buyPressure*0.15;
-  const maxScoreBoost=1+Math.max(0,Math.min(0.5,trendStrength*0.5));
-  return {m,score,sizeBoost:maxScoreBoost,volumeLeader:m.volume5m===maxVol,upward:(m.r1||0)>0||(m.r5||0)>0};
- }).filter(x=>x.volumeLeader||x.upward).sort((a,b)=>b.score-a.score)[0]||null;
+  const transactionConfidence=Math.max(0,Math.min(1,m.txns/20));
+  const depthStrength=Math.max(0,Math.min(1,m.liquidity/(strategy.minLiquidity*8)));
+  const score=volumeStrength*0.30+turnoverStrength*0.24+momentumStrength*0.22+buyPressure*0.14+transactionConfidence*0.06+depthStrength*0.04;
+  return {m,score,sizeBoost:1,volumeLeader:m.volume5m===maxVol,upward:(m.r1||0)>0||(m.r5||0)>0||(m.r15||0)>0};
+ }).sort((a,b)=>b.score-a.score)[0]||null;
 }
 function targetPctText(bps){
  return "+"+((Number(bps||DEFAULT_TAKE_PROFIT_BPS)-10000)/100).toFixed(2)+"%";
@@ -653,7 +734,7 @@ function renderCockpitControls(){
  const range=$("slippageRange");if(range){range.value=String(slip);range.disabled=!state.localMode||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash;}
  const minus=$("slippageMinus"),plus=$("slippagePlus"),canSlippage=state.localMode&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash&&!!state.address&&Number(state.chainId)===CHAIN;
  if(minus)minus.disabled=!canSlippage||slip<=SLIPPAGE_MIN_BPS;if(plus)plus.disabled=!canSlippage||slip>=SLIPPAGE_MAX_BPS;
- const selected=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:"DEX";state.selectedBuyTarget=selected;
+ const selected=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;state.selectedBuyTarget=selected;
  const ui={PNS:["selectPns","forcePnsPrice","forcePnsMeta"],DEX:["selectDex","forceDexPrice","forceDexMeta"],LEND:["selectLend","forceLendPrice","forceLendMeta"],HEX:["selectHex","forceHexPrice","forceHexMeta"]};
  TRADE_TARGETS.forEach(target=>{
   const [buttonId,priceId,metaId]=ui[target],button=$(buttonId),m=bestMetric(target),candidate=bestRouteCandidate(target);
@@ -669,10 +750,10 @@ function renderCockpitControls(){
  });
  renderReferenceMarket("lendReference",state.lendWatch);renderReferenceMarket("hexReference",state.hexWatch);
  renderReferenceMarket("pcockReference",state.pcockWatch);renderReferenceMarket("wplsReference",state.wplsWatch);
- setText("forceBuyLabel","FORCE BUY "+selected);
- const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=bestMetric(selected),v=m&&state.verified[m.key],candidate=bestRouteCandidate(selected);
- const marketPass=!!candidate||!!(m&&m.eligible&&v&&v.ok&&m.turnover*100>=strategy.minTurnoverPct);
- const gates=state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
+ setText("forceBuyLabel",selected?"FORCE BUY "+selected:"SELECT ASSET");
+ const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=selected?bestMetric(selected):null,v=m&&state.verified[m.key],candidate=selected?bestRouteCandidate(selected):null;
+ const marketPass=!!selected&&(!!candidate||!!(m&&m.eligible&&v&&v.ok&&m.turnover*100>=strategy.minTurnoverPct));
+ const gates=!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
   Number(state.plsBalance)>=state.gasReserve&&Number(state.balances.PCOCK)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
@@ -685,16 +766,18 @@ function renderCockpitControls(){
  else if(Number(state.chainId)!==CHAIN||!state.routerVerified.ok)hint="ROUTE LOCKED · PulseChain 369 and Liberty V3 router/Quoter verification are required.";
  else if(Number(state.plsBalance)<state.gasReserve)hint="GAS RESERVE LOCK · PLS must remain above the protected reserve.";
  else if(!(Number(state.balances.PCOCK)>0))hint="NO PCOCK AVAILABLE · this wallet needs PCOCK trading inventory.";
+ else if(!selected)hint="AUTOPILOT IS THE DEFAULT · no manual asset selected. Arm autopilot and the signer independently picks the highest-ranked live verified route. Select a tile only to override ranking for one manual entry.";
  else if(candidate)hint="READY · "+candidate.routeName+" · full-route Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta.PCOCK??18)),4)+" PCOCK. The signer rechecks all pools and quotes immediately before signing.";
  else if(!m)hint=selected+" has no fresh signer-verified direct or PCOCK→WPLS→target route meeting current liquidity and activity gates.";
  else if(!marketPass)hint=selected+" is visible but not execution-ready · check liquidity, five-minute turnover, transaction activity and canonical Liberty V3 pools.";
  else hint="READY · the local signer will compare direct PCOCK and WPLS routes and re-quote before signing.";
  setText("forceBuyHint",hint);
- const score=candidate?Math.round(Number(candidate.rankScore||0)*100):m?Math.round(m.score):0;
- setText("marketStrengthValue",m||candidate?String(score):"--");
- setText("marketStrengthCaption",candidate?selected+" · "+candidate.routeName:m?selected+" / "+(m.pair.quoteSymbol||"PCOCK")+" · "+m.signal:"Waiting for verified PCOCK/WPLS route");
+ const liveLeader=chooseLeader(),leaderMarket=liveLeader&&liveLeader.m;
+ const score=selected?(candidate?Math.round(Number(candidate.rankScore||0)*100):m?Math.round(m.score):0):(liveLeader?Math.round(liveLeader.score*100):0);
+ setText("marketStrengthValue",selected?(m||candidate?String(score):"--"):(leaderMarket?String(score):"--"));
+ setText("marketStrengthCaption",selected?(candidate?selected+" · "+candidate.routeName:m?selected+" / "+(m.pair.quoteSymbol||"PCOCK")+" · "+m.signal:"Selected manual override · no verified route"):leaderMarket?"AUTO LEADER · "+leaderMarket.target+" · "+(leaderMarket.routeName||"PCOCK route"):"No qualified live leader yet");
  const marketArc=$("marketGaugeArc");if(marketArc)marketArc.style.strokeDashoffset=String(351.86*(1-(score/100)));
- const winner=chooseLeader(),marketStrength=winner?Math.round(winner.score*100):score;
+ const winner=liveLeader,marketStrength=winner?Math.round(winner.score*100):score;
  setText("heroPnlCaption",state.position?"ESTIMATED NET RETURN":"NO ACTIVE TRADE");
  const x=state.position&&state.exitStatus&&state.exitStatus.target===state.position.target?state.exitStatus:null,pnl=x?num(x.estimated_net_pct):null,heroValue=$("heroPnlValue");
  if(heroValue)heroValue.textContent=state.position?(pnl===null?"QUOTE PENDING":(pnl>0?"+":"")+pnl.toFixed(2)+"%"):"SCANNING";
@@ -703,6 +786,44 @@ function renderCockpitControls(){
  const pnlArc=$("pnlGaugeArc");
  if(pnlArc){const clamped=pnl===null?0:Math.max(-10,Math.min(15,pnl)),progress=pnl===null?0:(clamped+10)/25;
   pnlArc.style.strokeDashoffset=String(816.81*(1-progress));pnlArc.style.stroke=pnl!==null&&pnl<0?"#ff7d82":"url(#pnlGaugeGradient)";}
+}
+function renderAutonomyBoard(){
+ const root=$("intelRows");if(!root)return;
+ const now=Date.now(),fresh=Number(state.marketScanAt)>0&&now-Number(state.marketScanAt)<=60000;
+ const rows=(Array.isArray(state.marketCandidates)?state.marketCandidates:[])
+  .filter(c=>c&&c.routeName&&Number(c.quoteOut)>0)
+  .slice().sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0));
+ const ranked=rows.filter(c=>c.autoEligible);
+ const leader=ranked[0]||null;
+ setText("intelSyncState",!fresh?"WAITING FOR SIGNER SCAN":state.autoArmed?"AUTOPILOT · LIVE RANKING":"LIVE RANKING · NOT ARMED");
+ setText("intelUpdated",fresh?"SIGNER SCAN · "+new Date(Number(state.marketScanAt)).toLocaleTimeString():"Waiting for a fresh signer scan");
+ if(leader){
+  setText("intelLeader",leader.target+" · "+Math.round(Number(leader.rankScore||0)*100)+"/100");
+  setText("intelReason",(leader.routeName||"Verified PCOCK route")+" · highest current score across all qualified assets. Rank uses 5m volume, turnover, 1m/5m/15m trend, acceleration, buy pressure, transaction count and pool depth.");
+  setText("intelVolume",fmtMoney(leader.volume5m,0));
+  setText("intelMomentum",fmtPct(leader.r1)+" / "+fmtPct(leader.r5)+" / "+fmtPct(leader.r15));
+  setText("intelPressure",fmtPct(Number(leader.pressure||0)*100));
+  setText("intelLiquidity",fmtMoney(leader.liquidity,0));
+ }else{
+  setText("intelLeader",fresh?"NO QUALIFIED LEADER":"SCANNING · NO DEFAULT");
+  setText("intelReason",rows.length?"Signer routes are visible but below the saved score floor. All four assets remain in the live ranking; adjust your own profile rules only if you want a different threshold.":"No complete signer-quoted route is available yet. PNS, DEX, LEND and HEX remain monitored; no token is favoured by default.");
+  setText("intelVolume","—");setText("intelMomentum","—");setText("intelPressure","—");setText("intelLiquidity","—");
+ }
+ if(!rows.length){
+  root.innerHTML="<div class='intel-empty'>No verified signer route at this scan. Watching all four requested assets and their PCOCK / WPLS paths · no default token.</div>";
+  return;
+ }
+ root.innerHTML=rows.slice(0,4).map((c,i)=>{
+  const score=Math.max(0,Math.min(100,Number(c.rankScore||0)*100));
+  const stateLabel=c.autoEligible?(i===0?"TOP RANK":"RANKED"):"MONITOR";
+  const comps=c.scoreComponents||{};
+  const note="V "+Math.round(Number(comps.volume||0)*100)+" · M "+Math.round(Number(comps.momentum||0)*100)+" · B "+Math.round(Number(comps.buyPressure||0)*100)+" · A "+Math.round(Number(comps.transactionConfidence||0)*100);
+  return "<div class='intel-row "+(c.autoEligible&&i===0?"leader":"")+"'>"+
+   "<span class='intel-rank'>"+String(i+1).padStart(2,"0")+"</span>"+
+   "<div class='intel-asset'><b>"+escapeHtml(c.target)+" / PCOCK</b><small>"+escapeHtml(c.routeName)+" · "+note+"</small></div>"+
+   "<div class='intel-score-wrap'><div class='intel-score-bar'><i style='width:"+score.toFixed(1)+"%'></i></div><span class='intel-score'>"+score.toFixed(0)+"</span></div>"+
+   "<span class='intel-status "+(c.autoEligible?"":"muted")+"'>"+stateLabel+"</span></div>";
+ }).join("");
 }
 function renderReferenceMarket(id,data){
  if(!data||!data.available){setText(id,"No indexed reference market.");return;}
@@ -717,8 +838,8 @@ function renderTargetMarketCue(){
  const cue=$("targetMarketCue");if(!cue)return;
  if(!state.position){
   const w=chooseLeader();cue.className="market-cue";
-  cue.textContent=w?"MARKET SCAN · "+w.m.target+" leads current pair ranking · 5m volume "+fmtMoney(w.m.volume5m,0)+" · "+fmtPct(w.m.r1)+" 1m / "+fmtPct(w.m.r5)+" 5m · adaptive "+targetReference(w.m)+". Your saved target applies to the next entry.":
-   "MARKET SCAN · waiting for a qualified volume and momentum leader. Your saved target applies to the next entry.";
+  cue.textContent=w?"AUTONOMOUS SCAN · "+w.m.target+" currently leads the verified route ranking · 5m volume "+fmtMoney(w.m.volume5m,0)+" · "+fmtPct(w.m.r1)+" 1m / "+fmtPct(w.m.r5)+" 5m · adaptive "+targetReference(w.m)+". No asset is preselected; autopilot chooses from the live board.":
+   "AUTONOMOUS SCAN · no qualified signer-quoted leader yet. All four requested assets remain under observation; no token is selected by default.";
   return;
  }
  const m=bestMetric(state.position.target);
@@ -1037,9 +1158,10 @@ function renderAll(){
  }
  const active=state.marketCandidates.filter(x=>x.routeName&&Number(x.quoteOut)>0&&Number(x.liquidity)>=strategy.minLiquidity).length;
  setText("readyLiquidity",active+" route candidates · "+verifiedCount+" browser pools verified");setClass("readyLiquidity",active?"ok":"warntext");
- setText("marketTag","FOUR-ASSET MULTI-ROUTE SCAN LIVE");setClass("marketTag","tag");
+ setText("marketTag","AUTONOMOUS ROTATION · FOUR ASSETS");setClass("marketTag","tag");
  setText("engineStatus",all.length||active?"COMPOUNDING INTELLIGENCE LIVE":"WAITING FOR MARKETS");setClass("liveDot",all.length||active?"dot live":"dot");
- setText("enginePhase","CONTINUOUS FOUR-ASSET MULTI-ROUTE OBSERVATION");
+ setText("enginePhase","CONTINUOUS AUTONOMOUS FOUR-ASSET MARKET RANKING");
+ renderAutonomyBoard();
  setText("pairFeedState","DexScreener · direct PCOCK + PCOCK→WPLS routes · local Quoter");setText("marketError",state.lastMarketError||"");
  renderPools();renderWallet();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
 }
@@ -1271,7 +1393,8 @@ function selectBuyTarget(target){
  state.selectedBuyTarget=target;renderCockpitControls();
 }
 async function forceBuySelected(){
- const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:"DEX";
+ const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;
+ if(!target){setText("walletError","Choose an asset tile first. Autopilot does not need a manual asset selection.");return;}
  if(!state.localMode||!state.address){setText("walletError","Local signer is not connected.");return;}
  if(state.position){setText("walletError","A tracked position is already open. Cash it out or let its exit complete first.");return;}
  if(state.txOutcomeUncertain||state.pendingTxHash){setText("walletError","Force Buy is locked until the pending transaction is reconciled.");return;}
