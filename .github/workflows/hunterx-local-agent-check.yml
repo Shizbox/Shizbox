@@ -60,7 +60,13 @@ jobs:
           const state = {
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
             agentVersion: "1.9.2", localMode: true, routerVerified: { ok: true },
-            autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com?apikey=DO_NOT_REPORT", gasReserve: 250000,
+            autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com?apikey=DO_NOT_REPORT",
+            rpcTelemetry: { updatedAt: Date.now(), headSkewBlocks: 1, sameHeightHashConflict: false,
+              freshestHead: 123, providers: [{ name: "PublicNode", host: "pulsechain-rpc.publicnode.com",
+                status: "OK", ok: true, lastMs: 74, p50Ms: 78, p95Ms: 96, headNumber: 123,
+                headHash: "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+                lagBlocks: 0, samples: 4, successes: 4, errors: 0, rateLimits: 0, timeouts: 0 }] },
+            gasReserve: 250000,
             plsBalance: 548910, balances: { PCOCK: 3625.47, PNS: 0, DEX: 0, LEND: 0, HEX: 0 },
             takeProfitBps: 10150, activeTakeProfitBps: 10150, maxHoldSeconds: 1800,
             adaptiveTargetReason: "Waiting for live market metrics.", position: null, positionBalanceMismatch: false,
@@ -103,7 +109,8 @@ jobs:
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
             assert(report.includes("ERROR=Runtime transport error"), "error text must retain lowercase r/n/t");
             assert(report.includes("Compact HUNTER X report text preserved"), "event text must retain lowercase r/n/t");
-            assert(report.includes("RPC_TELEMETRY=NOT_CAPTURED"), "missing provider measurements must be explicit");
+            assert(report.includes("RPC_TELEMETRY=updated="), "provider measurement time must be present");
+            assert(report.includes("PublicNode@pulsechain-rpc.publicnode.com last=74ms p50=78 p95=96 head=123"), "RPC per-provider measurements must be present");
             assert(report.includes("multicall=NOT_IMPLEMENTED"), "unimplemented batching must not be implied");
             assert(report.includes("routeGraph=LIBERTY_V3_ONLY"), "unimplemented multi-DEX graph must be explicit");
             assert(report.includes("=== END HUNTER X CHAT REPORT ==="), "report end marker must survive trimming");
@@ -348,6 +355,19 @@ jobs:
           assert "self.slippage_bps" in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert len(h.RPC_URLS) >= 3
           assert "https://rpc.libertyswap.finance" in h.RPC_URLS
+          assert callable(getattr(h, "probe_rpc_endpoint", None))
+          assert callable(getattr(h, "decode_rpc_probe_response", None))
+          providers = [name for name, _url in h.configured_rpc_diagnostics()]
+          assert {"PublicNode", "LibertySwap", "PulseChainOfficial", "PulseChainStats"}.issubset(set(providers))
+          decoded_rpc = h.decode_rpc_probe_response([
+              {"jsonrpc":"2.0","id":1,"result":"0x171"},
+              {"jsonrpc":"2.0","id":2,"result":{"number":"0x10",
+               "hash":"0x" + "ab"*32,"parentHash":"0x" + "cd"*32,"timestamp":"0x123"}}
+          ])
+          assert decoded_rpc["chainId"] == 369
+          assert decoded_rpc["headNumber"] == 16
+          assert decoded_rpc["headHash"] == "0x" + "ab"*32
+          assert decoded_rpc["blockTimestamp"] == 0x123
           assert "HOLD_MAX_SECONDS=1800" in open("hunterx_local_agent.py", encoding="utf-8").read()
           # Verify the execution profile is persisted by the signer and blocked while armed.
           profile = object.__new__(h.Engine)
