@@ -2008,7 +2008,7 @@ class Engine:
     "positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"])) if position_balance_raw is not None else "unknown") if self.position else "0",
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
-    "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"WPLS","routeQuoteAssets":["WPLS"],
+    "tradeableAssets":list(TRADE_TARGETS),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
     "marketRegime":dict(self.market_regime),"regimePairHistoryPools":len(self.regime_pair_history),
     "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
