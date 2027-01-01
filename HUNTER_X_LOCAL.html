@@ -308,9 +308,73 @@ body{background:radial-gradient(ellipse at 50% -18%,#164a4a 0,transparent 42%),r
 @media(max-width:620px){.liquid-panel-head{align-items:flex-start;flex-direction:column}.liquid-telemetry{white-space:normal}.liquid-legend{grid-template-columns:repeat(2,minmax(0,1fr))}.liquid-legend-card:last-child{grid-column:1/-1}.liquid-footnote{text-align:left;line-height:1.7}.hero-instrument-row{grid-template-columns:1fr 1fr}.hero-core{grid-column:1/-1;grid-row:1}.main-dial{width:min(82vw,270px)}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.intel-board:after,.liquidity-vials-panel:after,.regime-glyph i,.signal-orbit:before,.signal-orbit:after,.signal-core,.cockpit-hero .trade-console:after{animation:none!important}.liquid-legend-card,.btn,.target-step{transition:none!important}}
 
+
+/* HUNTER X 2.0.1 · FULL-COCKPIT LIQUID GLASS + AMBIENT COMPUTE FIELD */
+:root{--bg:#03080d;--panel:#09151d;--panel2:#07111a;--line:#234650;--muted:#91aeb3;--text:#eafff8;--lime:#caff88;--teal:#56f0d6;--green:#81f5b5;--amber:#ffd789;--red:#ff8298}
+html{background:#03080d;scroll-behavior:smooth}
+body{position:relative;isolation:isolate;background:radial-gradient(ellipse at 52% -20%,#174d50 0,transparent 48%),radial-gradient(ellipse at 100% 55%,#183a5b35 0,transparent 42%),linear-gradient(160deg,#02070c,#08131b 50%,#03080e);background-attachment:fixed}
+#ambientCanvas{position:fixed;inset:0;z-index:0;width:100vw;height:100vh;pointer-events:none;opacity:.78;mix-blend-mode:screen}
+.app{position:relative;z-index:1;max-width:1720px}
+.top{padding:5px 3px 13px}.brand{gap:14px}
+.logo{position:relative;overflow:hidden;border-radius:15px;background:linear-gradient(145deg,#d5ff9a,#51e8d4 55%,#7a9bff);box-shadow:0 0 28px #76ffcf55,0 0 60px #57b8ff19}
+.logo:after{content:"";position:absolute;inset:-60% -20%;background:linear-gradient(110deg,transparent 42%,#fff9 50%,transparent 58%);transform:translateX(-65%);animation:logoGlassSweep 7s ease-in-out infinite}
+.brand h1{font-size:clamp(22px,2.1vw,29px);letter-spacing:-.075em;text-shadow:0 0 28px #8cffe419}
+.brand p{font-size:10px;color:#a9c4c5;letter-spacing:.025em}.eyebrow{color:#8bead9;text-shadow:0 0 16px #56f0d655}
+.status,.tag,.console-state,.intel-sync,.liquid-telemetry{backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 #edfffb13,0 7px 22px #0003}
+.shell{position:relative;overflow:hidden;border:1px solid #31545b;border-radius:30px;background:linear-gradient(145deg,#091923ef,#061018f4 70%,#09131aec);box-shadow:0 32px 110px #000a,inset 0 1px 0 #edfffb17,0 0 60px #56e5d20c;backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3)}
+.shell:before{content:"";position:absolute;inset:0 0 auto;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#c0fff3aa,#80bdff77,transparent);opacity:.7}
+.mission{background:linear-gradient(105deg,#102932a8,#091820b8);border-color:#2b4b52}.mission h2{font-size:clamp(14px,1.2vw,17px);letter-spacing:-.045em}
+.section,.pair,.stat,.balance,.instrument-panel,.live-metric,.market-reference,.profit-ladder,.force-order,.automation-preview,.decision,.regime-panel,.advanced-drawer,.intel-board,.liquidity-vials-panel{backdrop-filter:blur(22px) saturate(1.3);-webkit-backdrop-filter:blur(22px) saturate(1.3);box-shadow:inset 0 1px 0 #e8fffb12,0 12px 35px #0004}
+.section{position:relative;isolation:isolate;overflow:hidden;border:1px solid #284a52;border-radius:19px;background:linear-gradient(145deg,#0e2029d9,#09151de8 72%,#0b1b20db);transition:border-color .25s,box-shadow .25s,transform .25s}
+.section:after{content:"";position:absolute;z-index:-1;top:0;left:10%;width:80%;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,#b8fff466,transparent);opacity:.65}
+.section:hover{border-color:#3a6970;box-shadow:inset 0 1px 0 #effffb16,0 16px 42px #0005,0 0 34px #55e5d20a}
+.secthead h3{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#d9f6ef}.secthead span{color:#8eabb0}
+.pair{position:relative;overflow:hidden;border:1px solid #28464e;border-radius:17px;background:linear-gradient(150deg,#10232bdf,#09151def 70%,#0b1c20dd);transition:transform .2s ease,border-color .2s,box-shadow .2s}
+.pair:before{content:"";position:absolute;top:0;left:12%;width:76%;height:1px;background:linear-gradient(90deg,transparent,#a1ffee77,transparent);pointer-events:none}
+.pair:hover{transform:translateY(-2px);border-color:#5e9d95;box-shadow:inset 0 1px 0 #effffb15,0 14px 34px #0006,0 0 30px #53dfc51c}
+.pairname{font-size:12px;letter-spacing:.08em;color:#e8fff5}.price{font-size:clamp(22px,2.1vw,29px);text-shadow:0 0 24px #69ead11a}
+.pm{background:linear-gradient(145deg,#0c1d25,#09141b);border:1px solid #203d44;border-radius:10px;box-shadow:inset 0 1px 0 #e8fffb0a}
+.pm label,.stat label,.balance label,.field label{letter-spacing:.15em;color:#8da9ac}
+.stat{background:linear-gradient(145deg,#0d222b,#09151d);border-color:#24454c}.stat strong{font-size:clamp(15px,1.5vw,20px);text-shadow:0 0 24px #77eccc16}
+.balance{border:1px solid #24464d;background:linear-gradient(145deg,#0c2028,#07131b);border-radius:13px;transition:border-color .2s,transform .2s}
+.balance:hover{border-color:#468078;transform:translateY(-1px)}
+.instrument-panel{position:relative;overflow:hidden;border:1px solid #31565c;background:radial-gradient(ellipse at 50% 0,#1f686133,transparent 55%),linear-gradient(150deg,#0d252d,#08151d);border-radius:22px}
+.live-metric{border-color:#2a4c53;background:linear-gradient(145deg,#0a1c24,#08131a);border-radius:13px}
+.intel-board{border-color:#315e60;background:radial-gradient(ellipse at 80% -20%,#a9ff7e14,transparent 44%),linear-gradient(125deg,#0a1e25ed,#09141bef 66%,#12221f)}
+.liquidity-vials-panel{border-color:#3a7778;background:radial-gradient(ellipse at 50% 0,#3fc5ba20,transparent 60%),linear-gradient(145deg,#0c222b,#06121a 75%,#0b1c21)}
+.poolrow{border-color:#24444c;background:linear-gradient(110deg,#0b1c23,#08131a);border-radius:11px;transition:border-color .2s,background .2s}
+.poolrow:not(.head):hover{border-color:#477b78;background:linear-gradient(110deg,#10282d,#09171e)}
+.decision{border-color:#34564d;background:linear-gradient(110deg,#102a28,#0a1a20)}
+.ready,.activityrow{border-color:#203c43}.market-reference{border-color:#29474d;background:linear-gradient(145deg,#0b2027,#08151b)}
+.automation-preview{border-color:#2c5255;background:linear-gradient(145deg,#0b2027,#07141b)}
+.profit-ladder{border-color:#33564f;background:linear-gradient(145deg,#0e211f,#09161c)}
+.force-order{border-color:#37645e;background:radial-gradient(ellipse at 90% 0,#8bff9820,transparent 50%),linear-gradient(130deg,#10252a,#0b191e)}
+.regime-panel{border-color:#3a6260}.advanced-drawer{border-color:#31545b;background:linear-gradient(145deg,#0b2028f2,#06131af4)}
+.advanced-drawer>.content{background:linear-gradient(145deg,#09161e,#061018)}
+input,textarea,select{background:linear-gradient(145deg,#06131b,#0b1a21)!important;border-color:#31545b!important;color:#e9fff7!important;box-shadow:inset 0 1px 4px #0007}
+input:focus,textarea:focus,select:focus{border-color:#69e8ce!important;box-shadow:0 0 0 2px #5ce7ce24,0 0 24px #54e6cc16}
+button,.btn,.asset-choice,.target-step{transition:transform .18s ease,filter .18s ease,box-shadow .2s ease,border-color .2s ease}
+button:not(:disabled):hover,.btn:not(:disabled):hover{filter:brightness(1.12) saturate(1.12);box-shadow:0 9px 28px #55e4d122,inset 0 1px 0 #f1fff72a}
+button:not(:disabled):active,.btn:not(:disabled):active,.target-step:not(:disabled):active{transform:translateY(1px) scale(.985)}
+button:focus-visible,.btn:focus-visible,.asset-choice:focus-visible,.target-step:focus-visible{outline:2px solid #9dffe9;outline-offset:3px}
+.asset-choice{border-color:#2b5056;background:linear-gradient(150deg,#10252d,#07151d);box-shadow:inset 0 1px 0 #eafffb0d}
+.asset-choice.selected{box-shadow:inset 0 0 0 1px #caff8850,0 0 25px #baff7924,0 12px 28px #0004}
+.target-step{background:linear-gradient(145deg,#143b3a,#10232c);border-color:#4c9185}
+.force-buy-button{background:linear-gradient(110deg,#caff88,#74efd0 55%,#8bb6ff);border-color:#d7ffd1;box-shadow:0 8px 32px #82f0c53d,inset 0 1px 0 #fff}
+.trade-actions .btn.cash{background:linear-gradient(125deg,#bb5166,#651c3c 54%,#a34960);border-color:#e27d8a;box-shadow:0 9px 28px #fd64742b,inset 0 1px 0 #ffffff2a}
+#startAutoBtn.btn.primary{background:linear-gradient(125deg,#d0ff8e,#6df0d0);box-shadow:0 8px 30px #76f5c53a,inset 0 1px 0 #fff}
+#stopAutoBtn.btn.danger{background:linear-gradient(125deg,#9f394b,#561a2c);border-color:#d9687b}
+#cashOutBtn:disabled{opacity:.5;filter:saturate(.5)}#forceBuyBtn:disabled{opacity:.36;filter:saturate(.35)}
+.tag,.signal,.console-state{letter-spacing:.12em}.dot.live{box-shadow:0 0 12px #72ffb7,0 0 28px #70ffb75a}
+.foot{color:#82a2a8;border-color:#204149}
+@keyframes logoGlassSweep{0%,68%{transform:translateX(-65%);opacity:0}82%{opacity:.9}100%{transform:translateX(65%);opacity:0}}
+@media(prefers-reduced-motion:reduce){#ambientCanvas{display:none}.logo:after{animation:none}.pair,.balance,.section,button,.btn{transition:none!important}}
+@media(max-width:680px){.section{padding:11px}.brand p{max-width:75vw}.mission h2{font-size:13px}}
+
 </style>
 </head>
 <body>
+<canvas id="ambientCanvas" aria-hidden="true"></canvas>
 <div class="app">
  <header class="top">
   <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FIVE-ASSET ADAPTIVE MARKET ENGINE</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK + WPLS trade inventory · PCOCK / PNS / DEX / LEND / HEX rotation · PLS reserved for gas</p></div></div>
@@ -652,7 +716,7 @@ const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
 const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
-const DEFAULT_TAKE_PROFIT_BPS=10500,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
+const DEFAULT_TAKE_PROFIT_BPS=10300,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
@@ -664,7 +728,7 @@ const state={
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
- routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,
+ routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,cashoutRequested:false,
  busyReason:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
  position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
@@ -1034,6 +1098,54 @@ document.addEventListener("visibilitychange",()=>{
  else{drawLiquidityVials(performance.now());startLiquidityVialAnimation();}
 });
 window.addEventListener("resize",()=>drawLiquidityVials(performance.now()));
+let ambientFrame=0,ambientLastFrame=0,ambientWidth=0,ambientHeight=0,ambientCtx=null;
+function drawAmbientField(now){
+ const canvas=$("ambientCanvas");if(!canvas||!ambientCtx)return;
+ const dpr=Math.min(1.75,Math.max(1,window.devicePixelRatio||1));
+ const width=Math.max(1,window.innerWidth||document.documentElement.clientWidth);
+ const height=Math.max(1,window.innerHeight||document.documentElement.clientHeight);
+ if(width!==ambientWidth||height!==ambientHeight||canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+  ambientWidth=width;ambientHeight=height;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+  canvas.style.width=width+"px";canvas.style.height=height+"px";
+ }
+ const ctx=ambientCtx;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ const phase=now*.000035,halo=ctx.createRadialGradient(width*.5,height*.48,0,width*.5,height*.48,Math.max(width,height)*.72);
+ halo.addColorStop(0,"rgba(26,112,112,.09)");halo.addColorStop(.48,"rgba(22,62,92,.035)");halo.addColorStop(1,"rgba(1,7,12,0)");
+ ctx.fillStyle=halo;ctx.fillRect(0,0,width,height);
+ for(let lane=0;lane<4;lane++){
+  const y=height*(.18+lane*.21),amp=12+lane*8,grad=ctx.createLinearGradient(0,y,width,y+amp*2);
+  grad.addColorStop(0,"rgba(77,236,208,0)");grad.addColorStop(.34,"rgba(77,236,208,.11)");grad.addColorStop(.7,"rgba(114,153,255,.08)");grad.addColorStop(1,"rgba(77,236,208,0)");
+  ctx.beginPath();
+  for(let x=0;x<=width;x+=18){
+   const yy=y+Math.sin(x*.004+phase*(1+lane*.12)+lane)*amp+Math.sin(x*.0018-phase*.75+lane)*amp*.55;
+   if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
+  }
+  ctx.strokeStyle=grad;ctx.lineWidth=1+lane*.18;ctx.stroke();
+ }
+ const spacing=68,cols=Math.ceil(width/spacing),rows=Math.ceil(height/spacing);
+ for(let row=0;row<=rows;row++)for(let col=0;col<=cols;col++){
+  const x=col*spacing+Math.sin(phase*1.8+row*.73+col*.31)*4;
+  const y=row*spacing+Math.cos(phase*1.5+col*.59-row*.37)*4;
+  const pulse=.28+.34*(.5+.5*Math.sin(phase*3+col*.7+row*.53));
+  ctx.beginPath();ctx.arc(x,y,1.05,0,Math.PI*2);ctx.fillStyle="rgba(123,240,221,"+pulse*.42+")";ctx.fill();
+ }
+}
+function animateAmbientField(now){
+ if(document.hidden){ambientFrame=0;return;}
+ if(now-ambientLastFrame>=40){drawAmbientField(now);ambientLastFrame=now;}
+ ambientFrame=requestAnimationFrame(animateAmbientField);
+}
+function initAmbientCanvas(){
+ const canvas=$("ambientCanvas");if(!canvas)return;
+ ambientCtx=canvas.getContext("2d",{alpha:true,desynchronized:true});if(!ambientCtx)return;
+ drawAmbientField(performance.now());
+ if(!reducedLiquidityMotion()&&!document.hidden&&!ambientFrame)ambientFrame=requestAnimationFrame(animateAmbientField);
+ window.addEventListener("resize",()=>drawAmbientField(performance.now()),{passive:true});
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){if(ambientFrame)cancelAnimationFrame(ambientFrame);ambientFrame=0;}
+  else{drawAmbientField(performance.now());if(!reducedLiquidityMotion()&&!ambientFrame)ambientFrame=requestAnimationFrame(animateAmbientField);}
+ });
+}
 function renderAutonomyBoard(){
  const root=$("intelRows");if(!root)return;
  const now=Date.now(),fresh=Number(state.marketScanAt)>0&&now-Number(state.marketScanAt)<=60000;
@@ -1159,13 +1271,14 @@ function renderAutoPanel(){
  setText("allocationBadge",mode==="LOW_VOLUME"?"18% MICRO TICKET":(state.currentEntryPct||90)+"% · 90% CAP");
  for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
- if(status){status.textContent=state.autoBusy?(state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
+ if(status){status.textContent=state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
   state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · EXIT MANAGED":
-  freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.autoArmed?"armed":"";}
+  freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
  if(start)start.disabled=state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
- if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
+ const cashoutQueueAllowed=state.autoBusy&&state.busyReason==="AUTOPILOT_CYCLE";
+ if(cashOut)cashOut.disabled=!state.localMode||!state.position||state.positionBalanceMismatch||(state.autoBusy&&!cashoutQueueAllowed)||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
  const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
  const saveProfileButton=$("saveStrategyBtn"),resetProfileButton=$("resetStrategyBtn");
  if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
@@ -1527,7 +1640,7 @@ function applyAgentStatus(data){
  state.routeGraph=data.routeGraph||null;state.routeToleranceUsd=String(data.routeToleranceUsd||"0.05");
  state.plsUsd=data.plsUsd??null;state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
- state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;
+ state.autoArmed=!!data.autoArmed;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.cashoutRequested=!!data.cashoutRequested;
   state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
   state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);state.marketFeedDurationMs=Number(data.marketFeedDurationMs||0);
   state.marketScanError=data.marketScanError||null;
@@ -1759,26 +1872,28 @@ async function reconcilePartialSale(){
 }
 async function cashOutPosition(){
  const p=state.position;
- if(!state.localMode||!p){setText("walletError","No tracked open position is available for cash out.");return;}
- if(state.autoBusy){setText("walletError","The trading engine is busy. Try Cash out again when the current cycle finishes.");return;}
- const qa=p.quoteAsset||"PCOCK";
- const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will use a fresh verified reverse Liberty V3 route and maximum "+slippagePctText(state.slippageBps)+" slippage. Proceeds will return in "+qa+" (not necessarily PCOCK).\n\nEntry/exit gas is deducted only when quote conversion is available. Autopilot remains OFF after cash out.";
+ if(!state.localMode||!p){setText("walletError","No tracked open position is available for Cash Out.");return;}
+ if(state.cashoutRequested){setText("walletError","Cash Out is already queued with the local signer.");return;}
+ const qa=p.quoteAsset||"WPLS",willQueue=state.autoBusy;
+ const message="CASH OUT THE ENTIRE TRACKED "+p.target+" POSITION NOW?\n\nThis bypasses the "+targetPctText(state.takeProfitBps)+" take-profit target and may realize a loss. The local signer will select a fresh verified Liberty V3 or full ExecuteSim Umbra reverse route and apply the configured "+slippagePctText(state.slippageBps)+" maximum slippage. Proceeds will return in "+qa+" (not necessarily PCOCK).\n\n"+(willQueue?"Autopilot will stop now. Cash Out will queue behind the current safe quote/read cycle and begin once the signer is free. If a transaction is pending or uncertain, the request will be blocked rather than risking a duplicate.":"Autopilot will remain OFF after Cash Out.")+"\n\nEntry/exit gas is deducted only when quote conversion is available.";
  if(!window.confirm(message))return;
  const button=$("cashOutBtn");if(button)button.disabled=true;
- setText("walletError","Manual cash out in progress · local signer is quoting and preparing the full-position sale.");
+ setText("walletError",willQueue?"CASH OUT QUEUED · stopping autopilot and waiting for the current safe cycle to release the signer…":"Manual Cash Out in progress · local signer is quoting and preparing the full-position sale.");
  try{
   const result=await localApi("/cashout","POST");
   if(result.status)applyAgentStatus(result.status);
   await refreshLocalAgent();
-  log("Manual cash out completed · position closed · autopilot remains OFF.","good");
+  if(result.queued){
+   setText("walletError","CASH OUT QUEUED · local signer will sell the tracked "+p.target+" position immediately after the current safe cycle. Autopilot is OFF.");
+   log("Manual Cash Out queued · waiting for safe signer release; no sell has been broadcast yet.","warn");
+  }else{
+   log("Manual Cash Out confirmed · position closed · autopilot remains OFF.","good");
+   setText("walletError","");
+  }
  }catch(e){
-  const msg=String(e.message||e).slice(0,180);
-  setText("walletError",msg);
-  log("Manual cash out failed · "+msg,"bad");
-  await refreshLocalAgent();
- }finally{
-  renderAutoPanel();
- }
+  const msg=String(e.message||e).slice(0,180);setText("walletError",msg);
+  log("Manual Cash Out failed · "+msg,"bad");await refreshLocalAgent();
+ }finally{renderAutoPanel();}
 }
 async function quoteSellState(metric,position){
  const qty=BigInt(position.amountRaw);
@@ -2143,6 +2258,7 @@ function persistMarketHistory(){
  catch(e){setText("footerStatus","Market history storage full; current-session monitoring continues.");}
 }
 async function boot(){
+ initAmbientCanvas();
  loadStrategy();
  loadMarketHistory();
  loadPosition();
@@ -2153,7 +2269,7 @@ async function boot(){
  }catch(e){}
  pollMarkets();
  setInterval(pollMarkets,PAIR_POLL_MS);
- setInterval(()=>{if(state.autoArmed)refreshLocalAgent();},PAIR_POLL_MS);
+ setInterval(()=>{if(state.autoArmed||state.autoBusy||state.cashoutRequested)refreshLocalAgent();},PAIR_POLL_MS);
  try{
   const chain=await publicRpc("eth_chainId",[]);
   state.lastRpcOk=Number(fromHex(chain))===CHAIN;
