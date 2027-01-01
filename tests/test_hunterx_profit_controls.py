@@ -85,6 +85,13 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(result["PNS"])
         self.assertEqual(engine.persisted, result)
 
+    def test_asset_toggle_requires_a_boolean_not_truthy_strings(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.enabled_assets = normalize_enabled_assets()
+        with self.assertRaisesRegex(RuntimeError, "true or false"):
+            Engine.set_asset_enabled(engine, "DEX", "false")
+
     def test_force_buy_refuses_a_globally_disabled_asset_before_other_work(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
