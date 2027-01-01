@@ -196,3 +196,154 @@ These sources are research inputs, not approval to import third-party signing co
 - Automatic spending of PLS above/below the gas reserve without a separately agreed WPLS funding design.
 
 **Implementation order:** finish/merge the 1.9.1 RPC foundation → add quote-asset-aware PCOCK/WPLS support and preserve legacy DEX position accounting → build low-volume sequential tranche mode with gas-aware net targets → improve feed/node/simulation → prototype multi-DEX arbitrage and optional private back-runs in paper mode → only then consider any live enablement.
+
+## 13. RPC quorum, block-edge timing and state snapshots — expanded research
+
+The newer infrastructure notes are useful as hypotheses, not as measured facts about this user's machine. HUNTER X must store provider configuration separately from source control and measure every endpoint from the machine where the signer runs.
+
+### 13.1 Provider registry and read-race policy
+
+Candidate endpoints to evaluate (never trust an endpoint only because its URL is listed):
+
+| Provider | Candidate endpoint | Access / role | Required evidence |
+|---|---|---|---|
+| PublicNode | \`https://pulsechain-rpc.publicnode.com\` and \`wss://pulsechain-rpc.publicnode.com\` | Existing primary read candidate; WSS head/log feed candidate | Local p50/p95, error/429 rate, head lag, WSS delivery/gap/reconnect rate |
+| PulseChain official | \`https://rpc.pulsechain.com\` | Independent fallback/read and eventual broadcast candidate | Same checks; verify chain 369 and block hashes |
+| LibertySwap RPC | \`https://rpc.libertyswap.finance\` | Existing candidate from 1.9.1; runtime deployment checks remain mandatory | Reachability and latency still require runtime measurement |
+| PulseChainStats | \`https://rpc.pulsechainstats.com\` | Optional read/broadcast candidate | Endpoint availability, chain 369, code checks, p50/p95 and current-head agreement |
+| Dwellir | Keyed HTTPS/WSS PulseChain endpoint | Optional production subscription candidate; account/key required | Plan quota, authenticated WSS, request limits, head/log delivery and reconnect behavior |
+| SwiftNodes | Keyed HTTP/WSS endpoint | Optional subscription and RPC candidate; API key required | Key-specific limits, subscription support, p50/p95, delivery gaps and reconnect behavior |
+
+The provider list is not a ranking. PublicNode documents HTTP and WSS; Dwellir and SwiftNodes publish PulseChain access with plan/key-dependent behavior. PulseChainStats has published a PulseChain RPC endpoint. None of these statements prove the lowest latency or best reliability from the user's home network. Measure it locally and preserve raw samples. Do not put API keys in GitHub files, dashboard source, exported reports, console messages or ChatGPT. Use a local-only settings file/environment variable and report a provider alias/hostname only.
+
+For **read requests**, implement a bounded parallel race/probe using independent requests and strict per-provider timeouts. Maintain rolling samples for:
+- request latency p50/p95/max and sample count;
+- successes, timeouts, HTTP 429, JSON-RPC errors and connection failures;
+- chain ID, head number, head hash, timestamp and age;
+- lag versus the freshest quorum head;
+- bytecode/factory/router/Quoter verification state;
+- WSS connected state, last head received, head gaps, reconnect count and event lag.
+
+Select a state snapshot by freshness and block-hash agreement, not by fastest response alone. A quick response from a node one or two blocks behind must not win. A provider reporting the same height but a different block hash is a fork/reorg warning and must be excluded until resolved. Reject or segregate snapshots older than the configured maximum lag. Keep an explicit \`UNKNOWN\` state when a provider cannot be measured.
+
+A practical read quorum may require two independent providers to agree on chain ID, block number and block hash before using the snapshot for a high-value candidate. If only one provider is healthy, allow observation but do not relax any execution verification rule. Record why a provider was excluded.
+
+For **transaction broadcast**, do not conflate request racing with read quorum. The initial 1.10 release should continue using one selected verified submit endpoint. A later controlled test may broadcast the *same already-signed raw transaction bytes* to multiple independent endpoints in parallel, after proving identical chain ID/nonce/hash and measuring duplicate-submission behavior. It must never sign two different transactions for the same intent, create a replacement while status is uncertain, or bypass receipt reconciliation. Broadcasting to more endpoints is not proof of faster inclusion.
+
+### 13.2 WebSocket block-edge observer
+
+Use WSS \`newHeads\` and, where supported, verified pool \`logs\` subscriptions to trigger a scan. WSS is a notification source, not a source of unquestioned state. On each new head:
+1. Record provider, receive timestamp, header number, hash, parent hash and header timestamp.
+2. Detect gaps, duplicate heads, out-of-order heads and parent-hash discontinuities.
+3. Reconnect with bounded exponential backoff and re-subscribe; record the missing interval.
+4. Query a block-pinned snapshot and verify its block hash before route analysis.
+5. Re-check the target state at the chosen block before any simulation or transaction construction.
+
+The “first 500 ms” is a measurable latency objective, not an assumption. Report head-arrival-to-candidate-complete and candidate-complete-to-simulation-complete distributions. Public HTTP/WSS delivery cannot guarantee inclusion before the next competing transaction; a nominal 10-second block interval does not grant a guaranteed full execution window.
+
+### 13.3 Multicall3 snapshot batching
+
+The canonical Multicall3 address proposed in the research notes is \`0xcA11bde05977b3631167028862bE2a173976CA11\`; published deployment data includes PulseChain mainnet. It must still pass chain ID, bytecode and method-return verification on the selected RPC at runtime.
+
+Use Multicall3 to batch read-only calls such as pool token addresses, fee parameters, token decimals, reserves/balances, liquidity and selected oracle/quote state. Preserve one result row per call, including its target, calldata selector, success flag, decoded value and error. Split batches by configured gas and response-size budgets; do not assume a 100-call request always fits one provider's limits.
+
+**Block identity matters:** \`aggregate3\` returns per-call success/return data but does not itself provide the snapshot block number/hash. Use a method that returns block metadata (for example \`blockAndAggregate\` / \`tryBlockAndAggregate\`) or pin the \`eth_call\` to an explicit block tag and independently verify that block's hash. Do not mix results from different block heights in one route graph. A batch failure is a failed snapshot, not an all-zero market.
+
+Compare batched reserve reads against direct reads and canonical Quoter outputs on a sample of pools before relying on the batch decoder. Multicall improves transport efficiency; it does not replace exact swap simulation or pool validation.
+
+### 13.4 Multi-DEX directed route graph and negative-cycle discovery
+
+Build a directed graph from **verified pool edges**. Each directed edge must carry venue, chain, factory, pool address, token-in/out, decimals, fee tier read/verified from the actual venue, liquidity/depth, block number/hash, freshness and execution adapter. Rates are size-dependent; use spot/marginal rate only for candidate discovery.
+
+For discovery, convert a normalized edge rate to a negative-log weight, conceptually:
+
+\`weight = -ln(rate × (1 - feeRate))\`
+
+A cycle whose summed marginal weights are negative is only a candidate. Run bounded cycle detection (Bellman-Ford or a strictly bounded SPFA implementation) with:
+- explicit maximum 2–5 hops for initial research;
+- maximum vertices/edges and wall-clock work budget;
+- per-cycle no-repeat token rules, cycle extraction and deduplication;
+- decimal normalization, token transfer behavior and exact fee handling;
+- deterministic replay from a recorded block snapshot.
+
+Do not call the graph “profitable” based on a negative marginal cycle. For each candidate, run exact pool/Quoter math at multiple bounded order sizes; measure gross output, price impact, all pool/protocol fees, transfer taxes, gas in the cycle's quote asset, builder bid if any, execution buffer and final quote-denominated net profit. Require complete cycle return to its start asset. Reject routes with stale, incomplete, non-canonical or mismatched block state. SPFA can have poor worst-case behavior; its work must be bounded and timeouts must fail closed.
+
+Initial venue order:
+1. Existing Liberty V3 execution path remains the sole live adapter.
+2. Verify PulseX V2 contracts, token order, pool code, fee semantics and route simulation; then enable as paper-only graph edges.
+3. Research 9mm V3 tiers and PHUX pools/vaults; add each only after verified deployment data and independent adapter tests.
+4. Use Piteas/aggregator outputs as discovery hints only, not as proof of the route or fill price.
+
+Do not add PulseX V1. Research found that V1 and V2 have the same stated 0.29% gross swap fee, but the split differs: the 0.22% LP / 0.07% protocol split is associated with V2; V1 has a reported fee-growth accounting issue that directs fee growth to the protocol. The supplied note incorrectly assigns the V2 split to V1. Treat both protocol rules and fee treatment as on-chain verification requirements, not hardcoded constants.
+
+### 13.5 State-override simulations
+
+State-override \`eth_call\` can be a useful stateless experiment where the specific RPC client supports the override parameter and the intended state/code override is valid. Support is not universal across providers and a call accepted by a node is not evidence that a transaction will execute identically in the target block. First test method support, override semantics and deterministic replay against a local fork or recorded block. Never let an unsupported state-override request silently fall back to an unmodified call. Report override support as provider-specific and keep the feature paper-only until differential tests against actual receipts pass.
+
+### 13.6 PHUX flash-loan and executor-contract research
+
+PHUX is described as Balancer V2-compatible, but that does **not** prove the PHUX Vault charges zero flash-loan fees. A zero-fee statement about canonical Balancer cannot be transferred to a fork. The PHUX Vault address found in unofficial developer documentation is a discovery reference only; verify live bytecode, Vault address, token balance, callback behavior, \`feeAmounts\`, repayment and protocol configuration directly on chain. Simulate fee changes, token taxes and revert behavior.
+
+No flashloan borrower or custom multi-hop executor is in scope for 1.10 live execution. If researched later, the contract must enforce atomic repayment and a quote-asset \`minProfit\` after every fee and gas/builder cost; use an independent audit and a dedicated limited wallet. A reverted transaction still costs gas. “Atomic revert” protects principal inside the call, not transaction gas or operational risk.
+
+### 13.7 Signing and key separation
+
+Keep the private key out of the browser. HUNTER X's browser is a local dashboard; the Python signer and encrypted local keystore remain the signing boundary. Do not copy the suggested in-memory browser burner key/WebCrypto scheme into the UI. Browser-side encryption is not a hardware security boundary, and automatic signing removes the wallet popup but does not remove key-extraction or malware risk. Use a dedicated wallet, exact approvals, a local encrypted keystore, strict PLS gas floor and per-trade spend caps.
+
+Optional private-bundle work stays separate from ordinary RPC execution. A future relay client must use an isolated relay-authentication key, never the funded signer key, and must remain off until allowlisting, exact trigger+backrun replay, max bid, expiry, inclusion and final balance delta are all independently validated. Do not implement public-mempool sandwiching or front-running.
+
+## 14. Evidence hierarchy and research-source corrections
+
+Classify every finding as one of:
+- **Observed:** captured from the user's actual runtime, including timestamp and block identity.
+- **Verified on chain:** exact contract/code/state read at a stated block.
+- **Reproduced:** deterministic replay or test result with inputs and outputs.
+- **Hypothesis:** reasoned candidate not yet measured.
+- **Unavailable:** requested evidence not collected.
+- **Rejected:** failed a named gate, with the precise reason.
+
+Do not silently turn unavailable into zero, failed into a result, quote into a fill, HTTP acceptance into bundle inclusion, or a market price into executable P/L.
+
+Research notes to retain:
+- PublicNode documents PulseChain HTTPS and WSS endpoints; the existence of WSS does not establish low event latency or pending-transaction visibility from this PC.
+- Dwellir and SwiftNodes offer keyed access and plan-dependent rates. Their advertised limits/monitoring are not a substitute for local p50/p95 and error measurements. Keep provider API keys local and out of the report.
+- PulseChainStats has published an RPC endpoint; add it only as a candidate after runtime verification.
+- Multicall3 is deployed on PulseChain per published deployment data, but runtime code and method tests remain mandatory.
+- PulseX V1/V2 fee split distinction above must be tested from the actual pool and protocol semantics.
+- PHUX's Balancer V2 compatibility alone does not prove zero flash-loan fees.
+- The Rust MEV example remains Ethereum/Uniswap-specific. Borrow simulation and bounded sizing concepts only; do not port its sandwich strategy.
+- PulseChain MCP and OpenPulsechain analytics remain read-only/context sources; scheduled indexers are not block-edge execution feeds.
+
+## 15. Next-run research packet — what the ChatGPT report must tell us
+
+The report must let the next analysis answer: what did the agent observe, at what block and time, what did it quote, what did it reject, why did it choose or not choose a trade, what actually filled, and what net result was realized? It must remain a bounded paste to fit one ChatGPT message.
+
+### 15.1 Mandatory compact report fields
+
+1. **Build/session:** agent/dashboard version, build commit, chain ID, session start/end, run duration, last update age, market scan age and sample count.
+2. **Safety state:** wallet short address, signer online, router verification, autopilot, busy/reason, pending hash/uncertain state, protected PLS floor and current PLS.
+3. **Inventory:** balances for every trade/quote asset (including WPLS when enabled), decimals, quote asset, free/locked/untracked amounts, current position and allocation against the one global 90% cap.
+4. **Position ledger:** target, quote asset, raw/decimal amount, actual input cost, entry receipt/block, route path/venue/fees/pools, opened time, tracked baseline, balance mismatch and partial-disposal reconciliation.
+5. **Exit economics:** current reverse-route quote, slippage-adjusted proceeds, required floor, gross/net estimate and quote asset; gas estimate/conversion; adaptive target reason; distinguish unrealized Quoter estimate from realized receipt P/L.
+6. **Market candidates:** up to six ranked candidates, with pair/pool and venue IDs, token path, exact fee tier, liquidity/depth, 1m/5m/15m return, acceleration, buys/sells, volume, turnover, buy pressure, data age, score/components, Quoter output, candidate size and quote denomination.
+7. **Rejected candidates/no-trade reasons:** count by gate and a small sample of rejection codes (stale block, no pool, wrong factory, invalid fee, low liquidity, low activity, tax/transfer behavior, quote fail, slippage, gas conversion unavailable, net edge <= buffer, stale data, simulation fail). No entry must have a reason, not just “nothing happened.”
+8. **RPC and feed:** provider alias/host without credential; chain ID, head number/hash, latency samples/p50/p95, error/429/timeout counts, head skew; WSS state, newest head age, event lag, gaps/reconnects.
+9. **Snapshot:** Multicall3 address verification, method used, call count, success/fail count, block number/hash and direct-read cross-check result.
+10. **Graph/research:** venues verified/active, pool and edge counts, cycles tested, full-route quote sizes, gas-inclusive net result, simulation result and why each candidate was rejected.
+11. **Execution lifecycle:** each tx hash, side, route, requested amount, actual token balance delta, receipt block/status, actual gas, pool fees if known, actual quote received, realized quote-denominated net P/L; no secrets and no full raw signed transactions.
+12. **Experiment summary:** hypothesis ID/version, treatment/control, samples, fills, wins/losses, mean/median net bps, profit factor, drawdown, time in position, fees/gas, slippage, failure/revert counts, missed opportunities and confidence/limitations.
+
+### 15.2 Report privacy and size policy
+
+- The paste report target is **7,200 characters maximum** for a single ChatGPT message. Always include a measured final character count and a stable report end marker.
+- Priority order when trimming: build/safety/position/exit → realized transactions → top candidates → no-trade reasons → RPC and snapshot health → graph experiment summary → recent events. Never truncate the position, pending-transaction state, errors or end marker to save space.
+- Keep up to six compact candidate rows and up to five representative rejection examples; aggregate all remaining counts.
+- Report unavailable fields as \`NOT_CAPTURED\` or \`NOT_IMPLEMENTED\`, not zero.
+- Do not include private keys, seed phrases, keystore contents/passwords, local pairing tokens, API keys, auth headers, raw signed transaction bytes, full personal address or filesystem secrets. Use wallet shortening and provider aliases.
+- If one report cannot carry every route or transaction, include the summary and top evidence only; store detailed local diagnostic history separately and offer a manually generated export only when explicitly requested. Do not silently grow the paste beyond its hard cap.
+
+### 15.3 Hypothesis registry and experiment discipline
+
+Every proposed optimization gets a stable hypothesis ID, version, exact change, baseline/control, observation interval, eligible pairs/venues, sample count, success metric, stop condition and evidence link. Change one material variable at a time where possible. A higher trade count is not proof of greater edge. Keep hypotheses such as provider race, WSS block-edge response, Multicall batching, low-volume 18% tickets, SPFA cycle discovery, state overrides and PHUX flash loans separate so we can tell which one helped or hurt.
+
+**1.9.2 implementation note:** the current report-only increment captures fields already available from the 1.9.1 state and explicitly marks the new RPC, WSS, Multicall3 and graph telemetry as unavailable. Sections 13–15 describe future 1.10 work; they do not claim that those modules already exist or that the next 1.9.2 run measures them.
