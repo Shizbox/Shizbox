@@ -776,7 +776,7 @@ function renderCockpitControls(){
  TRADE_TARGETS.forEach(target=>{
   const [buttonId,priceId,metaId]=ui[target],button=$(buttonId),m=bestMetric(target),candidate=bestRouteCandidate(target);
   if(button){button.classList.toggle("selected",selected===target);button.setAttribute("aria-pressed",selected===target?"true":"false");}
-  const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
+  const ref=target==="PCOCK"?state.pcockWatch:target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
   setText(priceId,candidate?fmtMoney(candidate.priceUsd,7):m?fmtMoney(m.price,7):ref&&ref.available?fmtMoney(ref.priceUsd,7):"No direct quote");
   const verified=m&&state.verified[m.key]&&state.verified[m.key].ok;
   let meta=candidate?(candidate.routeName+" · "+fmtMoney(candidate.volume5m,0)+" 5m · "+fmtPct(candidate.r5)+" 5m · "+fmtMoney(candidate.liquidity,0)+" liq · Quoter live"):
@@ -789,9 +789,10 @@ function renderCockpitControls(){
  renderReferenceMarket("pcockReference",state.pcockWatch);renderReferenceMarket("wplsReference",state.wplsWatch);
  setText("forceBuyLabel",selected?"FORCE BUY "+selected:"SELECT ASSET");
  const locked=state.txOutcomeUncertain||!!state.pendingTxHash,m=selected?bestMetric(selected):null,v=m&&state.verified[m.key],candidate=selected?bestRouteCandidate(selected):null;
- const marketPass=!!selected&&(!!candidate||!!(m&&m.eligible&&v&&v.ok&&m.turnover*100>=strategy.minTurnoverPct));
+ const quoteAsset=selected?QUOTE_ASSET_FOR_TARGET(selected):"PCOCK";
+ const marketPass=!!candidate&&!!candidate.autoEligible;
  const gates=!!selected&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
-  Number(state.plsBalance)>=state.gasReserve&&Number(state.balances.PCOCK)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
+  Number(state.plsBalance)>=state.gasReserve&&Number(state.balances[quoteAsset])>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
  if(locked)hint="EXECUTION LOCKED · unresolved transaction "+String(state.pendingTxHash||"").slice(0,18)+"… must be reconciled before any new order.";
@@ -802,10 +803,10 @@ function renderCockpitControls(){
  else if(!state.localMode)hint="LOCAL SIGNER OFFLINE · start the local agent before placing an order.";
  else if(Number(state.chainId)!==CHAIN||!state.routerVerified.ok)hint="ROUTE LOCKED · PulseChain 369 and Liberty V3 router/Quoter verification are required.";
  else if(Number(state.plsBalance)<state.gasReserve)hint="GAS RESERVE LOCK · PLS must remain above the protected reserve.";
- else if(!(Number(state.balances.PCOCK)>0))hint="NO PCOCK AVAILABLE · this wallet needs PCOCK trading inventory.";
+ else if(!(Number(state.balances[quoteAsset])>0))hint="NO "+quoteAsset+" AVAILABLE · fund the matching trading inventory; native PLS is never used as trade principal.";
  else if(!selected)hint="AUTOPILOT IS THE DEFAULT · no manual asset selected. Arm autopilot and the signer independently picks the highest-ranked live verified route. Select a tile only to override ranking for one manual entry.";
- else if(candidate)hint="READY · "+candidate.routeName+" · full-route Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta.PCOCK??18)),4)+" PCOCK. The signer rechecks all pools and quotes immediately before signing.";
- else if(!m)hint=selected+" has no fresh signer-verified direct or PCOCK→WPLS→target route meeting current liquidity and activity gates.";
+ else if(candidate)hint="READY · "+candidate.routeName+" · Quoter output "+fmtQty(Number(formatUnits(BigInt(candidate.quoteOut),state.tokenMeta[quoteAsset]??18)),4)+" "+quoteAsset+". The signer rechecks route, gas and quote before signing.";
+ else if(!m)hint=selected+" has no fresh signer-verified "+quoteAsset+" entry route passing the current regime gates.";
  else if(!marketPass)hint=selected+" is visible but not execution-ready · check liquidity, five-minute turnover, transaction activity and canonical Liberty V3 pools.";
  else hint="READY · the local signer will compare direct PCOCK and WPLS routes and re-quote before signing.";
  setText("forceBuyHint",hint);
@@ -818,7 +819,7 @@ function renderCockpitControls(){
  setText("heroPnlCaption",state.position?"ESTIMATED NET RETURN":"NO ACTIVE TRADE");
  const x=state.position&&state.exitStatus&&state.exitStatus.target===state.position.target?state.exitStatus:null,pnl=x?num(x.estimated_net_pct):null,heroValue=$("heroPnlValue");
  if(heroValue)heroValue.textContent=state.position?(pnl===null?"QUOTE PENDING":(pnl>0?"+":"")+pnl.toFixed(2)+"%"):"SCANNING";
- setText("heroPnlUnit",state.position?"PCOCK · GAS EXCLUDED":"LIVE MARKET TELEMETRY");
+ setText("heroPnlUnit",state.position?((state.position.quoteAsset||"PCOCK")+" · NET AFTER ESTIMATED GAS"):"LIVE MARKET TELEMETRY");
  setText("heroQuoteState",state.position?(x?"QUOTER UPDATE · "+new Date(Number(x.updatedAt)*1000).toLocaleTimeString():"WAITING FOR SIGNER QUOTE"):"MARKET FEED · "+marketStrength+"/100 STRENGTH");
  const pnlArc=$("pnlGaugeArc");
  if(pnlArc){const clamped=pnl===null?0:Math.max(-10,Math.min(15,pnl)),progress=pnl===null?0:(clamped+10)/25;
@@ -849,7 +850,7 @@ function renderAutonomyBoard(){
     scoreComponents:{volume:volumeStrength,turnover:turnoverStrength,momentum:momentumStrength,
      buyPressure:buyPressure,transactionConfidence:transactionConfidence,depth:depthStrength}};
   }
-  const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
+  const ref=target==="PCOCK"?state.pcockWatch:target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
   if(ref&&ref.available){
    const volume=Number(ref.volume5m||0),liquidity=Number(ref.liquidity||0);
    const score=0.30*(volume/maxVolume)+0.24*Math.max(0,Math.min(1,(volume/Math.max(1,liquidity))/0.005))+0.11;
@@ -1173,7 +1174,7 @@ function bestMetric(target){
 function renderPair(target){
  const m=bestMetric(target),prefix=target.toLowerCase();
  if(!m){
-  const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
+  const ref=target==="PCOCK"?state.pcockWatch:target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
   setText(prefix+"PoolSub",ref&&ref.available?("No direct PCOCK route · reference "+ref.quoteSymbol+" at "+ref.dexId):"No exact PCOCK pair pool found");
   setText(prefix+"Price",ref&&ref.available?fmtMoney(ref.priceUsd,7):"—");setText(prefix+"UsdChange",ref&&ref.available?fmtPct(ref.change5m):"—");
   setText(prefix+"MarketCap","MCap —");
