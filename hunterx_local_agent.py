@@ -1950,7 +1950,7 @@ class Engine:
      self.last_update=time.time()
   try:
    self.chain_check()
-   balances={symbol:units(self.balance(symbol),self.decimals_for(symbol)) for symbol in ("PCOCK","WPLS",*TRADE_TARGETS)}
+   balances={symbol:units(self.balance(symbol),self.decimals_for(symbol)) for symbol in ("PCOCK","WPLS","PDAI",*TRADE_TARGETS)}
    pls=units(self.pls(),18); chain=CHAIN_ID
   except Exception as exc:
    balances={}; pls=None; chain=None; self.last_error=str(exc)[:220]
