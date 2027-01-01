@@ -1,4 +1,4 @@
-# HUNTER X local signer — version 1.9.1 (autonomous market intelligence; signer 1.9.1)
+# HUNTER X local signer — version 1.9.2 (autonomous market intelligence; signer 1.9.2)
 
 This local Windows agent signs transactions for a dedicated trading wallet. The web dashboard runs from 127.0.0.1 and does not have access to the wallet key.
 
@@ -15,6 +15,11 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 6. Create a strong keystore password of at least 12 characters. The tool encrypts the key under your Windows local app-data folder.
 7. The local dashboard opens at http://127.0.0.1:8765/.
 
+## Version 1.9.2 report scope
+
+- Version 1.9.2 is a report/diagnostics improvement over the 1.9.1 RPC-resilience candidate. It does not add new trade venues, WSS execution, Multicall3, cross-DEX graph execution, state overrides, flash loans, or private bundle submission.
+- RPC latency percentiles, block-head skew, WSS delivery and no-trade rejection counts are explicitly labelled NOT_CAPTURED until a later instrumented release measures them. Do not infer zero latency, zero rejects, or a profitable opportunity from missing telemetry.
+
 ## Runtime resilience and position monitoring
 
 - The agent tries PublicNode first, `rpc.libertyswap.finance` second, and `rpc.pulsechain.com` third. Every candidate must independently pass chain ID 369 plus configured Liberty factory/router/Quoter deployment checks before it can be used; an endpoint that fails verification is skipped.
@@ -22,8 +27,8 @@ This local Windows agent signs transactions for a dedicated trading wallet. The 
 - The agent does **not** blindly retry when a transaction submission or receipt status is uncertain. It stops and displays the transaction hash for manual reconciliation before re-arming.
 - While a position is open, the local signer generates a fresh Liberty V3 Quoter valuation whenever the dashboard polls status (normally about every 7 seconds). It applies the configured live slippage buffer and reports estimated PCOCK proceeds, estimated PCOCK profit/loss, percentage versus actual entry cost and quote timestamp. These are estimates, not guaranteed fills or profit.
 - The dashboard also displays the agent build version, active RPC endpoint and most recent completed trading-cycle time.
-- **Copy chat report** exports a compact plain-text report (hard limit 3,600 characters) with the agent state, public wallet balances, saved profile, target settings, signer-quoted routes, market metrics, open position, last trade, errors and recent events. It is formatted for direct pasting into the ChatGPT message box. If clipboard permission is denied, only the compact report is selected in the fallback field; it never selects the page.
-- Version 1.8.3 fixed the chat-report text cleaner; version 1.9.1 retains that fix and extends regression coverage to autonomous market ranking and no-default-token selection.
+- **Copy chat report** exports a compact plain-text report (hard limit 7,200 characters) with the agent state, public wallet balances, saved profile, target settings, signer-quoted routes, market metrics, open position, last trade, errors and recent events. It is formatted for direct pasting into the ChatGPT message box. The limit is hard-capped at 7,200 characters and the report trims lower-priority sections before it ever risks cutting the end marker. If clipboard permission is denied, only the compact report is selected in the fallback field; it never selects the page.
+- Version 1.8.3 fixed the chat-report text cleaner; version 1.9.2 retains those guards and expands the report with route fee/path IDs, score components, momentum, pressure, quote outputs, freshness, and explicit research-module status.
 - **Save signer profile** now sends the visible allocation, deployment cap, minimum liquidity, five-minute turnover, score floor and slippage settings to the local Python agent. The agent validates and persists these values in `%LOCALAPPDATA%\\HunterX\\settings.json`; profile edits are blocked while autopilot is armed or the signer is busy. Browser-only profile changes are no longer presented as live signer settings.
 - A legacy settings file without a schema marker that contains the previously observed 9 bps (0.09%) slippage value is migrated once to the explicitly requested 4 bps (0.04%). New settings writes include a schema marker, so later user-selected slippage values are preserved.
 - The market discovery sample now inspects up to 12 eligible target pools per asset and 8 WPLS/PCOCK bridge pools. This increases the chance of finding a valid Liberty pool below the indexer’s highest-volume pools; it does not relax liquidity, activity, canonical-factory, fee-tier, active-liquidity or full-route Quoter checks.
