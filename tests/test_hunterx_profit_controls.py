@@ -3,6 +3,10 @@ import time
 import unittest
 from decimal import Decimal
 from unittest.mock import patch
+from pathlib import Path
+import json
+import tempfile
+import hunterx_local_agent as agent_module
 
 from hunterx_local_agent import (
     AGENT_VERSION,
@@ -54,6 +58,51 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(TRAIL_START_PROFIT_BPS, 300)
         self.assertEqual(TRAIL_GIVEBACK_BPS, 100)
         self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 150)
+
+    def test_legacy_one_percent_ceiling_is_upgraded_but_higher_custom_goal_is_preserved(self):
+        old_app_dir, old_settings_path = agent_module.APP_DIR, agent_module.SETTINGS_PATH
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                agent_module.APP_DIR = Path(temp_dir)
+                agent_module.SETTINGS_PATH = Path(temp_dir) / "settings.json"
+                agent_module.SETTINGS_PATH.write_text(
+                    json.dumps({"schema_version": 2, "take_profit_bps": 10100, "slippage_bps": 4}),
+                    encoding="utf-8",
+                )
+                engine = Engine.__new__(Engine)
+                engine.take_profit_bps = TP_BPS
+                engine.slippage_bps = 4
+                engine.entry_pct = 90
+                engine.max_deployment_pct = 90
+                engine.min_liquidity_usd = Decimal("1500")
+                engine.min_5m_turnover_pct = Decimal("0.05")
+                engine.min_score = Decimal("40")
+                engine.log = lambda *_args, **_kwargs: None
+
+                Engine.load_settings(engine)
+
+                persisted = json.loads(agent_module.SETTINGS_PATH.read_text(encoding="utf-8"))
+                self.assertEqual(engine.take_profit_bps, 10300)
+                self.assertEqual(persisted["take_profit_bps"], 10300)
+                self.assertEqual(persisted["schema_version"], 3)
+
+                agent_module.SETTINGS_PATH.write_text(
+                    json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4}),
+                    encoding="utf-8",
+                )
+                custom = Engine.__new__(Engine)
+                custom.take_profit_bps = TP_BPS
+                custom.slippage_bps = 4
+                custom.entry_pct = 90
+                custom.max_deployment_pct = 90
+                custom.min_liquidity_usd = Decimal("1500")
+                custom.min_5m_turnover_pct = Decimal("0.05")
+                custom.min_score = Decimal("40")
+                custom.log = lambda *_args, **_kwargs: None
+                Engine.load_settings(custom)
+                self.assertEqual(custom.take_profit_bps, 10500)
+        finally:
+            agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
 
     def test_normal_entry_uses_up_to_ninety_percent_but_low_volume_uses_sequential_micro_ticket(self):
         engine = Engine.__new__(Engine)
