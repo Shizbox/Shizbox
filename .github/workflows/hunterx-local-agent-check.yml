@@ -221,7 +221,7 @@ jobs:
           assert h.CHAIN_ID == 369
           assert h.ENTRY_PCT == 90
           assert h.MIN_SCORE == 40
-          assert h.TP_BPS == 10500
+          assert h.TP_BPS == 10300
           assert h.TP_MIN_BPS == 10050
           assert h.TP_MAX_BPS == 11500
           assert h.TP_STEP_BPS == 50
@@ -712,7 +712,7 @@ jobs:
                   migrated.load_settings()
                   persisted = json.loads(h.SETTINGS_PATH.read_text(encoding="utf-8"))
                   assert migrated.slippage_bps == 4 and migrated.take_profit_bps == 10150
-                  assert persisted["schema_version"] == 2 and persisted["slippage_bps"] == 4
+                  assert persisted["schema_version"] == 3 and persisted["slippage_bps"] == 4
           finally:
               h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
           dashboard_source = open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
@@ -725,5 +725,5 @@ jobs:
           assert "AUTOPILOT IS THE DEFAULT" in dashboard_source
           assert 'const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;' in dashboard_source
           assert open("HUNTER_X_LOCAL.html", encoding="utf-8").read().count('id="snapshotBtn"') == 1
-          print("HUNTER X 1.9.1 autonomous ranking, no-default token selection, existing-inventory entry, persistent market history, clipboard, profile, routing and exit guards PASS")
+          print("HUNTER X 2.0.1 autonomous ranking, no-default token selection, existing-inventory entry, persistent market history, clipboard, profile, routing and exit guards PASS")
           PY
