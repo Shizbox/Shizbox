@@ -60,10 +60,10 @@ jobs:
           const state = {
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
             agentVersion: "1.8.1", localMode: true, routerVerified: { ok: true },
-            autoArmed: false, autoBusy: true, rpcUrl: "PulseChain RPC", gasReserve: 250000,
+            autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com", gasReserve: 250000,
             plsBalance: 548910, balances: { PCOCK: 3625.47, PNS: 0, DEX: 0, LEND: 0, HEX: 0 },
             takeProfitBps: 10150, activeTakeProfitBps: 10150, maxHoldSeconds: 1800,
-            adaptiveTargetReason: "strong flow", position: null, positionBalanceMismatch: false,
+            adaptiveTargetReason: "Waiting for live market metrics.", position: null, positionBalanceMismatch: false,
             lastTrade: { side: "CASH_OUT", target: "PNS", received_pcock: "3260.9639",
               realized_pcock_profit: "-19.5952", tx: "0xabc" },
             exitStatus: { estimated_net_pct: "-0.597", target: "PNS" },
@@ -71,7 +71,7 @@ jobs:
               autoEligible: true, liquidity: "130187", volume5m: "559", r1: 0.07, r5: 2.1,
               rankScore: "0.657", pairAddress: "0x55ad0000000000000000000000000000000080ce" }],
             pendingTxHash: null, txOutcomeUncertain: false, positionError: null,
-            valuationError: null, activity: [{ at: Date.now(), kind: "good", msg: "Manual cash out confirmed" }]
+            valuationError: "Runtime transport error", activity: [{ at: Date.now(), kind: "good", msg: "Compact HUNTER X report text preserved" }]
           };
           const profile = { entryPct: 90, maxExposurePct: 90, minLiquidity: 1500,
             minTurnoverPct: 0.05, minScore: 40 };
@@ -98,6 +98,10 @@ jobs:
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
             assert(report.includes("HUNTER X CHAT REPORT v1.8.2"));
+            assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "lowercase r/n/t in RPC URLs must survive report cleaning");
+            assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
+            assert(report.includes("ERROR=Runtime transport error"), "error text must retain lowercase r/n/t");
+            assert(report.includes("Compact HUNTER X report text preserved"), "event text must retain lowercase r/n/t");
             assert(report.includes("LAST_TRADE=CASH_OUT PNS"));
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
             assert(report.includes("3260.9639"));
