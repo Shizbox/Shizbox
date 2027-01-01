@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.2.0"
+AGENT_VERSION="2.3.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -91,6 +91,8 @@ SLIPPAGE_STEP_BPS=1
 SETTINGS_SCHEMA_VERSION=3
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
+TP_TAPER_START_SECONDS=600
+TP_TAPER_HALF_SECONDS=900
 RECOVERY_PROFIT_BPS=10050
 TP_BPS=10300
 TP_MIN_BPS=10050
@@ -178,6 +180,24 @@ def gas_price_with_premium(base_gas_price):
  base=int(base_gas_price)
  if base<0: raise ValueError("Base gas price cannot be negative.")
  return (base*(10000+GAS_PRICE_PREMIUM_BPS)+9999)//10000
+
+def taper_take_profit_for_hold(base_target_bps,hold_seconds):
+ base=max(TP_MIN_BPS,min(TP_MAX_BPS,int(base_target_bps)))
+ if hold_seconds is None:
+  return base,"NO_HOLD_TIMER"
+ age=max(0,int(hold_seconds))
+ halfway=max(TP_MIN_BPS,10000+(base-10000)//2)
+ if age<=TP_TAPER_START_SECONDS:
+  target=base;stage="BASE_TO_10M"
+ elif age<TP_TAPER_HALF_SECONDS:
+  progress=(age-TP_TAPER_START_SECONDS)/(TP_TAPER_HALF_SECONDS-TP_TAPER_START_SECONDS)
+  target=base-(base-halfway)*progress;stage="TAPER_10_TO_15M"
+ elif age<HOLD_MAX_SECONDS:
+  progress=(age-TP_TAPER_HALF_SECONDS)/(HOLD_MAX_SECONDS-TP_TAPER_HALF_SECONDS)
+  target=halfway-(halfway-TP_MIN_BPS)*progress;stage="TAPER_15_TO_30M"
+ else:
+  target=TP_MIN_BPS;stage="30M_RECOVERY"
+ return max(TP_MIN_BPS,min(base,int(round(target)))),stage
 
 def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,recovery_mode=False,gas_cost_raw=0):
  cost=int(cost_raw); net_quote=int(net_quote_raw); gas=max(0,int(gas_cost_raw or 0))
@@ -2176,9 +2196,22 @@ class Engine:
   raise RuntimeError("No fresh executable exit route is available for "+target+" in quote asset "+quote_asset+".")
  def adaptive_exit_target(self,target):
   now=time.time()
+  position=self.position or {}
+  opened_at=position.get("opened_at") if position.get("target")==target else None
+  try:hold_seconds=max(0,int(now-float(opened_at))) if opened_at is not None else None
+  except (TypeError,ValueError,OverflowError):hold_seconds=None
   cached=self.adaptive_market_cache
   if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
-   return int(cached.get("bps",self.take_profit_bps)),cached.get("reason","Cached live exit-market metrics.")
+   base=int(cached.get("base_bps",cached.get("bps",self.take_profit_bps)))
+   active,stage=taper_take_profit_for_hold(base,hold_seconds)
+   market_reason=cached.get("market_reason",cached.get("reason","Cached live exit-market metrics."))
+   timer_reason=(" · time taper "+stage+" · held "+str(hold_seconds)+"s · base +"+
+    format(Decimal(base-10000)/Decimal(100),".2f")+"% → active +"+
+    format(Decimal(active-10000)/Decimal(100),".2f")+"%") if hold_seconds is not None else ""
+   reason=market_reason+timer_reason
+   self.time_taper_status={"hold_seconds":hold_seconds,"base_target_bps":base,
+    "target_bps":active,"stage":stage}
+   return active,reason
   market=None;reason=""
   try:
    position=self.position or {}
@@ -2226,11 +2259,20 @@ class Engine:
    bps=self.take_profit_bps
    if not reason:
     reason="No qualifying depth row; keeping the configured profit ceiling until fresh exit-market data returns."
-  active=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
+  base_bps=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
+  active,time_stage=taper_take_profit_for_hold(base_bps,hold_seconds)
+  market_reason=reason
+  if hold_seconds is not None:
+   reason += (" · time taper "+time_stage+" · held "+str(hold_seconds)+"s · base +"+
+    format(Decimal(base_bps-10000)/Decimal(100),".2f")+"% → active +"+
+    format(Decimal(active-10000)/Decimal(100),".2f")+"%")
   with self.lock:
    self.active_take_profit_bps=active
    self.adaptive_target_reason=reason
-   self.adaptive_market_cache={"at":now,"target":target,"bps":active,"reason":reason}
+   self.time_taper_status={"hold_seconds":hold_seconds,"base_target_bps":base_bps,
+    "target_bps":active,"stage":time_stage}
+   self.adaptive_market_cache={"at":now,"target":target,"bps":active,
+    "base_bps":base_bps,"reason":reason,"market_reason":market_reason}
   return active,reason
  def ensure_entry_gas_basis(self,position):
   saved=position.get("entry_gas_quote_raw")
@@ -2288,6 +2330,7 @@ class Engine:
      recovery_mode=True
      self.log("MAX HOLD 30 MIN reached underwater after estimated gas · recovery mode latched.","warn")
   active_target,adaptive_reason=self.adaptive_exit_target(target)
+  time_taper=getattr(self,"time_taper_status",{}) or {}
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode)
   trailing_triggered=False;peak_net=0;peak_return_bps=0;trailing_floor=economic_cost*(10000+TRAIL_LOCK_PROFIT_BPS)//10000
@@ -2326,6 +2369,9 @@ class Engine:
    "gas_conversion_ready":gas_ready,"eligible":eligible,"updatedAt":time.time(),
    "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
    "recovery_mode":recovery_mode,"active_take_profit_bps":active_target,
+   "time_taper_base_bps":time_taper.get("base_target_bps",active_target),
+   "time_taper_target_bps":time_taper.get("target_bps",active_target),
+   "time_taper_stage":time_taper.get("stage","NO_HOLD_TIMER"),
    "operative_target_bps":operative_exit_target_bps(exit_reason,active_target,recovery_mode),
    "operative_exit_mode":("RECOVERY" if recovery_mode else "BREAKEVEN" if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS" else "ADAPTIVE"),
    "adaptive_target_reason":adaptive_reason,
