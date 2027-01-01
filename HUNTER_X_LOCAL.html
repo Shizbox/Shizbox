@@ -1524,7 +1524,7 @@ async function reconcilePartialSale(){
  if(!state.positionBalanceMismatch||!state.position||!state.localMode){setText("walletError","No confirmed partial-sale mismatch is available to reconcile.");return;}
  const p=state.position;
  const qa=p.quoteAsset||"PCOCK";
- const message="RECONCILE THE CONFIRMED PARTIAL "+p.target+" SALE?\n\nHUNTER X will read the actual wallet balance and reduce the saved tracked quantity to match it. It will allocate original "+qa+" entry cost pro rata to remaining tokens. The partial sale proceeds are unknown here, so realized P/L on disposed tokens remains unrecorded. No blockchain transaction will be sent. This assumes no additional units of this target were purchased or transferred in after the original entry.\n\nContinue only because you confirmed the missing tokens were sold and remaining wallet balance belongs to this lot.";
+ const message="RECONCILE THE CONFIRMED PARTIAL "+p.target+" SALE?\n\nHUNTER X will read the actual wallet balance and reduce the saved tracked quantity to match it. It will allocate original "+qa+" entry cost pro rata to remaining tokens. The partial sale proceeds are unknown here, so realized P/L on disposed tokens remains unrecorded. No blockchain transaction will be sent. This assumes no additional units of this target token were purchased or transferred in after the original entry.\n\nContinue only because you confirmed the missing tokens were sold and remaining wallet balance belongs to this lot.";
  if(!window.confirm(message))return;
  const button=$("reconcilePartialSaleBtn");if(button)button.disabled=true;
  setText("walletError","Checking the actual token balance and reconciling saved position accounting…");
