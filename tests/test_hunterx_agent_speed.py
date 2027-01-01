@@ -1,9 +1,14 @@
+import json
+import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from types import MethodType
+from decimal import Decimal
 
-from hunterx_local_agent import Engine
+from hunterx_local_agent import Engine, atomic_write_json, build_entry_audit, operative_exit_target_bps
 
 
 class ParallelMarketFeedTests(unittest.TestCase):
@@ -51,6 +56,55 @@ class ParallelMarketFeedTests(unittest.TestCase):
 
         self.assertEqual(bridge[0]["symbol"], "WPLS")
         self.assertEqual(targets, {"PNS": [{"symbol": "PNS"}]})
+
+
+
+class PersistenceAndTradeAuditTests(unittest.TestCase):
+    def test_concurrent_atomic_json_writes_leave_valid_file_and_no_shared_temp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "market-history.json"
+            barrier = threading.Barrier(4)
+
+            def write(index):
+                barrier.wait()
+                atomic_write_json(path, {"writer": index, "samples": [index] * 50})
+
+            with ThreadPoolExecutor(max_workers=4) as workers:
+                list(workers.map(write, range(4)))
+
+            stored = json.loads(path.read_text(encoding="utf-8"))
+            self.assertIn(stored["writer"], range(4))
+            self.assertEqual(stored["samples"], [stored["writer"]] * 50)
+            self.assertEqual(list(Path(directory).glob("*.tmp")), [])
+
+    def test_entry_audit_keeps_regime_allocation_and_market_provenance_json_safe(self):
+        audit = build_entry_audit({
+            "target": "PCOCK",
+            "dexId": "pulsex",
+            "pairAddress": "0xpool",
+            "liquidity": Decimal("50000"),
+            "volume5m": Decimal("200"),
+            "pressure": Decimal("0.7"),
+            "rankScore": Decimal("0.84"),
+            "route": {"tokens": ["WPLS", "PCOCK"], "pairs": ["0xpool"], "fees": [2500]},
+        }, "NORMAL", 90, 123456, "AUTOPILOT", True)
+
+        self.assertEqual(audit["entry_regime"], "NORMAL")
+        self.assertEqual(audit["entry_pct"], 90)
+        self.assertEqual(audit["entry_quote_inventory_raw"], "123456")
+        self.assertEqual(audit["entry_trigger"], "AUTOPILOT")
+        self.assertTrue(audit["entry_autopilot_armed"])
+        self.assertEqual(audit["entry_market_snapshot"]["liquidity"], "50000")
+        self.assertEqual(audit["entry_market_snapshot"]["routePairs"], ["0xpool"])
+        json.dumps(audit)
+
+    def test_exit_policy_reports_the_rule_that_actually_controls_the_floor(self):
+        self.assertEqual(operative_exit_target_bps(
+            "RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS", 10150, True), 10050)
+        self.assertEqual(operative_exit_target_bps(
+            "MAX_HOLD_30M_BREAKEVEN_AFTER_GAS", 10150, False), 10000)
+        self.assertEqual(operative_exit_target_bps(
+            "STANDARD_TAKE_PROFIT_NET_OF_ESTIMATED_GAS", 10150, False), 10150)
 
 
 if __name__ == "__main__":
