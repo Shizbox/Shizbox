@@ -1,6 +1,6 @@
 # HUNTER X 2.4.0 — Global Asset Controls + Timestamped Execution Audit
 
-**Status: HUNTER X 2.3.1 engineering release. GitHub Actions run #542 passed Python compilation, all 58 unit tests, route-safety checks, dashboard JavaScript syntax, five-asset Pulse Matrix normalization, clipboard success/fallback including oversized reports, optional market-tile DOM and strategy/reserve smoke tests. No live wallet transaction or profitability validation is claimed. AUTO remains OFF by default.**
+**Status: HUNTER X 2.4.0 engineering release candidate. Adds persistent global ON/OFF switches for PCOCK, PNS, DEX, LEND and HEX; timestamped market observations; clearer partial-USD coverage; richer trade route/gas audit; and Pulse Matrix freshness diagnostics. GitHub Actions validation is running against the current branch. No live wallet transaction or profitability validation is claimed. AUTO remains OFF by default.**
 
 ## HUNTER X 2.4.0 · global asset controls and evidence-grade trade reporting
 
