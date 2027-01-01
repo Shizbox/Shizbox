@@ -2423,7 +2423,7 @@ class Engine:
     "quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],"gasReserve":str(GAS_RESERVE),
     "routerVerified":bool(self.router_ok or self.umbra_ok or self.pulsex_v2_ok),"routerError":self.router_error,
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
-    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT","routeToleranceUsd":"0.05",
+    "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT+PULSEX_V2_TAX_AWARE_EXIT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
@@ -2509,7 +2509,7 @@ def main():
      reconciliation=engine.reconcile_partial_sale()
      self.json(200,{"ok":True,"reconciliation":reconciliation,"status":engine.snapshot()})
     elif self.path=="/api/stop": engine.stop(); self.json(200,{"ok":True,"status":engine.snapshot()})
-    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/refresh": engine.verify_deployments(); engine.verify_umbra_deployment(); engine.verify_pulsex_v2_deployment(); self.json(200,{"ok":True,"status":engine.snapshot()})
     else: self.json(404,{"ok":False,"error":"Unknown action"})
    except Exception as exc: self.json(400,{"ok":False,"error":str(exc)[:240]})
   def log_message(self,*args): return
