@@ -147,3 +147,15 @@ The former small ambient field is no longer the primary visual experience. The d
 - CI does not test the live PCOCK position against PulseChain's actual selected pool or wallet state. This release has **not** made a live sale. The local user must verify the displayed 2.1.0 version, existing PCOCK position and actual PulseX route verification before pressing Cash Out. If the actual pool is PulseX v1, not v2, or a non-WPLS pair, the new path will not force it; the engine must prove a verified supported route.
 - Keep the protected 250,000 PLS gas reserve, 0.04% configured slippage, local encrypted keystore, local-only signing and 90% normal-mode deployment cap. LOW_VOLUME entries remain sequential 18% tickets. One open position remains the supported accounting model.
 - PR #7 remains a draft stacked on the 1.12 branch. No merge, production activation or live trade is implied by passing CI.
+
+
+## HUNTER X 2.1.2 — native-PLS Umbra Cash Out correction
+
+### Root cause and correction
+The 2.1.1 Umbra build validator compared the final execution-hop output address directly with the transaction-level output address. Umbra encodes native PLS as the zero address at the transaction boundary, while its router normalizes native PLS to WPLS for the actual hop graph. A valid native-PLS exit therefore failed local validation before transaction submission. Version 2.1.2 normalizes native PLS to WPLS for both route boundaries, validates every hop's token continuity, and still rejects a route whose final execution asset is incorrect.
+
+### Cash Out stage accuracy
+The signer previously labelled the operation BROADCAST_AND_RECEIPT before Umbra refreshed its quote, built calldata and ran the local eth_call. That made local build/simulation errors look like broadcast failures. The label now changes to BROADCAST_AND_RECEIPT only immediately before send_raw_transaction; earlier failures remain identified as LOCAL_SWAP_SIMULATION. Transaction uncertainty, receipt confirmation and wallet-delta checks remain mandatory.
+
+### Regression coverage and activation boundary
+Added tests for native-PLS output through a WPLS final hop, rejection of a wrong native output, and discontinuous multi-hop paths. Existing router identity, exact allowance, minOut, native-value and transaction safeguards remain in place. Automated tests do not guarantee a live pool route, tax behavior, a successful wallet sale or profitable execution. Keep AUTO off until the updated local agent and dashboard both report 2.1.2 and a live read-only route check passes. No live transaction was sent by this code change.
