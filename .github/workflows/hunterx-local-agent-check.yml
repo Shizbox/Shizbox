@@ -395,6 +395,8 @@ jobs:
           rejecting.quote_inventory_balance = lambda _symbol: 100
           rejecting.min_liquidity_usd = __import__("decimal").Decimal("1500")
           rejecting.min_score = __import__("decimal").Decimal("40")
+          rejecting.pls_usd_price = None
+          rejecting.umbra_ok = False
           rejecting.market_board = []
           rejecting.rejections = []
           rejecting.record_no_trade_reason = lambda target, reason: rejecting.rejections.append((target, reason))
