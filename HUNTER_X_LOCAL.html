@@ -1748,18 +1748,21 @@ function buildChatReport(s,profile,browserMarkets){
   "enabled="+!!s.multicallTelemetry.enabled+" block="+clean(s.multicallTelemetry.blockNumber,20)+
   " hash="+clean(s.multicallTelemetry.blockHash,24)+" calls="+clean(s.multicallTelemetry.calls,12):
   "NOT_IMPLEMENTED";
- const graph=s.graphTelemetry&&typeof s.graphTelemetry==="object"?
-  "venues="+clean(s.graphTelemetry.venues,100)+" pools="+clean(s.graphTelemetry.pools,16)+
-  " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
-  "LIBERTY_V3_ONLY";
+ const graph=s.routeGraph?
+  clean(s.routeGraph,120)+" toleranceUsd="+clean(s.routeToleranceUsd||"0.05",8):
+  (s.graphTelemetry&&typeof s.graphTelemetry==="object"?
+   "venues="+clean(s.graphTelemetry.venues,100)+" pools="+clean(s.graphTelemetry.pools,16)+
+   " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
+   "LIBERTY_V3_ONLY");
  const noTrade=s.noTradeReasons&&typeof s.noTradeReasons==="object"?
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.11.0 ===",
+  "=== HUNTER X CHAT REPORT v1.12.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
-   " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
+   " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
+   " | LIBERTY="+(s.libertyRouterVerified?"OK":"NO")+" | UMBRA="+(s.umbraVerified?"OK":"NO")+
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
    " | BUSY_REASON="+(s.autoBusy?(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ROUTE_SCAN"):"NONE"),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
@@ -1769,7 +1772,7 @@ function buildChatReport(s,profile,browserMarkets){
    " lastCycle="+stamp(s.lastCycleAt)+" marketScan="+stamp(s.marketScanAt)+
    " marketAge="+age(s.marketScanAt)+" historyPools="+clean(s.marketHistoryPools,12)+
    " historySamples="+clean(s.marketHistorySamples,12)+" historySaved="+stamp(s.marketHistorySavedAt),
-  "BALANCES PCOCK="+num(bal.PCOCK,6)+" WPLS="+num(bal.WPLS,6)+
+  "BALANCES PCOCK="+num(bal.PCOCK,6)+" PDAI="+num(bal.PDAI,6)+" WPLS="+num(bal.WPLS,6)+
    " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
    " HEX="+num(bal.HEX,6)+" PLS="+num(s.plsBalance,2)+" GAS_FLOOR="+num(s.gasReserve,0),
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
@@ -1809,6 +1812,7 @@ function buildChatReport(s,profile,browserMarkets){
   "MARKET_SCAN candidates="+marketCandidates.length+" | SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
   "BROWSER_MARKETS="+(marketRows.join(" || ")||"none"),
   "RESEARCH_STATE regimeLearner=6H_LOCAL_HISTORY | multicall="+multicall+" | routeGraph="+graph+
+   " | UmbraAPI="+clean(s.umbraApiStatus,28)+" | UmbraError="+clean(s.umbraApiError,90)+
    " | noTradeReasons="+noTrade+" | privateBundles=OFF | flashLoans=OFF",
   "PENDING_TX="+clean(s.pendingTxHash,80)+" | TX_UNCERTAIN="+!!s.txOutcomeUncertain+
    " | ERROR="+clean(s.lastError||s.positionError||s.valuationError,180)+
