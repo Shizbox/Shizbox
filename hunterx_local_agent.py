@@ -1949,7 +1949,7 @@ class Engine:
      "entry_gas_quote_basis":position["entry_gas_quote_basis"]})
     self.save_position()
   return int(quote_raw)
- def record_exit_check(self,target,quote,cost):
+ def record_exit_check(self,target,quote,cost,quote_is_measured=True):
   position=self.position or {}
   quote_asset=position.get("quote_asset","PCOCK")
   slip_net=int(quote)*(10000-self.slippage_bps)//10000
@@ -1960,7 +1960,7 @@ class Engine:
   try:prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
   except Exception:prep_gas_quote=None
   exit_gas=self.gas_cost_in_quote(quote_asset,int(self.current_exit_gas_estimate)+int(approval_gas))
-  gas_ready=bool(exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None and prep_gas_quote is not None)
+  gas_ready=bool(quote_is_measured and exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None and prep_gas_quote is not None)
   estimated_exit_cost=(int(exit_gas["quote_raw"])+int(prep_gas_quote or 0)) if gas_ready else 0
   net_after_exit_gas=slip_net-estimated_exit_cost if gas_ready else 0
   economic_cost=int(cost)+int(entry_gas_quote or 0)
@@ -2018,7 +2018,7 @@ class Engine:
    "peak_net_return_bps":peak_return_bps if gas_ready else None,
    "trailing_profit_triggered":trailing_triggered,
    "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,
-   "quote_type":"slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost",
+   "quote_type":("PulseX v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and (self.position or {}).get("exit_quote_kind")=="pulsex_v2" else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
    self.exit_status.update({"quoted_pcock":self.exit_status["quoted_quote"],
@@ -2316,6 +2316,62 @@ class Engine:
     "saleProceedsKnown":False}
   finally:
    with self.lock: self.busy=False; self.busy_reason=None; self.last_update=time.time()
+ def start_position_valuation_if_due(self):
+  worker=None
+  with self.lock:
+   now=time.time()
+   if (not self.position or self.busy or self.cashout_requested or self.tx_outcome_uncertain or
+       not (self.router_ok or self.umbra_ok or self.pulsex_v2_ok) or self.position_valuation_active or
+       now-self.position_valuation_last_started<POSITION_EXIT_REFRESH_SECONDS):
+    return False
+   self.position_valuation_active=True;self.position_valuation_last_started=now
+   self.busy=True;self.busy_reason="POSITION_EXIT_QUOTE"
+   worker=threading.Thread(target=self._position_valuation_worker,args=(dict(self.position),),
+    name="HUNTERX-position-exit-quote",daemon=True)
+   self.position_valuation_thread=worker
+  worker.start()
+  return True
+
+ def _position_valuation_worker(self,position):
+  target=position.get("target");amount=int(position.get("amount_raw",0))
+  try:
+   route,quote,route_name=self.best_exit_route(target,amount,position)
+   quote_is_measured=True
+   if route.get("kind")=="pulsex_v2":
+    allowance=int(self.token(target).functions.allowance(self.address,PULSEX_V2_ROUTER).call())
+    if allowance>=amount:
+     quote=self.simulate_pulsex_v2_output(route,amount)
+    else:
+     quote_is_measured=False
+   with self.lock:
+    current=self.position
+    same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
+     current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
+    if same_position and not self.cashout_requested:
+     if quote_is_measured:
+      current["exit_quote_kind"]=route.get("kind","liberty_v3")
+      self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=True)
+      if self.exit_status:
+       self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
+      self.valuation_error=None
+     else:
+      current["exit_quote_kind"]="pulsex_v2"
+      self.record_exit_check(target,quote,int(position["cost_raw"]),quote_is_measured=False)
+      if self.exit_status:
+       self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
+      self.valuation_error="PulseX v2 sell output is not yet tax-measured because its exact router allowance is not confirmed. Cash Out will approve the exact amount and simulate before signing."
+  except Exception as exc:
+   with self.lock:
+    if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
+     self.exit_status=None
+     self.valuation_error=(str(exc) or type(exc).__name__)[:220]
+  finally:
+   with self.lock:
+    self.position_valuation_active=False
+    if self.busy_reason=="POSITION_EXIT_QUOTE":
+     self.busy=False;self.busy_reason=None
+    self.last_update=time.time()
+
  def snapshot(self):
   # Market-board refresh runs outside the HTTP request so the dashboard remains
   # responsive and cannot mistake a concurrent status poll for a new scan.
@@ -2334,37 +2390,28 @@ class Engine:
     position_shortfall_raw=max(0,int(self.position["amount_raw"])-position_balance_raw)
    except Exception as exc:
     self.valuation_error=("Could not verify tracked position balance: "+str(exc))[:180]
-  valuation_position=None
   with self.lock:
-   if self.position and position_balance_raw is None:
+   position_now=dict(self.position) if self.position else None
+   if position_now and position_balance_raw is None:
     self.exit_status=None
-    self.valuation_error="Could not verify the wallet's tracked-token balance. Exit valuation and selling are locked."
-   elif self.position and position_shortfall_raw>0:
+    self.valuation_error="Could not verify the tracked-token wallet balance. Exit valuation and selling are locked."
+    balance_mismatch=True
+   elif position_now and position_shortfall_raw>0:
     self.exit_status=None
-    self.valuation_error=("Tracked "+self.position["target"]+" position exceeds wallet balance by "+
-     units(position_shortfall_raw,self.decimals_for(self.position["target"]))+" tokens. Reconcile before any sale.")
-   elif self.position and not self.busy and not self.tx_outcome_uncertain and (self.router_ok or self.umbra_ok):
-    valuation_position=dict(self.position);self.busy=True;self.busy_reason="POSITION_EXIT_QUOTE"
-  if valuation_position:
-   try:
-    route,quote,route_name=self.best_exit_route(valuation_position["target"],
-     int(valuation_position["amount_raw"]),valuation_position)
-    with self.lock:
-     current=self.position
-     if current and current.get("amount_raw")==valuation_position.get("amount_raw") and current.get("cost_raw")==valuation_position.get("cost_raw"):
-      self.record_exit_check(valuation_position["target"],quote,int(valuation_position["cost_raw"]))
-      if self.exit_status:self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
-      self.valuation_error=None
-   except Exception as exc:
-    with self.lock:self.exit_status=None;self.valuation_error=str(exc)[:180]
-   finally:
-    with self.lock:
-     self.busy=False;self.busy_reason=None
+    self.valuation_error=("Tracked "+position_now["target"]+" position exceeds wallet balance by "+
+     units(position_shortfall_raw,self.decimals_for(position_now["target"]))+" tokens. Reconcile before any sale.")
+    balance_mismatch=True
+   else:
+    balance_mismatch=False
+  # Never perform route quotes in the HTTP status request. A dedicated worker
+  # owns the quote lock so Cash Out can always reach its API endpoint.
+  if position_now and not balance_mismatch:
+   self.start_position_valuation_if_due()
   with self.lock:
    return {"ok":True,"address":self.address,"chainId":chain,"balances":balances,"pls":pls,
     "availableQuoteBalance":units(self.quote_inventory_balance("WPLS"),self.decimals_for("WPLS")),
     "quoteAsset":"WPLS","routeQuoteAssets":["PLS","WPLS"],"gasReserve":str(GAS_RESERVE),
-    "routerVerified":bool(self.router_ok or self.umbra_ok),"routerError":self.router_error,
+    "routerVerified":bool(self.router_ok or self.umbra_ok or self.pulsex_v2_ok),"routerError":self.router_error,
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
     "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
