@@ -1,6 +1,6 @@
-# HUNTER X 2.1.0 — NEXUS Cockpit + Tax-Aware Cash Out
+# HUNTER X 2.1.1 — NEXUS Cockpit + Dual-Generation Tax-Aware Cash Out
 
-**Status: draft engineering branch, now updated to 2.1.0. This release adds a large interactive Canvas NEXUS cockpit, an explicit backend/dashboard version lock, queued Cash Out across safe read-only stages, asynchronous exit valuation, verified PulseX v2 fee-on-transfer-aware exits and staged Cash Out diagnostics. CI is green, but this is not yet validated against the user's live wallet. Autopilot remains OFF by default; no live swap was sent while preparing this release.**
+**Status: draft engineering branch, updated to 2.1.1. Includes the NEXUS interactive cockpit, strict backend/dashboard version lock, Cash Out queueing across safe read-only stages, asynchronous exit valuation, independently verified PulseX v1 and v2 fee-on-transfer-aware exits, and staged Cash Out diagnostics. GitHub CI is green. This has not been validated against the user's live wallet; Autopilot remains OFF by default and no live swap was executed while preparing this release.**
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
@@ -123,15 +123,20 @@ The 2.1.0 dashboard verifies `agentVersion === "2.1.0"` before enabling any trad
 
 The local HTTP server is already a `ThreadingHTTPServer`. The actual lock path is at the engine level: Cash Out now queues behind `AUTOPILOT_CYCLE`, `POSITION_EXIT_QUOTE` and `ROUTE_SCAN`, while leaving pending transactions and other signing operations uninterrupted. Queue requests are idempotent and bind to the original position's `entry_tx`; if that position changes before the signer is free, the request is cancelled rather than selling a different lot.
 
-### PulseX v2 transfer-tax-aware exit
-Cash Out's route challenger now includes a direct PulseX v2 option for target/WPLS pools. It is not trusted merely because a pool appears in the market feed. Router bytecode, router.factory(), Factory02.getPair(), pair.factory(), token0 and token1 are verified on-chain on PulseChain 369.
+### PulseX v1 and v2 transfer-tax-aware exits
+The PCOCK/WPLS pool shown in the user's report (`0x03250E1f707E9Fb1CD41B8C2696c0e8eab5B42De`) is identified by the live pool listing as PulseX v1, not v2. The Cash Out challenger now tries both generations independently for WPLS-quoted target pools; a feed label such as `pulsex` is not trusted to decide the router generation.
 
-The exit path uses Router02's fee-on-transfer-supporting method. After exact token approval, the agent finds a conservative recipient-output minimum using read-only `eth_call` simulations against the actual swap method, then re-simulates the exact final call immediately before local signing. If a route cannot be verified or simulation cannot prove a positive output, it will not broadcast a swap. A router/pair may fail verification, and a tax-token may still have no executable route; in that case the Cash Out panel reports the failing stage and message.
+PulseX v1 and v2 each have their own Router02 and Factory addresses. Each router's bytecode and `factory()` result is checked on-chain; each candidate pool must be the pair returned by that generation's factory, and the pair's `factory()`, `token0` and `token1` must match. Exact token allowance is checked against the selected generation's router. Then the agent uses that router's fee-on-transfer-supporting swap method in read-only `eth_call` simulations to find a conservative receiver minOut, and simulates the final calldata again immediately before local signing. The selected router is re-verified when the sell is executed. If any check or simulation fails, no swap is broadcast and the Cash Out panel reports the stage and exact failure.
+
+PulseX v1 is a legacy generation documented as superseded due to a liquidity-provider fee-calculation issue. It is considered only as a possible exit route after the same strict router/pair identity and execution simulation checks. This does not make v1 the preferred venue for new entries and does not make any v1 pool safe by assumption.
 
 The Cash Out status and stage are now separate fields: `QUEUED`, `RUNNING`, `CONFIRMED`, `FAILED`, `BLOCKED` or `CANCELLED`, with stages for route discovery, pre-approval quote, exact approval, transfer-tax simulation, local swap simulation, broadcast/receipt and wallet-delta verification. A sale is only recorded as complete when a receipt is confirmed and the full tracked token amount is sold with the output balance change verified. If post-transaction verification fails, the original position record is retained for reconciliation.
 
 ### Responsive exit valuation
 Position valuation is now performed by a dedicated worker rather than executing the reverse route directly inside the status request. The worker marks `POSITION_EXIT_QUOTE`, snapshots the tracked position, performs RPC/quote work without holding the main state lock, and rechecks the position identity before publishing its result. This leaves the Cash Out API able to receive a request during that read-only valuation.
+
+### HUNTER X 2.1.1 dual-generation exit regression coverage
+The test suite now includes an independent v1 spender/allowance simulation test as well as the prior v2 output simulation. The copied report carries separate `PULSEX_V1` and `PULSEX_V2` verification flags. Exit-market snapshots and Cash Out both use the actual selected generation, not a shared spender address.
 
 ### NEXUS visual cockpit
 The former small ambient field is no longer the primary visual experience. The dashboard now contains a large, high-DPI Canvas NEXUS view: rotating orbital tracks, five independently colored market nodes, animated route particles, score rings, instrument ticks, a reactor core showing the current leader/position and live net estimate, and pointer-reactive parallax. Clicking a node stages that asset for manual entry only; it never submits an order. The rest of the cockpit has a consistent deep-glass/obsidian palette, luminous edges, redesigned stat cards, controls, market tiles and cash-out stage panel. Animations pause when the tab is hidden and respect reduced-motion settings.
