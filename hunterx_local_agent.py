@@ -14,9 +14,9 @@ from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
 
-AGENT_VERSION="1.9.0"
+AGENT_VERSION="1.9.1"
 CHAIN_ID=369
-RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.pulsechain.com")
+RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
 FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
 ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")

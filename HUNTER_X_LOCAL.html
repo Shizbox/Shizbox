@@ -1621,7 +1621,7 @@ function buildChatReport(s,profile,browserMarkets){
  const events=(Array.isArray(s.activity)?s.activity:[]).slice(0,4).map(e=>
   stamp(e.at)+" ["+clean(e.kind,8)+"] "+clean(e.msg,170));
  const lines=[
-  "=== HUNTER X CHAT REPORT v1.9.0 ===",
+  "=== HUNTER X CHAT REPORT v1.9.1 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified&&s.routerVerified.ok?"VERIFIED":"NOT VERIFIED")+
