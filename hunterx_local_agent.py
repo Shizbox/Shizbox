@@ -106,6 +106,7 @@ POSITION_PATH=APP_DIR/"position.json"
 SETTINGS_PATH=APP_DIR/"settings.json"
 HISTORY_PATH=APP_DIR/"market-history.json"
 REGIME_HISTORY_PATH=APP_DIR/"regime-history.json"
+TRADE_HISTORY_PATH=APP_DIR/"trade-history.json"
 HTML_PATH=Path(__file__).with_name("HUNTER_X_LOCAL.html")
 HOST="127.0.0.1"
 PORT=8765
@@ -241,6 +242,17 @@ def operative_exit_target_bps(exit_reason,adaptive_target_bps,recovery_mode=Fals
   return 10000
  return int(adaptive_target_bps)
 
+def trade_entry_audit_fields(position):
+ keys=("entry_regime","entry_pct","entry_trigger","entry_autopilot_armed",
+  "entry_quote_inventory_raw","entry_audit_version","entry_agent_version",
+  "entry_gas_pls_raw","entry_gas_quote_raw","entry_gas_quote_basis",
+  "entry_gas_estimate_units","round_trip_gas_estimate_quote_raw",
+  "flat_roundtrip_loss_bps","baseline_target_balance_raw","entry_market_snapshot")
+ result={key:position.get(key,"NOT_RECORDED") for key in keys}
+ result["entry_tx"]=position.get("entry_tx","NOT_RECORDED")
+ result["entry_route"]=position.get("route",{})
+ return result
+
 def setup_wallet():
  print("\nHUNTER X local signer setup")
  print("Use only the NEW dedicated trading wallet. Never use your main wallet.")
@@ -366,6 +378,9 @@ class Engine:
   self.current_exit_spender=ROUTER
   self.position=None
   self.last_trade=None
+  self.trade_history=[]
+  self.trade_history_lock=threading.Lock()
+  self.trade_history_retry_at=0
   self.last_error=None
   self.last_update=0
   self.started_at=time.time()
@@ -390,6 +405,7 @@ class Engine:
   self.operation_gas_cost_pls_raw=0
   self.load_market_history()
   self.load_market_regime()
+  self.load_trade_history()
   self.decimals={}
   self.adaptive_market_cache={"at":0,"target":None,"metrics":None}
   self.market_board=[]
@@ -1620,6 +1636,38 @@ class Engine:
   data=sel("0x414bf389",[t],[params])
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
+ def load_trade_history(self):
+  try:
+   if not TRADE_HISTORY_PATH.exists(): return
+   saved=json.loads(TRADE_HISTORY_PATH.read_text(encoding="utf-8"))
+   if not isinstance(saved,list): return
+   valid=[row for row in saved[-50:] if isinstance(row,dict) and
+    row.get("wallet","").lower()==self.address.lower() and isinstance(row.get("trade"),dict)]
+   self.trade_history=valid
+   if valid:
+    self.last_trade=valid[-1]["trade"]
+    self.log("Restored "+str(len(valid))+" realized trade audit record(s).","info")
+  except Exception as exc:
+   self.log("Saved trade audit ignored · "+str(exc)[:100],"warn")
+ def record_completed_trade(self,trade):
+  if not isinstance(trade,dict): return False
+  lock=getattr(self,"trade_history_lock",None)
+  if lock is None:
+   lock=threading.Lock();self.trade_history_lock=lock
+  with lock:
+   current=list(getattr(self,"trade_history",[]))
+   current.append({"wallet":self.address,"recorded_at":time.time(),"trade":dict(trade)})
+   current=current[-50:]
+   try:
+    atomic_write_json(TRADE_HISTORY_PATH,current,indent=2)
+    self.trade_history=current;self.trade_history_retry_at=0
+    return True
+   except Exception as exc:
+    self.trade_history_retry_at=time.time()+30
+    self.log("Could not persist realized trade audit · "+str(exc)[:100],"warn")
+    self.trade_history=current
+    return False
+
  def load_position(self):
   if not POSITION_PATH.exists(): return
   try:
@@ -2202,9 +2250,8 @@ class Engine:
    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route,
-   "entry_regime":p.get("entry_regime","NOT_RECORDED"),"entry_pct":p.get("entry_pct"),
-   "entry_trigger":p.get("entry_trigger","NOT_RECORDED"),"entry_tx":p.get("entry_tx"),
-   "entry_market_snapshot":p.get("entry_market_snapshot",{})}
+   **trade_entry_audit_fields(p)}
+  self.record_completed_trade(self.last_trade)
   if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime(force=True)
   self.position=None;self.save_position();self.last_trade_at=time.time()
   self.exit_status=None;self.exit_approval_gas_pls_raw=0
@@ -2381,7 +2428,9 @@ class Engine:
     "received_quote":units(received,self.decimals_for(quote_asset)),
     "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
     "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
-    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route}
+    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route,
+    **trade_entry_audit_fields(p)}
+   self.record_completed_trade(self.last_trade)
    if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime()
    with self.lock:
     self.position=None;self.save_position();self.last_trade_at=time.time();self.valuation_error=None
@@ -2617,6 +2666,8 @@ class Engine:
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(position_now["target"]))
      if position_balance_raw is not None and position_now else "unknown") if position_now else "0",
     "positionBalanceError":position_balance_error,
+    "realizedTradeHistoryCount":len(getattr(self,"trade_history",[])),
+    "tradeHistorySavedAt":(getattr(self,"trade_history",[])[-1].get("recorded_at") if getattr(self,"trade_history",[]) else None),
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,
     "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
