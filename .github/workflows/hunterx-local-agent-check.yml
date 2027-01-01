@@ -280,7 +280,7 @@ jobs:
           route_engine.no_trade_reasons = {}
           route_engine.rejection_log_at = {}
           route_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
-          route_engine.market_regime = {"mode":"NORMAL","updatedAt":time.time(),"sampleCount":20}
+          route_engine.market_regime = {"mode":"NORMAL","updatedAt":__import__("time").time(),"sampleCount":20}
           route_engine.current_entry_pct = lambda: 90
           route_engine.quote_inventory_balance = lambda symbol: 1000 if symbol=="WPLS" else 0
           route_engine.pair_rows = lambda symbol: [bridge] if symbol=="WPLS" else ([pns_pool] if symbol=="PNS" else [])
