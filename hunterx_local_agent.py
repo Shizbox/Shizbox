@@ -43,6 +43,8 @@ TOKENS={
 TRADE_TARGETS=("PCOCK","PNS","DEX","LEND","HEX")
 PCOCK_QUOTE_TARGETS=("PNS","DEX","LEND","HEX")
 LOW_VOLUME_HISTORY_SECONDS=21600
+LOW_VOLUME_PAIR_SAMPLE_SECONDS=60
+REGIME_PERSIST_INTERVAL_SECONDS=30
 LOW_VOLUME_MIN_SAMPLES=20
 LOW_VOLUME_LOW_PERCENTILE=0.20
 LOW_VOLUME_RECOVERY_PERCENTILE=0.40
@@ -310,6 +312,7 @@ class Engine:
   self.history_saved_at=0
   self.regime_history=[]
   self.regime_pair_history={}
+  self.regime_last_saved_at=0
   self.market_regime={"mode":"CALIBRATING","confidence":0.0,"sampleCount":0,
    "updatedAt":0,"reason":"Collecting rolling market observations."}
   self.regime_candidate_streak=0
@@ -466,6 +469,7 @@ class Engine:
       cutoff_pair<=float(row.get("at",0))<=time.time()+5]
      if valid:self.regime_pair_history[key]=valid
    self.low_volume_round_trips=max(0,int(saved.get("lowVolumeRoundTrips",0)))
+   self.regime_last_saved_at=float(saved.get("savedAt",0) or 0)
    self.log("Adaptive market regime restored · "+str(len(self.regime_history))+" retained samples.","info")
   except Exception as exc:
    self.log("Saved regime history ignored · "+str(exc)[:100],"warn")
@@ -493,7 +497,7 @@ class Engine:
   for pair,m in unique.items():
    history_key=str(m.get("target","UNKNOWN")).upper()+":"+pair
    series=self.regime_pair_history.setdefault(history_key,[])
-   if not series or now-float(series[-1].get("at",0))>=10:
+   if not series or now-float(series[-1].get("at",0))>=LOW_VOLUME_PAIR_SAMPLE_SECONDS:
     series.append({"at":now,"target":str(m.get("target","UNKNOWN")),
      "volume5mUsd":float(m.get("volume5m",0) or 0),
      "liquidityUsd":float(m.get("liquidity",0) or 0),
@@ -1586,7 +1590,7 @@ class Engine:
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
    "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route}
   if p.get("entry_regime")=="LOW_VOLUME":
-   self.low_volume_round_trips+=1; self.persist_market_regime()
+   self.low_volume_round_trips+=1; self.persist_market_regime(force=True)
   self.position=None; self.save_position(); self.last_trade_at=time.time()
   self.exit_status=None; self.exit_approval_gas_pls_raw=0
   self.log("Sold full "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
