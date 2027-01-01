@@ -25,7 +25,7 @@ echo Evidence-rich HUNTER X 2.3.1 ChatGPT report is capped at 14,000 characters 
 echo Saved signer-profile controls and route readiness checks are included.
 echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it is tied to the original position and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification.
 echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
-echo Dashboard and signer must both report version 2.3.0 before Arm, Force Buy or Cash Out can be enabled.
+echo Dashboard and signer must both report version 2.3.1 before Arm, Force Buy or Cash Out can be enabled.
 echo Your wallet key and keystore password are entered only in this terminal's hidden prompts.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
