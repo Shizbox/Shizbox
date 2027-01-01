@@ -2616,6 +2616,30 @@ function buildChatReport(s,profile,browserMarkets){
   return m?(m[1]||"")+m[2].replace(/^.*@/,""):"not-configured";
  };
  const bal=s.balances||{},p=s.position,t=s.lastTrade||{},x=s.exitStatus||{};
+ const walletMarks=walletUsdMarks(s);
+ const tradeRecords=Array.isArray(s.tradeHistoryRecords)?s.tradeHistoryRecords:[];
+ const tradeCount=Number(s.tradeHistoryTotalCount||tradeRecords.length||0);
+ const tradeCountExact=s.tradeHistoryCountExact!==false;
+ const ledgerTotals=s.tradeHistoryTotalsByQuote||{};
+ const ledgerSummary=Object.entries(ledgerTotals).map(([quote,item])=>
+  quote+":count="+clean(item.count,8)+",gross="+clean(item.gross,24)+",net="+clean(item.net,24)+
+  ",netUSD="+clean(item.usdNet,20)+",usdPriced="+clean(item.usdPricedCount,8)).join(" || ")||"none";
+ const ledgerRows=tradeRecords.slice().reverse().map((row,index)=>{
+  const trade=row.trade||{},entryRoute=trade.entry_route&&trade.entry_route.tokens||[];
+  const exitRoute=trade.route&&trade.route.tokens||[];
+  return "TRADE["+clean(trade.trade_number||Math.max(1,tradeCount-tradeRecords.length+index+1),8)+"] at="+stamp(row.recorded_at)+
+   " side="+clean(trade.side,16)+" target="+clean(trade.target,8)+" quote="+clean(trade.quote_asset||"WPLS",8)+
+   " amount="+clean(trade.sold_amount,22)+" spent="+clean(trade.spent_quote,24)+
+   " gross="+clean(trade.realized_quote_profit,24)+" net="+clean(trade.realized_net_quote_profit,24)+
+   " netUSD="+clean(trade.realized_net_profit_usd,18)+" usdMark="+clean(trade.quote_usd_price_status,22)+
+   " quoteUSD="+clean(trade.quote_usd_price_at_exit,18)+" entryRegime="+clean(trade.entry_regime,16)+
+   " entryPct="+clean(trade.entry_pct,6)+" entry="+clean(entryRoute.join(">"),36)+
+   " exit="+clean(exitRoute.join(">"),36)+" entryTx="+clean(trade.entry_tx,22)+" exitTx="+clean(trade.tx,22);
+ }).join("\n");
+ const walletUsdRows=walletMarks.holdings.filter(row=>row.amount>0).map(row=>
+  "HOLDING_USD "+row.symbol+" qty="+num(row.amount,8)+" priceUSD="+(row.price===null?"unavailable":num(row.price,10))+
+  " valueUSD="+(row.value===null?"unpriced":num(row.value,2))+" mark="+(row.stale?"STALE":"FRESH")+
+  " source="+clean(row.source,18)+" pool="+clean(row.pool,24)+" ageSec="+clean(row.ageSeconds,8)).join("\n");
  const field=(obj,...keys)=>{for(const key of keys){if(obj&&obj[key]!==undefined&&obj[key]!==null)return obj[key];}return undefined;};
  const positionAmount=p&&(p.amountRaw!==undefined?p.amountRaw:p.amount_raw);
  const positionCost=p&&(p.costQuoteRaw!==undefined?p.costQuoteRaw:(p.costPcockRaw!==undefined?p.costPcockRaw:(p.cost_raw!==undefined?p.cost_raw:p.costRaw)));
@@ -2716,6 +2740,12 @@ function buildChatReport(s,profile,browserMarkets){
   "BALANCES PCOCK="+num(bal.PCOCK,6)+" PDAI="+num(bal.PDAI,6)+" WPLS="+num(bal.WPLS,6)+
    " PNS="+num(bal.PNS,6)+" DEX="+num(bal.DEX,6)+" LEND="+num(bal.LEND,6)+
    " HEX="+num(bal.HEX,6)+" PLS="+num(s.plsBalance,2)+" GAS_FLOOR="+num(s.gasReserve,0),
+  "PORTFOLIO_USD total="+(walletMarks.missingAssets?">=":walletMarks.staleAssets?"~":"")+
+   (walletMarks.positiveAssets?dollars(walletMarks.totalUsd):"unavailable")+
+   " status="+walletMarks.priceStatus+" priced="+walletMarks.pricedAssets+"/"+walletMarks.positiveAssets+
+   " plsUsd="+clean(s.plsUsd,18)+" plsUsdAt="+stamp(s.plsUsdUpdatedAt)+
+   " spendablePLSWPLS="+clean(s.availableQuoteBalance,24)+" protectedReserve="+num(s.gasReserve,0), 
+  "WALLET_USD_HOLDINGS="+(walletUsdRows||"no non-zero holdings"),
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
@@ -2764,7 +2794,13 @@ function buildChatReport(s,profile,browserMarkets){
   "CASHOUT_RESULT="+(t.side==="CASH_OUT"?clean(t.target,8)+" received="+clean(t.received_quote,30)+
    " gross="+clean(t.realized_quote_profit,28)+" net="+clean(t.realized_net_quote_profit,28)+
    " settlement="+clean(t.settlement_asset,8)+" tx="+clean(t.tx,72):"none"),
+  "TRADE_LEDGER count="+(tradeCountExact?String(tradeCount):">="+String(tradeCount))+
+   " exact="+tradeCountExact+" detailedRows="+tradeRecords.length+" trackingSince="+stamp(s.tradeHistoryTrackingSince)+
+   " totalsByQuote="+clean(ledgerSummary,650),
   "TRADE_AUDIT_HISTORY records="+clean(s.realizedTradeHistoryCount,8)+" lastSaved="+stamp(s.tradeHistorySavedAt),
+  "TRADE_ROWS_BEGIN",
+  ...(ledgerRows?ledgerRows.split("\n"):["TRADE_ROWS none recorded"]), 
+  "TRADE_ROWS_END",
 
   "EXIT_QUOTE="+(x.target&&!x.manual?clean(x.target,8)+" quote="+clean(x.quote_asset||quoteAsset,8)+
    " netAfterGas="+clean(x.net_after_gas_quote,34)+
@@ -2787,13 +2823,15 @@ function buildChatReport(s,profile,browserMarkets){
   "RECENT_EVENTS="+(events.join(" || ")||"none"),
   "=== END HUNTER X CHAT REPORT ==="
  ];
- const maxChars=7160;
+ const maxChars=18000;
  let out=lines.join("\n");
  if(out.length>maxChars){
   const trim=(prefix,count)=>{const i=lines.findIndex(x=>x.startsWith(prefix));if(i>=0)lines[i]=lines[i].slice(0,Math.max(20,count))+"…[ROWS TRIMMED]";};
   const compactPrefix=(prefix,max)=>{const i=lines.findIndex(x=>x.startsWith(prefix));if(i>=0&&lines[i].length>max)lines[i]=lines[i].slice(0,max-18)+"…[TRIMMED]";};
   compactPrefix("RECENT_EVENTS=",700);
   compactPrefix("BROWSER_MARKETS=",900);
+  compactPrefix("WALLET_USD_HOLDINGS=",1600);
+  compactPrefix("TRADE_LEDGER count=",900);
   compactPrefix("MARKET_SCAN candidates=",1800);
   compactPrefix("ERRORS last=",500);
   out=lines.join("\n");
