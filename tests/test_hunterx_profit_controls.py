@@ -55,6 +55,21 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(TRAIL_GIVEBACK_BPS, 100)
         self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 150)
 
+    def test_normal_entry_uses_up_to_ninety_percent_but_low_volume_uses_sequential_micro_ticket(self):
+        engine = Engine.__new__(Engine)
+        engine.entry_pct = 90
+        engine.max_deployment_pct = 90
+        engine.market_regime = {"mode": "NORMAL"}
+        self.assertEqual(Engine.current_entry_pct(engine), 90)
+
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        self.assertEqual(Engine.current_entry_pct(engine), 18)
+
+        engine.max_deployment_pct = 10
+        self.assertEqual(Engine.current_entry_pct(engine), 10)
+        engine.market_regime = {"mode": "CALIBRATING"}
+        self.assertEqual(Engine.current_entry_pct(engine), 0)
+
     def test_exit_market_does_not_require_entry_buy_flow(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
