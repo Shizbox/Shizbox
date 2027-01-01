@@ -1373,9 +1373,13 @@ class Engine:
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,entry_gas_pls) if entry_gas_pls>0 else 0
   try: approval_gas=self.approval_gas_estimate(target,amount)
   except Exception: approval_gas=0
+  try:
+   prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(getattr(self,"exit_approval_gas_pls_raw",0)))
+  except Exception: prep_gas_quote=None
   exit_gas=self.gas_cost_in_quote(quote_asset,int(self.current_exit_gas_estimate)+int(approval_gas))
-  gas_ready=bool(exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None)
-  net_after_exit_gas=slip_net-int(exit_gas["quote_raw"]) if gas_ready else 0
+  gas_ready=bool(exit_gas and int(exit_gas["quote_raw"])>0 and entry_gas_quote is not None and prep_gas_quote is not None)
+  estimated_exit_cost=(int(exit_gas["quote_raw"])+int(prep_gas_quote or 0)) if gas_ready else 0
+  net_after_exit_gas=slip_net-estimated_exit_cost if gas_ready else 0
   economic_cost=int(cost)+int(entry_gas_quote or 0)
   opened_at=position.get("opened_at") if position.get("target")==target else None
   recovery_mode=bool(position.get("hold_recovery_mode"))
@@ -1396,7 +1400,8 @@ class Engine:
   self.exit_status={"target":target,"quote_asset":quote_asset,
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote":units(slip_net,self.decimals_for(quote_asset)),
-   "estimated_exit_gas_quote":units(int(exit_gas["quote_raw"]),self.decimals_for(quote_asset)) if gas_ready else "unavailable",
+   "estimated_exit_gas_quote":units(int(exit_gas["quote_raw"]),self.decimals_for(quote_asset)) if exit_gas else "unavailable",
+   "exit_prep_gas_quote":units(int(prep_gas_quote),self.decimals_for(quote_asset)) if prep_gas_quote is not None else "unavailable",
    "entry_gas_quote":units(int(entry_gas_quote),self.decimals_for(quote_asset)) if entry_gas_quote is not None else "unavailable",
    "net_after_gas_quote":units(net_after_exit_gas,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
    "required_quote":units(threshold,self.decimals_for(quote_asset)),
@@ -1406,7 +1411,7 @@ class Engine:
    "hold_seconds":hold_seconds,"max_hold_seconds":HOLD_MAX_SECONDS,"exit_reason":exit_reason,
    "recovery_mode":recovery_mode,"active_take_profit_bps":active_target,
    "adaptive_target_reason":adaptive_reason,
-   "quote_type":"slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas in economic cost",
+   "quote_type":"slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost",
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
    self.exit_status.update({"quoted_pcock":self.exit_status["quoted_quote"],
@@ -1426,26 +1431,49 @@ class Engine:
   return net_after_exit_gas,threshold
  def manage_exit(self):
   p=self.position; target=p["target"]; amount=int(p["amount_raw"]); cost=int(p["cost_raw"])
+  quote_asset=p.get("quote_asset","PCOCK")
   if self.balance(target)<amount: raise RuntimeError("Tracked target balance is below the saved position.")
   exit_route,quote,route_name=self.best_exit_route(target,amount,p)
   net_quote,threshold=self.record_exit_check(target,quote,cost)
-  if net_quote<threshold: return
+  if not (self.exit_status or {}).get("eligible"): return
+  self.operation_gas_cost_pls_raw=0
+  self.exit_approval_gas_pls_raw=0
   self.approve_exact(target,amount)
+  self.exit_approval_gas_pls_raw=int(self.operation_gas_cost_pls_raw)
   if not self.armed: return
   fresh_route,fresh,route_name=self.best_exit_route(target,amount,p)
   net_quote,threshold=self.record_exit_check(target,fresh,cost)
-  if net_quote<threshold: return
-  before_pcock=self.balance("PCOCK"); before_target=self.balance(target)
+  if not (self.exit_status or {}).get("eligible"): return
+  exit_gas_quote=int(self.exit_status.get("estimated_exit_gas_quote_raw",0) or 0)
+  prep_gas_quote=int(self.exit_status.get("exit_prep_gas_quote_raw",0) or 0)
+  min_out=threshold+exit_gas_quote+prep_gas_quote
+  before_quote=self.balance(quote_asset); before_target=self.balance(target)
   reason=(self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")
-  tx=self.swap_route(fresh_route,amount,threshold,"SELL full "+target+" via best "+route_name+" · "+reason)
-  received=self.balance("PCOCK")-before_pcock; sold=before_target-self.balance(target)
-  if received<threshold or sold<amount: raise RuntimeError("Sell confirmed but configured net proceeds/full quantity not verified.")
-  profit=received-cost
-  self.last_trade={"side":"SELL","target":target,"tx":tx,"realized_pcock_profit":units(profit,self.decimals_for("PCOCK")),
-   "route":fresh_route}
+  tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+reason)
+  received=self.balance(quote_asset)-before_quote; sold=before_target-self.balance(target)
+  actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
+  actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
+  entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(p.get("entry_gas_pls_raw","0") or 0))
+  if received<min_out or sold<amount: raise RuntimeError("Sell confirmed but configured quote output/full quantity was not verified.")
+  if actual_exit_gas_quote is None or entry_gas_quote is None:
+   net_profit=None
+  else:
+   net_profit=received-cost-int(actual_exit_gas_quote)-int(entry_gas_quote)
+  gross_profit=received-cost
+  self.last_trade={"side":"SELL","target":target,"quote_asset":quote_asset,"tx":tx,
+   "received_quote":units(received,self.decimals_for(quote_asset)),
+   "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
+   "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
+   "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),
+   "exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route}
+  if self.market_regime.get("mode")=="LOW_VOLUME":
+   self.low_volume_round_trips+=1; self.persist_market_regime()
   self.position=None; self.save_position(); self.last_trade_at=time.time()
-  self.exit_status=None
-  self.log("Sold full "+target+" via best "+route_name+" · "+reason+" · realized "+units(profit,self.decimals_for("PCOCK"))+" PCOCK before PLS gas.","good")
+  self.exit_status=None; self.exit_approval_gas_pls_raw=0
+  self.log("Sold full "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
+   " · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
+   " · realized net after converted PLS gas "+(units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
+   " · next sequential ticket "+str((self.low_volume_round_trips%5)+1)+"/5.","good")
  def cashout(self):
   # Manual full-position sale bypasses take-profit, but uses a verified best-quote route and strict slippage floor.
   with self.lock:
