@@ -4,7 +4,7 @@
 
 ## HUNTER X 2.3.1 · NEXUS live Pulse Matrix
 
-The cockpit adds a five-lane relative-price trace for PCOCK, PNS, DEX, LEND and HEX. It uses only the dashboard's existing locally sampled, pool-address-keyed price history. Each lane is normalized to its own first sample within the rolling 25-minute view (index 100), so assets with different nominal prices can be compared by relative movement. The readout shows coverage and sample counts; a lane with fewer than two valid local observations is not drawn. The display identifies its source as the best currently indexed pool for each watched asset.
+The cockpit adds a five-lane relative-price trace for PCOCK, PNS, DEX, LEND and HEX. It uses only the dashboard's existing locally sampled, pool-address-keyed price history. Each lane is normalized to its own first sample within the rolling 25-minute view (index 100), so assets with different nominal prices can be compared by relative movement. The readout shows coverage, sample counts and freshness; a lane with fewer than two valid local observations is not drawn, and the latest point is labelled stale when its age exceeds 45 seconds. The display identifies its source as the best currently indexed pool for each watched asset.
 
 The chart makes no OHLCV reconstruction, does not infer missing samples, and does not create an entry/exit signal. It reuses existing DexScreener market refreshes and localStorage history; it adds no API/RPC request and makes no changes to the signer, route optimizer, PLS/WPLS quote selection, PCOCK bridge routing, position sizing, 0.04% slippage, take-profit taper, Cash Out or protected 250,000 PLS gas reserve. Reduced-motion users still receive an updated chart when new market data is rendered.
 
