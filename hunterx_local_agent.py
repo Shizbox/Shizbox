@@ -2089,31 +2089,43 @@ class Engine:
    (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
    " · next sequential ticket "+str((self.low_volume_round_trips%5)+1)+"/5.","good")
  def cashout(self):
-  queued=False;p=None;worker=None
+  worker=None;p=None;queued=False
   with self.lock:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Cash Out blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before retrying.")
    if not self.position:raise RuntimeError("There is no tracked open position to cash out.")
    if self.cashout_requested:
-    return {"queued":True,"message":"Cash Out is already queued; the existing request will be handled once the signer is free."}
+    return {"queued":True,"message":"Cash Out is already queued; one request is active.","cashoutStatus":self.cashout_status}
    if self.busy:
     if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE"):
-     raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current operation")+
-      ". Wait for the transaction/operation to finish; no replacement transaction was submitted.")
-    if not self.cashout_requested:
-     self.cashout_requested=True
-     self.armed=False;self.stop_event.set()
-     self.log("MANUAL CASH OUT QUEUED · autopilot stopped; waiting for the current read/quote cycle to release the signer. No sell has been broadcast yet.","warn")
-     worker=threading.Thread(target=self._cashout_when_idle,name="HUNTERX-manual-cashout",daemon=True)
-     self.cashout_thread=worker;queued=True
-    else:queued=True
+     raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current signer operation")+
+      ". Wait for that transaction/operation to finish.")
+    self.cashout_requested=True;self.armed=False;self.stop_event.set()
+    self.cashout_status="QUEUED";self.cashout_stage="WAITING_FOR_SIGNER"
+    self.cashout_error=None;self.cashout_updated_at=time.time()
+    self.log("MANUAL CASH OUT QUEUED · stopping new autopilot work; waiting for current safe quote/read operation to release the signer. No sell broadcast yet.","warn")
+    worker=threading.Thread(target=self._cashout_when_idle,name="HUNTERX-manual-cashout",daemon=True)
+    self.cashout_thread=worker;queued=True
    else:
-    self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT";p=dict(self.position)
+    self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT"
+    self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
+    self.cashout_error=None;self.cashout_updated_at=time.time()
+    p=dict(self.position)
   if queued:
-   if worker:worker.start()
-   return {"queued":True,"message":"Cash Out queued. The signer will sell after the current safe read/quote cycle finishes."}
-  tx=self._cashout_execute(p)
-  return {"queued":False,"tx":tx}
+   worker.start()
+   return {"queued":True,"message":"Cash Out queued behind the active safe operation. Autopilot is OFF.",
+    "cashoutStatus":"QUEUED"}
+  try:
+   tx=self._cashout_execute(p)
+   return {"queued":False,"tx":tx,"cashoutStatus":"CONFIRMED"}
+  except Exception as exc:
+   message=(str(exc) or type(exc).__name__)[:240]
+   with self.lock:
+    self.cashout_status="FAILED";self.cashout_stage="FAILED"
+    self.cashout_error=message;self.cashout_updated_at=time.time()
+    self.last_error=("Cash Out failed: "+message)[:240]
+   self.log("MANUAL CASH OUT FAILED · "+message+" · tracked position retained; no sale is assumed.","bad")
+   raise
 
  def _cashout_when_idle(self):
   deadline=time.monotonic()+180
@@ -2123,62 +2135,108 @@ class Engine:
     if not self.cashout_requested:return
     if self.tx_outcome_uncertain:
      self.cashout_requested=False
-     self.last_error=("Queued Cash Out cancelled: transaction status became uncertain; reconcile "+
-      str(self.pending_tx_hash)+" before retrying.")[:220]
-     self.log(self.last_error,"bad")
+     self.cashout_status="BLOCKED";self.cashout_stage="TRANSACTION_UNCERTAIN"
+     self.cashout_error="Queued Cash Out cancelled: reconcile "+str(self.pending_tx_hash)+" before retrying."
+     self.cashout_updated_at=time.time();self.last_error=self.cashout_error
+     self.log(self.cashout_error,"bad")
      return
     if not self.position:
      self.cashout_requested=False
-     self.log("Queued Cash Out cancelled: the tracked position was already closed by the current cycle.","warn")
+     self.cashout_status="CANCELLED";self.cashout_stage="POSITION_ALREADY_CLOSED"
+     self.cashout_error="Queued Cash Out cancelled because the tracked position is already closed."
+     self.cashout_updated_at=time.time();self.log(self.cashout_error,"warn")
      return
     if not self.busy:
      self.cashout_requested=False
      self.busy=True;self.busy_reason="CASH_OUT"
+     self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
+     self.cashout_error=None;self.cashout_updated_at=time.time()
      position=dict(self.position)
      break
    time.sleep(0.1)
   if position is None:
    with self.lock:
     self.cashout_requested=False
-    self.last_error="Queued Cash Out expired after 180 seconds because the current signer operation did not release."
-    self.log(self.last_error,"bad")
+    self.cashout_status="FAILED";self.cashout_stage="SIGNER_RELEASE_TIMEOUT"
+    self.cashout_error="Cash Out queue expired after 180 seconds; the signer never released the current operation."
+    self.cashout_updated_at=time.time();self.last_error=self.cashout_error
+    self.log(self.cashout_error,"bad")
    return
   try:self._cashout_execute(position)
   except Exception as exc:
-   with self.lock:self.last_error=("Queued Cash Out failed: "+str(exc))[:220]
-   self.log(self.last_error,"bad")
+   message=(str(exc) or type(exc).__name__)[:240]
+   with self.lock:
+    self.cashout_status="FAILED";self.cashout_stage="FAILED"
+    self.cashout_error=message;self.cashout_updated_at=time.time()
+    self.last_error=("Queued Cash Out failed: "+message)[:240]
+   self.log("QUEUED MANUAL CASH OUT FAILED · "+message+" · position retained.","bad")
+
+ def _cashout_stage(self,stage,message=None):
+  with self.lock:
+   self.cashout_stage=str(stage);self.cashout_updated_at=time.time()
+   if message:self.cashout_status=str(message)
+  if message:self.log("CASH OUT · "+str(stage)+" · "+str(message),"info")
 
  def _cashout_execute(self,p):
+  stage="VERIFY_ROUTERS"
   try:
-   liberty_ok=self.verify_deployments();umbra_ok=self.verify_umbra_deployment()
-   if not (liberty_ok or umbra_ok):raise RuntimeError("Cash Out blocked: no verified direct or Umbra router is available.")
+   self.cashout_status="RUNNING";self.cashout_stage=stage;self.cashout_error=None
+   liberty_ok=self.verify_deployments()
+   umbra_ok=self.verify_umbra_deployment()
+   pulsex_ok=self.verify_pulsex_v2_deployment()
+   if not (liberty_ok or umbra_ok or pulsex_ok):
+    raise RuntimeError("Cash Out blocked: no verified Liberty V3, PulseX v2 or Umbra router is available.")
    self.chain_check();target=p["target"];quote_asset=p.get("quote_asset","PCOCK")
    amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
-   if self.balance(target)<amount:raise RuntimeError("Cash Out blocked: tracked target balance is below the saved position.")
+   if self.balance(target)<amount:
+    raise RuntimeError("Cash Out blocked: tracked "+target+" wallet balance is below the saved position amount.")
+   stage="DISCOVER_REVERSE_ROUTE";self._cashout_stage(stage,"Finding the best currently executable reverse route.")
    exit_route,initial_quote,route_name=self.best_exit_route(target,amount,p)
-   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
-   self.log("MANUAL CASH OUT · "+target+" · return accounting "+quote_asset+
-    " (PLS and WPLS are 1:1) · initial quote "+units(initial_quote,self.decimals_for(quote_asset))+" "+
-    quote_asset+" · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot paused.","warn")
+   # Recheck this exact route before approval. Do not silently switch routers
+   # after an approval has already been broadcast.
+   stage="FINAL_ROUTE_QUOTE";self._cashout_stage(stage,"Refreshing the selected route before approval.")
+   try:
+    fresh_quote,fresh_gas=self.quote_route(exit_route,amount)
+    self.current_exit_gas_estimate=int(fresh_gas)
+   except Exception as first_error:
+    stage="ROUTE_FALLBACK";self._cashout_stage(stage,"Selected route changed; testing one alternative before approval.")
+    try:
+     alternative,alternative_quote,alternative_name=self.best_exit_route(target,amount,p)
+     if alternative==exit_route:
+      raise first_error
+     exit_route=alternative;fresh_quote=int(alternative_quote);route_name=alternative_name
+    except Exception as second_error:
+     raise RuntimeError("No reverse route survived the final pre-approval re-quote. "+str(second_error)[:150]) from second_error
+   spender=self.exit_route_spender(exit_route)
+   self.current_exit_spender=spender
+   self.log("MANUAL CASH OUT · "+target+" · selected "+route_name+" · accounting "+quote_asset+
+    " · fresh quote "+units(fresh_quote,self.decimals_for(quote_asset))+" "+quote_asset+
+    " · max slippage "+format(Decimal(self.slippage_bps)/Decimal(100),".2f")+"%. Autopilot OFF.","warn")
    self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
-   approved_spender=self.current_exit_spender;self.approve_exact(target,amount,approved_spender)
-   exit_route,fresh_quote,route_name=self.best_exit_route(target,amount,p)
-   if self.current_exit_spender.lower()!=approved_spender.lower():
-    self.approve_exact(target,amount,self.current_exit_spender)
-   min_out=fresh_quote*(10000-self.slippage_bps)//10000
+   stage="EXACT_TOKEN_APPROVAL";self._cashout_stage(stage,"Checking or approving the exact tracked token amount.")
+   self.approve_exact(target,amount,spender)
+   if exit_route.get("kind")=="pulsex_v2":
+    stage="TRANSFER_TAX_SIMULATION";self._cashout_stage(stage,"Measuring actual PulseX recipient output with read-only transaction simulations.")
+    fresh_quote=self.simulate_pulsex_v2_output(exit_route,amount)
+    self.current_exit_gas_estimate=250000
+   min_out=int(fresh_quote)*(10000-self.slippage_bps)//10000
    if min_out<=0:raise RuntimeError("Cash Out blocked: slippage-adjusted minimum output is zero.")
    native_output=exit_route.get("kind")=="umbra" and exit_route["tokens"][-1]=="PLS"
    if native_output and self.pls()<int(GAS_RESERVE*(Decimal(10)**18)):
-    raise RuntimeError("Native PLS cash out blocked: protected reserve check failed.")
+    raise RuntimeError("Native PLS Cash Out blocked: protected gas reserve check failed.")
+   stage="LOCAL_SWAP_SIMULATION";self._cashout_stage(stage,"Simulating the exact sell calldata locally before signing.")
+   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
+   stage="BROADCAST_AND_RECEIPT";self._cashout_stage(stage,"Submitting the full-position sale through the local signer.")
    tx=self.swap_route(exit_route,amount,min_out,"MANUAL CASH OUT "+target+" → "+quote_asset+" via "+route_name)
    actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
+   stage="VERIFY_WALLET_DELTAS";self._cashout_stage(stage,"Receipt confirmed; verifying target sold and quote received.")
    received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
     else self.balance(quote_asset)-before_quote_token)
    sold=before_target-self.balance(target)
    actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
    entry_gas_quote=self.ensure_entry_gas_basis(p)
    if received<min_out or sold<amount:
-    raise RuntimeError("Cash Out transaction confirmed but quote output / full quantity could not be verified; position retained for reconciliation.")
+    raise RuntimeError("Sell transaction confirmed but quote output/full token quantity could not be verified. Position retained for reconciliation; do not retry blindly.")
    gross_profit=received-cost
    net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
     if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
@@ -2199,12 +2257,22 @@ class Engine:
      "gas_conversion_ready":net_profit is not None,"eligible":True,"manual":True,
      "settlement_asset":"PLS" if native_output else quote_asset,"updatedAt":time.time(),
      "route":exit_route,"route_name":route_name}
+    self.cashout_status="CONFIRMED";self.cashout_stage="COMPLETE"
+    self.cashout_error=None;self.cashout_updated_at=time.time()
    self.log("MANUAL CASH OUT confirmed · "+target+" · received "+units(received,self.decimals_for(quote_asset))+
     " "+quote_asset+" equivalent · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+
     quote_asset+" · realized net after converted PLS gas "+
     (units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable")+
     " · autopilot remains OFF.","good")
    return tx
+  except Exception as exc:
+   message=(str(exc) or type(exc).__name__)[:240]
+   with self.lock:
+    self.cashout_status="FAILED";self.cashout_stage="FAILED"
+    self.cashout_error="Stage "+stage+": "+message;self.cashout_updated_at=time.time()
+   self.log("MANUAL CASH OUT FAILED AT "+stage+" · "+message+
+    (" · transaction outcome uncertain; reconcile before retrying." if self.tx_outcome_uncertain else " · no confirmed sale recorded; tracked position retained."),"bad")
+   raise RuntimeError("Cash Out failed at "+stage+": "+message) from exc
   finally:
    with self.lock:
     self.busy=False;self.busy_reason=None;self.cashout_requested=False;self.last_update=time.time()
