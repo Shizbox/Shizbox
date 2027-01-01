@@ -753,10 +753,19 @@ class Engine:
    " route · "+reason+" · "+message[:90])
  def market_pool_eligible(self,m):
   reasons=[]
+  if time.time()-float(self.market_regime.get("updatedAt",0))>60 and self.market_regime.get("sampleCount",0)>=LOW_VOLUME_MIN_SAMPLES:
+   reasons.append("STALE_REGIME_FEED")
   if m["liquidity"]<self.min_liquidity_usd: reasons.append("LOW_LIQUIDITY")
   if m["volume5m"]<=0: reasons.append("ZERO_5M_VOLUME")
-  if m["txns"]<=0: reasons.append("ZERO_5M_TRANSACTIONS")
-  if m["turnover"]*100<self.min_5m_turnover_pct: reasons.append("TURNOVER_BELOW_MIN")
+  if self.market_regime.get("mode")=="LOW_VOLUME":
+   if m["volume5m"]<LOW_VOLUME_MIN_VOLUME_USD: reasons.append("LOW_VOLUME_BELOW_ABSOLUTE_FLOOR")
+   if m["txns"]<LOW_VOLUME_MIN_TXNS: reasons.append("LOW_VOLUME_INSUFFICIENT_TXNS")
+   if m.get("buys",0)<LOW_VOLUME_MIN_BUYS: reasons.append("LOW_VOLUME_NO_BUY_FLOW")
+   if m["pressure"]<LOW_VOLUME_MIN_BUY_PRESSURE: reasons.append("LOW_VOLUME_SELL_PRESSURE")
+   if m["turnover"]*100<LOW_VOLUME_MIN_TURNOVER_PCT: reasons.append("LOW_VOLUME_TURNOVER_BELOW_FLOOR")
+  else:
+   if m["txns"]<=0: reasons.append("ZERO_5M_TRANSACTIONS")
+   if m["turnover"]*100<self.min_5m_turnover_pct: reasons.append("TURNOVER_BELOW_MIN")
   for reason in reasons: self.record_no_trade_reason(m.get("target","UNKNOWN"),reason)
   return not reasons
  def pair_rows(self,target):
@@ -856,23 +865,43 @@ class Engine:
  def verified_market_rows(self,target=None):
   self.reset_no_trade_reasons()
   if target is not None and target not in TRADE_TARGETS:
-   raise RuntimeError("Unsupported trade target. PCOCK is the quote asset, not a buy target.")
+   raise RuntimeError("Unsupported trade target.")
   targets=[target] if target else list(TRADE_TARGETS)
-  amount=self.balance("PCOCK")*min(self.entry_pct,self.max_deployment_pct)//100
-  if amount<=0:
-   self.record_no_trade_reason("ALL","NO_PCOCK_QUOTE_INVENTORY")
-   return []
-  bridge_rows=[m for m in self.pair_rows("WPLS") if self.market_pool_eligible(m)]
+  bridge_feed=self.pair_rows("WPLS")
+  target_feed={symbol:self.pair_rows(symbol) for symbol in targets}
+  if target is None:
+   raw_rows=list(bridge_feed)
+   for values in target_feed.values(): raw_rows.extend(values)
+   self.update_market_regime(raw_rows)
   verified_bridges=[]
-  for bridge in sorted(bridge_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]:
+  for bridge in sorted([m for m in bridge_feed if self.market_pool_eligible(m)],
+    key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:8]:
    try:
     fee=self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")
     verified_bridges.append((bridge,fee))
    except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
   candidates=[]
+  pct=self.current_entry_pct()
   for symbol in targets:
-   target_rows=[m for m in self.pair_rows(symbol) if self.market_pool_eligible(m)]
+   quote_asset=quote_asset_for_target(symbol)
+   amount=self.balance(quote_asset)*pct//100
+   if amount<=0:
+    self.record_no_trade_reason(symbol,"NO_"+quote_asset+"_QUOTE_INVENTORY")
+    continue
+   target_rows=[m for m in target_feed[symbol] if self.market_pool_eligible(m)]
    target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]
+   if symbol=="PCOCK":
+    for market in target_rows:
+     try:
+      if market["quoteSymbol"]!="WPLS": continue
+      fee=self.verify_pool(market["pairAddress"],"WPLS","PCOCK")
+      route={"tokens":["WPLS","PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
+      quote_out,gas_estimate=self.quote_route(route,amount)
+      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
+       "gasEstimate":gas_estimate,"quoteAsset":"WPLS","routeName":"WPLS → PCOCK"})
+      candidates.append(item)
+     except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
+    continue
    for market in target_rows:
     quote_symbol=market["quoteSymbol"]
     try:
@@ -881,7 +910,7 @@ class Engine:
       route={"tokens":["PCOCK",symbol],"fees":[fee],"pairs":[market["pairAddress"]]}
       quote_out,gas_estimate=self.quote_route(route,amount)
       item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
-       "gasEstimate":gas_estimate,"routeName":"PCOCK → "+symbol})
+       "gasEstimate":gas_estimate,"quoteAsset":"PCOCK","routeName":"PCOCK → "+symbol})
       candidates.append(item)
      elif quote_symbol=="WPLS":
       target_fee=self.verify_pool(market["pairAddress"],symbol,"WPLS")
@@ -892,12 +921,11 @@ class Engine:
         "pairs":[bridge["pairAddress"],market["pairAddress"]]}
        quote_out,gas_estimate=self.quote_route(route,amount)
        item=dict(market);item.update({"fee":target_fee,"route":route,"quoteOut":quote_out,
-        "gasEstimate":gas_estimate,"routeName":"PCOCK → WPLS → "+symbol})
+        "gasEstimate":gas_estimate,"quoteAsset":"PCOCK","routeName":"PCOCK → WPLS → "+symbol})
        candidates.append(item)
     except Exception as exc:
      self.record_route_rejection(symbol,quote_symbol,market["pairAddress"],exc)
-  if not candidates:
-   self.record_no_trade_reason("ALL","NO_EXECUTABLE_CANDIDATE")
+  if not candidates:self.record_no_trade_reason("ALL","NO_EXECUTABLE_CANDIDATE")
   return candidates
  def markets(self):
   verified=self.verified_market_rows()
@@ -932,7 +960,7 @@ class Engine:
     m["signal"]="WATCH"
   ranked.sort(key=lambda x:(x["rankScore"],x["volume5m"],x["liquidity"]),reverse=True)
   self.market_board=[{
-   "target":m["target"],"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
+   "target":m["target"],"quoteAsset":m.get("quoteAsset",quote_asset_for_target(m["target"])),"routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
    "pairAddress":m["pairAddress"],"dexId":m.get("dexId","unknown"),"priceUsd":str(m["priceUsd"]),"quoteSymbol":m["quoteSymbol"],
    "route":m["route"],"liquidity":str(m["liquidity"]),
    "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
