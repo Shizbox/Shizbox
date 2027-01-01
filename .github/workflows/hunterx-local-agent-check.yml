@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.8.2', 'maxChars=3600', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.8.3', 'maxChars=3600', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -97,7 +97,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v1.8.2"));
+            assert(report.includes("HUNTER X CHAT REPORT v1.8.3"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "lowercase r/n/t in RPC URLs must survive report cleaning");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
             assert(report.includes("ERROR=Runtime transport error"), "error text must retain lowercase r/n/t");
@@ -118,7 +118,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v1.8.2"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v1.8.3"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
