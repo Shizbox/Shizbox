@@ -15,9 +15,10 @@ import requests
 from eth_abi import encode
 from eth_account import Account
 from web3 import Web3
+from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="1.11.0"
+AGENT_VERSION="1.12.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -40,6 +41,7 @@ TOKENS={
  "LEND":Web3.to_checksum_address("0xF49f8d574663B04b9510876E82c15eB10e8eE078"),
  "HEX":Web3.to_checksum_address("0x2b591e99afE9f32eAA6214f7B7629768c40Eeb39"),
  "WPLS":Web3.to_checksum_address("0xA1077a294dDE1B09bB078844df40758a5D0f9a27"),
+ "PDAI":Web3.to_checksum_address("0x6B175474E89094C44Da98b954EedeAC495271d0F"),
 }
 TRADE_TARGETS=("PCOCK","PNS","DEX","LEND","HEX")
 QUOTE_ASSET="WPLS"
@@ -298,6 +300,10 @@ class Engine:
   self.busy=False
   self.router_ok=False
   self.router_error="Not checked"
+  self.umbra_ok=False
+  self.umbra_error="Not checked"
+  self.pls_usd_price=None
+  self.current_exit_spender=ROUTER
   self.position=None
   self.last_trade=None
   self.last_error=None
@@ -329,6 +335,7 @@ class Engine:
   self.active_take_profit_bps=TP_BPS
   self.adaptive_target_reason="Waiting for live market metrics."
   self.session=requests.Session()
+  self.umbra=UmbraClient(self.session)
   self.rpc_health_lock=threading.RLock()
   self.rpc_probe_stop=threading.Event()
   self.rpc_probe_thread=None
@@ -723,6 +730,31 @@ class Engine:
   self.router_ok=False
   self.router_error=" | ".join(errors)[:220] or "No PulseChain RPC endpoint available."
   return False
+ def verify_umbra_deployment(self):
+  errors=[]
+  urls=[self.rpc_url]+[u for u in RPC_URLS if u!=self.rpc_url]
+  for url in urls:
+   try:
+    candidate=Web3(Web3.HTTPProvider(url,request_kwargs={"timeout":8}))
+    if int(candidate.eth.chain_id)!=CHAIN_ID:
+     raise RuntimeError("RPC chain id is not PulseChain 369.")
+    if not candidate.eth.get_code(UMBRA_ROUTER):
+     raise RuntimeError("Configured UmbraRouterV7 has no bytecode on this RPC.")
+    previous=self.rpc_url
+    self.w3=candidate; self.rpc_url=url
+    self.umbra_ok=True; self.umbra_error=""
+    if previous!=url: self.log("Umbra verification connected through "+url,"info")
+    return True
+   except Exception as exc:
+    errors.append(url+" · "+str(exc)[:90])
+  self.umbra_ok=False
+  self.umbra_error=" | ".join(errors)[:220] or "UmbraRouterV7 unavailable."
+  return False
+ def route_token_address(self,symbol):
+  symbol=str(symbol or "").upper()
+  if symbol=="PLS": return ZERO_ADDRESS
+  if symbol not in TOKENS: raise RuntimeError("Unsupported route token "+symbol+".")
+  return TOKENS[symbol]
  def recover_rpc(self):
   for url in RPC_URLS:
    if url==self.rpc_url: continue
@@ -850,23 +882,30 @@ class Engine:
   for reason in reasons: self.record_no_trade_reason(m.get("target","UNKNOWN"),reason)
   return not reasons
  def pair_rows(self,target):
+  if target not in TOKENS:
+   raise RuntimeError("Unknown market token "+str(target)+".")
   response=self.session.get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
   response.raise_for_status()
   raw=response.json()
   rows=[]
+  hub_addresses={name:TOKENS[name].lower() for name in ("WPLS","PCOCK","PDAI")}
   for p in raw if isinstance(raw,list) else []:
    if str(p.get("chainId","")).lower()!="pulsechain" or not p.get("pairAddress"): continue
    b=str((p.get("baseToken") or {}).get("address","")).lower()
    q=str((p.get("quoteToken") or {}).get("address","")).lower()
    tok=TOKENS[target].lower()
    if target=="WPLS":
-    if not ((b==tok and q==TOKENS["PCOCK"].lower()) or (b==TOKENS["PCOCK"].lower() and q==tok)): continue
-    quote_symbol="PCOCK"
-   elif b==tok and q in (TOKENS["PCOCK"].lower(),TOKENS["WPLS"].lower()):
-    quote_symbol="PCOCK" if q==TOKENS["PCOCK"].lower() else "WPLS"
-   elif q==tok and b in (TOKENS["PCOCK"].lower(),TOKENS["WPLS"].lower()):
-    quote_symbol="PCOCK" if b==TOKENS["PCOCK"].lower() else "WPLS"
-   else: continue
+    if b!=tok and q!=tok: continue
+    other=q if b==tok else b
+    quote_symbol=next((name for name,address in hub_addresses.items() if address==other),None)
+    if quote_symbol not in ("PCOCK","PDAI"): continue
+   else:
+    if b==tok:
+     quote_symbol=next((name for name,address in hub_addresses.items() if address==q),None)
+    elif q==tok:
+     quote_symbol=next((name for name,address in hub_addresses.items() if address==b),None)
+    else: continue
+    if quote_symbol not in ("WPLS","PCOCK","PDAI"): continue
    px=Decimal(str(p.get("priceUsd") or "0"))
    native=Decimal(str(p.get("priceNative") or "0"))
    if px<=0: continue
@@ -875,7 +914,6 @@ class Engine:
    vol=Decimal(str(((p.get("volume") or {}).get("m5")) or "0"))
    tx=(p.get("txns") or {}).get("m5") or {}
    raw_buys=int(tx.get("buys") or 0); raw_sells=int(tx.get("sells") or 0)
-   # DexScreener counts buys/sells from the pool base-token side; normalize to the requested target.
    buys,sells=(raw_buys,raw_sells) if b==tok else (raw_sells,raw_buys)
    total=buys+sells
    pressure=Decimal(buys)/Decimal(total) if total else Decimal("0.5")
@@ -892,7 +930,8 @@ class Engine:
    turnover=vol/liq if liq>0 else Decimal("0")
    rows.append({"target":target,"quoteSymbol":quote_symbol,"pairAddress":Web3.to_checksum_address(p["pairAddress"]),
     "priceUsd":str(target_usd),"liquidity":liq,"volume5m":vol,"buys":buys,"sells":sells,
-    "txns":total,"pressure":pressure,"turnover":turnover,"dexId":str(p.get("dexId") or "unknown"),"r1":r1,"r5":r5,"r15":r15,"acceleration":acceleration})
+    "txns":total,"pressure":pressure,"turnover":turnover,"dexId":str(p.get("dexId") or "unknown"),
+    "r1":r1,"r5":r5,"r15":r15,"acceleration":acceleration})
    self.persist_market_history()
   return rows
  def encode_route_path(self,route):
