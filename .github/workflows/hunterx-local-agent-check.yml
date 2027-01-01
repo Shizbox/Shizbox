@@ -363,8 +363,8 @@ jobs:
           assert h.LOW_VOLUME_PAIR_SAMPLE_SECONDS == 60
           assert h.REGIME_PERSIST_INTERVAL_SECONDS == 30
           assert h.LOW_VOLUME_ENTRY_PCT == 18
-          assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10050
-          assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10100
+          assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10100
+          assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10150
 
           # Multi-factor market score and rolling local history persistence.
           sample_score, sample_parts = h.market_intelligence_score({
