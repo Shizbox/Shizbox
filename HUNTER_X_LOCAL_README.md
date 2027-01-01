@@ -1,6 +1,6 @@
-# HUNTER X 2.1.4 — NEXUS Cockpit + Trade Audit / Recovery Clarity / Persistence Repair
+# HUNTER X 2.2.0 — Aurelion Liquid-Metal Cockpit + Verified Portfolio Ledger
 
-**Status: 2.1.4 engineering update. This release repairs dashboard-to-agent position audit mapping, exposes the operative recovery/breakeven threshold separately from the adaptive market signal, adds entry-time allocation/regime/market provenance, hardens atomic history persistence against concurrent writers and transient Windows file locks, distinguishes expected PulseX generation mismatches from router failures, and suppresses routine browser-disconnect tracebacks. CI and live-wallet verification are pending for this revision. AUTO remains OFF by default.**
+**Status: 2.2.0 engineering release. GitHub Actions passed Python compilation, 56 unit tests, dashboard JavaScript syntax, report-copy/clipboard fallback, optional market-tile rendering, and strategy/reserve smoke tests. The release has not been validated through a new live trade. AUTO remains OFF by default.**
 
 ## HUNTER X 2.2.0 · Aurelion liquid-metal cockpit and verified trade ledger
 
