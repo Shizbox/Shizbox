@@ -1460,7 +1460,7 @@ function renderAutoPanel(){
  if(start)start.disabled=!backendVersionOk||state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
- const cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE"].includes(state.busyReason);
+ const cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"].includes(state.busyReason);
  if(cashOut){cashOut.disabled=!backendVersionOk||!state.localMode||!state.position||state.positionBalanceMismatch||(state.autoBusy&&!cashoutQueueAllowed)||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
   cashOut.textContent=state.cashoutRequested?"Cash Out queued…":state.cashoutStatus==="RUNNING"?"Cash Out in progress…":"Cash out position";}
  const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
