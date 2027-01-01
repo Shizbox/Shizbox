@@ -1195,7 +1195,7 @@ function renderPair(target){
   setText(prefix+"Price",ref&&ref.available?fmtMoney(ref.priceUsd,7):"—");setText(prefix+"UsdChange",ref&&ref.available?fmtPct(ref.change5m):"—");
   setText(prefix+"MarketCap","MCap —");
   ["Liquidity","Volume","Txns","1m","5m","15m"].forEach(k=>setText(prefix+k,ref&&ref.available&&k==="Liquidity"?fmtMoney(ref.liquidity,0):ref&&ref.available&&k==="Volume"?fmtMoney(ref.volume5m,0):"—"));
-  setText(prefix+"Score","Reference only");$(prefix+"ScoreBar").style.width="0%";
+  setText(prefix+"Score","Reference only");const scoreBar=$(prefix+"ScoreBar");if(scoreBar)scoreBar.style.width="0%";
   setText(prefix+"Signal",ref&&ref.available?"NO PCOCK ROUTE":"NO POOL");setClass(prefix+"Signal","signal warn");return null;
  }
  setText(prefix+"PoolSub",(state.pairs[target]||[]).length+" matching pool(s) · best by depth / activity · "+String(m.pair.dexId||"venue"));
@@ -1204,7 +1204,7 @@ function renderPair(target){
  setText(prefix+"Liquidity",fmtMoney(m.liquidity,0));setText(prefix+"Volume",fmtMoney(m.volume5m,0));setText(prefix+"Txns",String(m.buys)+"/"+String(m.sells));
  setText(prefix+"1m",fmtPct(m.r1));setClass(prefix+"1m",(m.r1||0)>=0?"up":"down");setText(prefix+"5m",fmtPct(m.r5));setClass(prefix+"5m",(m.r5||0)>=0?"up":"down");
  setText(prefix+"15m",fmtPct(m.r15));setClass(prefix+"15m",(m.r15||0)>=0?"up":"down");setText(prefix+"Score","Trend "+m.score.toFixed(0)+"/100");
- $(prefix+"ScoreBar").style.width=m.score.toFixed(0)+"%";
+ const scoreBar=$(prefix+"ScoreBar");if(scoreBar)scoreBar.style.width=m.score.toFixed(0)+"%";
  const v=state.verified[m.key],route=v&&v.ok;setText(prefix+"Signal",route?m.signal:v&&v.error?"ROUTE BLOCKED":"CHECKING ROUTE");
  setClass(prefix+"Signal","signal"+(route?(m.signal==="COOLING"?" bad":m.signal==="OBSERVE"?" warn":""):" warn"));return m;
 }
