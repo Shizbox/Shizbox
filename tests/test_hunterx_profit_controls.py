@@ -45,6 +45,7 @@ def bare_engine():
     engine.busy = True
     engine.busy_reason = "AUTOPILOT_CYCLE"
     engine.cashout_requested = False
+    engine.cashout_requested_entry_tx = None
     engine.cashout_thread = None
     engine.cashout_status = "IDLE"
     engine.cashout_stage = "IDLE"
@@ -379,6 +380,31 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(result["queued"])
         self.assertFalse(engine.busy)
         thread_type.assert_not_called()
+
+    def test_cashout_queue_is_cancelled_if_tracked_position_changes(self):
+        engine = bare_engine()
+        engine.busy = False
+        engine.cashout_requested = True
+        engine.cashout_requested_entry_tx = "0xoriginal"
+        engine.position["entry_tx"] = "0xreplacement"
+        engine.last_error = None
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine._cashout_when_idle(engine)
+
+        self.assertFalse(engine.cashout_requested)
+        self.assertEqual(engine.cashout_status, "CANCELLED")
+        self.assertEqual(engine.cashout_stage, "POSITION_CHANGED")
+        self.assertIn("position changed", engine.cashout_error)
+
+    def test_cashout_stage_updates_do_not_overwrite_running_status(self):
+        engine = bare_engine()
+        engine.cashout_status = "RUNNING"
+
+        Engine._cashout_stage(engine, "TRANSFER_TAX_SIMULATION", "read-only simulation")
+
+        self.assertEqual(engine.cashout_status, "RUNNING")
+        self.assertEqual(engine.cashout_stage, "TRANSFER_TAX_SIMULATION")
 
     def test_cashout_never_queues_over_uncertain_transaction(self):
         engine = bare_engine()
