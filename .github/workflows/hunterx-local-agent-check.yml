@@ -59,8 +59,8 @@ jobs:
           });
           const state = {
             address: "0xf73aD8f8146A6e57B02D4ae190c938d0A3D19132", chainId: 369,
-            agentVersion: "1.9.1", localMode: true, routerVerified: { ok: true },
-            autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com", gasReserve: 250000,
+            agentVersion: "1.9.2", localMode: true, routerVerified: { ok: true },
+            autoArmed: false, autoBusy: true, rpcUrl: "https://pulsechain-rpc.publicnode.com?apikey=DO_NOT_REPORT", gasReserve: 250000,
             plsBalance: 548910, balances: { PCOCK: 3625.47, PNS: 0, DEX: 0, LEND: 0, HEX: 0 },
             takeProfitBps: 10150, activeTakeProfitBps: 10150, maxHoldSeconds: 1800,
             adaptiveTargetReason: "Waiting for live market metrics.", position: null, positionBalanceMismatch: false,
@@ -98,7 +98,8 @@ jobs:
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
             assert(report.includes("HUNTER X CHAT REPORT v1.9.2"));
-            assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "lowercase r/n/t in RPC URLs must survive report cleaning");
+            assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
+            assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
             assert(report.includes("ERROR=Runtime transport error"), "error text must retain lowercase r/n/t");
             assert(report.includes("Compact HUNTER X report text preserved"), "event text must retain lowercase r/n/t");
