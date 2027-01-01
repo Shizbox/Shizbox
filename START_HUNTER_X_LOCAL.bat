@@ -2,11 +2,11 @@
 setlocal
 cd /d "%~dp0"
 set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/7b2d27f4fd0e8ff3f240335ed8000ff502e562a7/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/70e102048913f5ec29e2b013865b30afd44e8644/HUNTER_X_LOCAL.html"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/c09919c02f31e4bc2b8913fa70514fccc887897f/HUNTER_X_LOCAL.html"
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 1.8.2 - LOCAL AUTO SIGNER
+echo       HUNTER X 1.8.3 - LOCAL AUTO SIGNER
 echo ==========================================
 echo.
 echo This installs the local trading process.
