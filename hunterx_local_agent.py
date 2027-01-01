@@ -1806,14 +1806,19 @@ class Engine:
     try:
      hub=market.get("quoteSymbol")
      if self.is_pulsex_v2_market(market) and hub=="WPLS":
-      route={"kind":"pulsex_v2","tokens":[target,"WPLS"],"fees":[],"pairs":[market["pairAddress"]]}
-      self.verify_pulsex_v2_route(route)
-      out,gas=self.quote_route(route,amount)
-      approval_gas=self.approval_gas_estimate(target,amount,PULSEX_V2_ROUTER)
-      gas_quote=self.gas_cost_in_quote("WPLS",int(gas)+int(approval_gas))
-      if gas_quote:
-       candidates.append({"route":route,"out":int(out),"gas":int(gas),
-        "name":target+" → WPLS · PulseX v2 tax-aware","netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+      # Dex feeds may label both router generations "pulsex"; verified factory/pair identity determines the real version.
+      for kind,spender in (("pulsex_v2",PULSEX_V2_ROUTER),("pulsex_v1",PULSEX_V1_ROUTER)):
+       route={"kind":kind,"tokens":[target,"WPLS"],"fees":[],"pairs":[market["pairAddress"]]}
+       try:
+        self.verify_pulsex_route(route);out,gas=self.quote_route(route,amount)
+        approval_gas=self.approval_gas_estimate(target,amount,spender)
+        gas_quote=self.gas_cost_in_quote("WPLS",int(gas)+int(approval_gas))
+        if gas_quote:
+         version="v1" if kind=="pulsex_v1" else "v2"
+         candidates.append({"route":route,"out":int(out),"gas":int(gas),
+          "name":target+" → WPLS · PulseX "+version+" tax-aware","netOutRaw":int(out)-int(gas_quote["quote_raw"])})
+       except Exception as route_exc:
+        self.record_route_rejection(target,"WPLS "+kind,market["pairAddress"],route_exc)
       continue
      if not self.is_liberty_v3_market(market):continue
      if hub=="WPLS":
