@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.3.1"
+AGENT_VERSION="2.4.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -51,6 +51,10 @@ TOKENS={
  "PDAI":Web3.to_checksum_address("0x6B175474E89094C44Da98b954EedeAC495271d0F"),
 }
 TRADE_TARGETS=("PCOCK","PNS","DEX","LEND","HEX")
+def normalize_enabled_assets(value=None):
+ source=value if isinstance(value,dict) else {}
+ return {target:(source.get(target) if isinstance(source.get(target),bool) else True)
+  for target in TRADE_TARGETS}
 QUOTE_ASSET="WPLS"
 LOW_VOLUME_HISTORY_SECONDS=21600
 LOW_VOLUME_PAIR_SAMPLE_SECONDS=60
@@ -88,7 +92,7 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=3
+SETTINGS_SCHEMA_VERSION=4
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 TP_TAPER_START_SECONDS=600
@@ -237,7 +241,8 @@ def atomic_write_json(path,value,indent=None,attempts=6):
 def build_entry_audit(market,regime,pct,inventory_raw,trigger,autopilot_armed):
  fields=("target","quoteAsset","dexId","pairAddress","routeName","liquidity","volume5m",
   "turnover","buys","sells","txns","r1","r5","r15","acceleration","pressure",
-  "rankScore","signal","flatRoundtripLossBps","maxFlatRoundtripLossBps")
+  "rankScore","signal","flatRoundtripLossBps","maxFlatRoundtripLossBps",
+  "observedAt","observationSource")
  snapshot={}
  for key in fields:
   value=market.get(key)
@@ -478,6 +483,7 @@ class Engine:
   self.min_liquidity_usd=MIN_LIQ
   self.min_5m_turnover_pct=MIN_TURNOVER_PCT
   self.min_score=MIN_SCORE
+  self.enabled_assets=normalize_enabled_assets()
   self.valuation_error=None
   self.load_settings()
   self.active_take_profit_bps=self.take_profit_bps
@@ -548,7 +554,28 @@ class Engine:
  def profile_snapshot(self):
   return {"entryPct":self.entry_pct,"maxDeploymentPct":self.max_deployment_pct,
    "minLiquidityUSD":str(self.min_liquidity_usd),"min5mTurnoverPct":str(self.min_5m_turnover_pct),
-   "minScore":str(self.min_score),"maxSlippagePct":format(Decimal(self.slippage_bps)/Decimal(100),".2f"),"slippageBps":self.slippage_bps}
+   "minScore":str(self.min_score),"maxSlippagePct":format(Decimal(self.slippage_bps)/Decimal(100),".2f"),
+   "slippageBps":self.slippage_bps,"enabledAssets":dict(self.enabled_assets)}
+ def asset_enabled(self,target):
+  name=str(target or "").upper()
+  if name not in TRADE_TARGETS:return False
+  with self.lock:return bool(self.enabled_assets.get(name,True))
+ def set_asset_enabled(self,target,enabled):
+  name=str(target or "").upper()
+  if name not in TRADE_TARGETS:raise RuntimeError("Unknown trade asset.")
+  if not isinstance(enabled,bool):raise RuntimeError("Asset enabled state must be true or false.")
+  # This entry-only filter can change during a scan; each entry rechecks before broadcast.
+  with self.lock:
+   previous=dict(self.enabled_assets)
+   self.enabled_assets[name]=enabled
+   try:self.persist_settings()
+   except Exception:
+    self.enabled_assets=previous
+    raise
+   result=dict(self.enabled_assets)
+  self.log("Global asset filter · "+name+" "+("ON" if enabled else "OFF")+
+   " · new entries only; existing position exits remain enabled.","good")
+  return result
  def load_market_history(self):
   try:
    if not HISTORY_PATH.exists(): return
@@ -739,7 +766,8 @@ class Engine:
   APP_DIR.mkdir(parents=True,exist_ok=True)
   data={"schema_version":SETTINGS_SCHEMA_VERSION,"take_profit_bps":self.take_profit_bps,
    "slippage_bps":self.slippage_bps,"entry_pct":self.entry_pct,"max_deployment_pct":self.max_deployment_pct,
-   "min_liquidity_usd":str(self.min_liquidity_usd),"min_5m_turnover_pct":str(self.min_5m_turnover_pct),"min_score":str(self.min_score)}
+   "min_liquidity_usd":str(self.min_liquidity_usd),"min_5m_turnover_pct":str(self.min_5m_turnover_pct),
+   "min_score":str(self.min_score),"enabled_assets":dict(self.enabled_assets)}
   tmp=SETTINGS_PATH.with_suffix(".tmp")
   tmp.write_text(json.dumps(data,indent=2),encoding="utf-8")
   tmp.replace(SETTINGS_PATH)
@@ -751,6 +779,8 @@ class Engine:
    try: schema=int(data.get("schema_version",0))
    except (TypeError,ValueError): schema=0
    migrated=False;tp_migrated=False
+   self.enabled_assets=normalize_enabled_assets(data.get("enabled_assets"))
+   if schema<SETTINGS_SCHEMA_VERSION:migrated=True
    value=data.get("take_profit_bps",TP_BPS)
    if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
     # The user explicitly requested a more aggressive profit ceiling. Upgrade
@@ -1481,6 +1511,12 @@ class Engine:
    raise RuntimeError("Unsupported trade target.")
   targets=[target] if target else list(TRADE_TARGETS)
   bridge_feed,target_feed=self.fetch_market_feeds(targets)
+  observed_at=time.time()
+  for row in bridge_feed:
+   row["observedAt"]=observed_at;row["observationSource"]="DEXSCREENER_TOKEN_PAIRS"
+  for rows in target_feed.values():
+   for row in rows:
+    row["observedAt"]=observed_at;row["observationSource"]="DEXSCREENER_TOKEN_PAIRS"
   if target is None:
    # Regime percentiles measure target-token market activity only.
    raw_rows=[]
@@ -1518,6 +1554,9 @@ class Engine:
    target_rows=[m for m in target_feed[symbol] if self.market_pool_eligible(m)]
    target_rows=sorted(target_rows,key=lambda x:(x.get("volume5m",Decimal("0")),
     x.get("liquidity",Decimal("0")),x.get("pressure",Decimal("0.5"))),reverse=True)[:8]
+   if not self.asset_enabled(symbol):
+    self.record_no_trade_reason(symbol,"ASSET_DISABLED")
+    continue
    all_eligible.extend(target_rows)
    # Only quote the three strongest direct Liberty markets for this token.
    direct_rows=[m for m in target_rows if self.is_liberty_v3_market(m)][:3]
@@ -1615,7 +1654,9 @@ class Engine:
    m["rankScore"]=score;m["scoreComponents"]=components
    m["volumeLeader"]=m["volume5m"]==max_vol
    m["upward"]=any(value is not None and value>0 for value in (m.get("r1"),m.get("r5"),m.get("r15")))
-   m["autoEligible"]=bool(score*100>=self.min_score)
+   m["tradingEnabled"]=self.asset_enabled(m["target"])
+   m["autoEligible"]=bool(m["tradingEnabled"] and score*100>=self.min_score)
+   m["tradeBlockReason"]=None if m["autoEligible"] else ("ASSET_DISABLED" if not m["tradingEnabled"] else "SCORE_BELOW_MINIMUM")
    if m["autoEligible"]:ranked.append(m)
    r1=float(m.get("r1") or 0);r5=float(m.get("r5") or 0)
    if r1>0 and r5>0 and m["pressure"]>=Decimal("0.55") and score>=Decimal("0.72"):m["signal"]="SURGE"
@@ -1627,6 +1668,8 @@ class Engine:
    "target":m["target"],"quoteAsset":m.get("quoteAsset",quote_asset_for_target(m["target"])),
    "routeName":m["routeName"],"quoteOut":str(m["quoteOut"]),
    "pairAddress":m.get("pairAddress"),"dexId":m.get("dexId","unknown"),"venues":list(m.get("venues") or []),
+   "observedAt":m.get("observedAt"),"observationSource":m.get("observationSource","UNKNOWN"),
+   "tradingEnabled":m.get("tradingEnabled",True),"tradeBlockReason":m.get("tradeBlockReason"),
    "routeKind":m["route"].get("kind","direct"),"routeTournament":m.get("routeTournament"),
    "netRoundtripRaw":str(m.get("netRoundtripRaw","")),"priceUsd":str(m["priceUsd"]),
    "quoteSymbol":m["quoteSymbol"],"route":m["route"],"liquidity":str(m["liquidity"]),
@@ -1761,6 +1804,11 @@ class Engine:
      item["usdNet"]=str(Decimal(item["usdNet"])+Decimal(str(usd)))
      item["usdPricedCount"]+=1
    except Exception:pass
+  for item in totals.values():
+   priced=int(item.get("usdPricedCount",0));count=int(item.get("count",0))
+   item["usdCoverage"]=str(priced)+"/"+str(count)
+   item["usdComplete"]=bool(count>0 and priced==count)
+   item["usdNetStatus"]="COMPLETE" if item["usdComplete"] else "PARTIAL"
   return totals
  def record_completed_trade(self,trade):
   if not isinstance(trade,dict): return False
@@ -1941,6 +1989,9 @@ class Engine:
   markets=self.markets()
   if not markets:return
   m=markets[0]
+  if not self.asset_enabled(m["target"]):
+   self.record_no_trade_reason(m["target"],"ASSET_DISABLED")
+   return
   quote_asset=m.get("quoteAsset",quote_asset_for_target(m["target"]))
   pct=self.current_entry_pct()
   inventory_before_entry=self.quote_inventory_balance(quote_asset)
@@ -1964,6 +2015,9 @@ class Engine:
   min_out=fresh*(10000-self.slippage_bps)//10000
   before_quote=self.pls() if native_input else self.balance(quote_asset)
   before_target=self.balance(m["target"])
+  if not self.armed:return
+  if not self.asset_enabled(m["target"]):
+   raise RuntimeError("Entry cancelled before broadcast: "+m["target"]+" was switched OFF.")
   entry_autopilot_armed=bool(self.armed)
   tx=self.swap_route(route,amount,min_out,"BUY "+m["target"]+" via "+m["routeName"])
   spent=(before_quote-self.pls()-int(self.operation_gas_cost_pls_raw)
@@ -1997,6 +2051,7 @@ class Engine:
  def force_buy(self,target):
   target=str(target or "").upper()
   if target not in TRADE_TARGETS:raise RuntimeError("Force Buy target must be PCOCK, PNS, DEX, LEND or HEX.")
+  if not self.asset_enabled(target):raise RuntimeError("Force Buy blocked: "+target+" is globally disabled.")
   with self.lock:
    if self.cashout_requested:raise RuntimeError("Force Buy blocked: a manual Cash Out is queued.")
    if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
@@ -2045,6 +2100,8 @@ class Engine:
    if min_out<=0:raise RuntimeError("Force Buy blocked: slippage-adjusted minimum output is zero.")
    before_quote=self.pls() if native_input else self.balance(quote_asset)
    before_target=self.balance(target)
+   if not self.asset_enabled(target):
+    raise RuntimeError("Force Buy cancelled before broadcast: "+target+" was switched OFF.")
    tx=self.swap_route(route,amount,min_out,"FORCE BUY "+target+" via "+market["routeName"])
    spent=(before_quote-self.pls()-int(self.operation_gas_cost_pls_raw)
     if native_input else before_quote-self.balance(quote_asset))
@@ -2872,7 +2929,7 @@ class Engine:
     "tradeHistoryTotalsByQuote":dict(getattr(self,"trade_history_totals_by_quote",{})),
     "tradeHistoryRecords":list(getattr(self,"trade_history",[]))[-50:],
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,
-    "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),
+    "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),"enabledAssets":dict(self.enabled_assets),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
     "marketRegime":dict(self.market_regime),"regimePairHistoryPools":len(self.regime_pair_history),
     "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
@@ -2931,6 +2988,9 @@ def main():
      self.json(200,{"ok":True,**cashout_result,"status":engine.snapshot()})
     elif self.path=="/api/take-profit": engine.set_take_profit_bps(payload.get("takeProfitBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/profile": engine.set_profile(payload); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/asset-enabled":
+     enabled_assets=engine.set_asset_enabled(payload.get("target"),payload.get("enabled"))
+     self.json(200,{"ok":True,"enabledAssets":enabled_assets,"status":engine.snapshot()})
     elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/force-buy": engine.force_buy(payload.get("target")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/reconcile-partial-sale":
