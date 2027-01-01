@@ -1676,13 +1676,12 @@ function buildChatReport(s,profile,browserMarkets){
    " HEX="+num(bal.HEX,6)+" PLS="+num(s.plsBalance,2)+" GAS_FLOOR="+num(s.gasReserve,0),
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
-   "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps"+
-   " | TP ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
-   " maxHold="+num(s.maxHoldSeconds,0)+"s",
+   "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
+  "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
+   " maxHold="+num(s.maxHoldSeconds,0)+"s reason="+clean(s.adaptiveTargetReason,130),
   "STRATEGY quote="+clean(s.quoteAsset||"PCOCK",8)+" targets="+clean((s.tradeableAssets||TRADE_TARGETS||[]).join(","),80)+
    " routeAssets="+clean((s.routeQuoteAssets||[]).join(","),40)+
-   " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s"+
-   " reason="+clean(s.adaptiveTargetReason,130),
+   " model="+clean(s.marketModelVersion,16)+" history="+num(s.marketHistorySeconds,0)+"s",
   "POSITION="+(p?(clean(p.target,8)+" quote="+clean(quoteAsset,8)+
    " amountRaw="+clean(positionAmount,48)+" costRaw="+clean(positionCost,48)+
    " openedAt="+stamp(positionOpened)+" mismatch="+!!s.positionBalanceMismatch+
@@ -1701,8 +1700,9 @@ function buildChatReport(s,profile,browserMarkets){
   "RESEARCH_STATE multicall="+multicall+" | routeGraph="+graph+
    " | noTradeReasons="+noTrade+" | privateBundles=OFF | flashLoans=OFF",
   "PENDING_TX="+clean(s.pendingTxHash,80)+" | TX_UNCERTAIN="+!!s.txOutcomeUncertain+
-   " | ERRORS last="+clean(s.lastError,180)+" valuation="+clean(s.valuationError,180)+
-   " position="+clean(s.positionError,180)+" router="+clean(s.routerError,140),
+   " | ERROR="+clean(s.lastError||s.positionError||s.valuationError,180)+
+   " | ERRORS last="+clean(s.lastError,120)+" valuation="+clean(s.valuationError,120)+
+   " position="+clean(s.positionError,120)+" router="+clean(s.routerError,100),
   "RECENT_EVENTS="+(events.join(" || ")||"none"),
   "=== END HUNTER X CHAT REPORT ==="
  ];
