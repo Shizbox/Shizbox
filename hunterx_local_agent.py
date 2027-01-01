@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="1.12.0"
+AGENT_VERSION="2.0.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -337,6 +337,7 @@ class Engine:
   self.market_scan_started_at=0
   self.market_scan_completed_at=0
   self.market_scan_duration_ms=0
+  self.market_feed_duration_ms=0
   self.market_scan_error=None
   self.market_scan_thread=None
   self.active_take_profit_bps=TP_BPS
@@ -888,10 +889,10 @@ class Engine:
    if m["turnover"]*100<self.min_5m_turnover_pct: reasons.append("TURNOVER_BELOW_MIN")
   for reason in reasons: self.record_no_trade_reason(m.get("target","UNKNOWN"),reason)
   return not reasons
- def pair_rows(self,target):
+ def pair_rows(self,target,session=None):
   if target not in TOKENS:
    raise RuntimeError("Unknown market token "+str(target)+".")
-  response=self.session.get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
+  response=(session or self.session).get(DEX_API+TOKENS[target],timeout=10,headers={"User-Agent":"HUNTER-X-local-agent"})
   response.raise_for_status()
   raw=response.json()
   rows=[]
@@ -1138,13 +1139,28 @@ class Engine:
      self.busy=False
      self.busy_reason=None
     self.last_update=time.time()
+ def fetch_market_feeds(self,targets):
+  """Fetch the WPLS bridge feed and configured target feeds concurrently.
+
+  Each worker owns its requests.Session so concurrent HTTP reads never share
+  mutable session state. The number of workers is bounded to six feeds.
+  """
+  symbols=["WPLS",*list(targets)]
+  started=time.monotonic()
+  def fetch_one(symbol):
+   with requests.Session() as session:
+    return self.pair_rows(symbol,session=session)
+  with ThreadPoolExecutor(max_workers=min(6,len(symbols))) as pool:
+   futures={symbol:pool.submit(fetch_one,symbol) for symbol in symbols}
+   results={symbol:futures[symbol].result(timeout=12) for symbol in symbols}
+  self.market_feed_duration_ms=max(0,int((time.monotonic()-started)*1000))
+  return results["WPLS"],{symbol:results[symbol] for symbol in targets}
  def verified_market_rows(self,target=None):
   self.reset_no_trade_reasons()
   if target is not None and target not in TRADE_TARGETS:
    raise RuntimeError("Unsupported trade target.")
   targets=[target] if target else list(TRADE_TARGETS)
-  bridge_feed=self.pair_rows("WPLS")
-  target_feed={symbol:self.pair_rows(symbol) for symbol in targets}
+  bridge_feed,target_feed=self.fetch_market_feeds(targets)
   if target is None:
    # Regime percentiles measure target-token market activity only.
    raw_rows=[]
@@ -2047,7 +2063,7 @@ class Engine:
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
-    "marketScanError":self.market_scan_error,
+    "marketScanError":self.market_scan_error,"marketFeedDurationMs":self.market_feed_duration_ms,
     "position":self.position,"lastTrade":self.last_trade,"lastError":self.last_error,
     "updatedAt":self.last_update,"events":self.events[:10],"agentVersion":AGENT_VERSION,
     "startedAt":self.started_at,"lastCycleAt":self.last_update,"rpcUrl":self.rpc_url,
