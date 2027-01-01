@@ -34,7 +34,7 @@ jobs:
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
-          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.10.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+          for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v1.11.0', 'maxChars=7160', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'activeTarget', '30-minute cap', 'adaptive live target', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -104,7 +104,7 @@ jobs:
             vm.runInNewContext(code, context);
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v1.10.0"));
+            assert(report.includes("HUNTER X CHAT REPORT v1.11.0"));
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -150,7 +150,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v1.10.0"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v1.11.0"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -221,11 +221,11 @@ jobs:
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10050
-          assert h.AGENT_VERSION == "1.10.0"
+          assert h.AGENT_VERSION == "1.11.0"
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
-          assert h.quote_asset_for_target("PCOCK") == "WPLS"
-          assert h.quote_asset_for_target("PNS") == "PCOCK"
-          assert h.quote_asset_for_target("DEX") == "PCOCK"
+          assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
+          assert callable(getattr(h.Engine, "quote_inventory_balance", None))
+          assert callable(getattr(h.Engine, "ensure_quote_inventory", None))
           regime = object.__new__(h.Engine)
           regime.entry_pct = 90
           regime.max_deployment_pct = 90
@@ -261,7 +261,8 @@ jobs:
           market_engine.entry_pct = 90
           market_engine.max_deployment_pct = 90
           market_engine.current_entry_pct = lambda: 90
-          market_engine.balance = lambda symbol: 100 if symbol == "PCOCK" else 200
+          market_engine.balance = lambda symbol: 100 if symbol == "WPLS" else 200
+          market_engine.quote_inventory_balance = lambda symbol: 200
           market_engine.estimate_round_trip_cost = lambda market, amount, quote: {
               "gas_cost_quote_raw": 1, "flat_roundtrip_loss_bps": 50,
               "max_flat_roundtrip_loss_bps": 250}
@@ -270,14 +271,14 @@ jobs:
                "liquidity":__import__("decimal").Decimal("30000"),"turnover":__import__("decimal").Decimal("0.004"),
                "txns":15,"r1":-0.8,"r5":-1.5,"r15":-2.0,"acceleration":-0.5,
                "pressure":__import__("decimal").Decimal("0.67"),"pairAddress":"pool-pns","priceUsd":"0.001",
-               "quoteSymbol":"PCOCK","route":{"tokens":["PCOCK","PNS"],"fees":[500],"pairs":["pool-pns"]},
-               "routeName":"PCOCK -> PNS","fee":500,"buys":10,"sells":5},
+               "quoteAsset":"WPLS","quoteSymbol":"WPLS","route":{"tokens":["WPLS","PNS"],"fees":[500],"pairs":["pool-pns"]},
+               "routeName":"WPLS -> PNS","fee":500,"buys":10,"sells":5},
               {"target":"DEX","quoteOut":1000,"volume5m":__import__("decimal").Decimal("100"),
                "liquidity":__import__("decimal").Decimal("100000"),"turnover":__import__("decimal").Decimal("0.001"),
                "txns":2,"r1":-3.0,"r5":-5.0,"r15":-8.0,"acceleration":-2.0,
                "pressure":__import__("decimal").Decimal("0.40"),"pairAddress":"pool-dex","priceUsd":"0.002",
-               "quoteSymbol":"PCOCK","route":{"tokens":["PCOCK","DEX"],"fees":[500],"pairs":["pool-dex"]},
-               "routeName":"PCOCK -> DEX","fee":500,"buys":1,"sells":1}
+               "quoteAsset":"WPLS","quoteSymbol":"WPLS","route":{"tokens":["WPLS","DEX"],"fees":[500],"pairs":["pool-dex"]},
+               "routeName":"WPLS -> DEX","fee":500,"buys":1,"sells":1}
           ]
           ranked_rows = market_engine.markets()
           pns_rank = next(x for x in market_engine.market_board if x["target"] == "PNS")
@@ -293,6 +294,7 @@ jobs:
           rejecting.max_deployment_pct = 90
           rejecting.current_entry_pct = lambda: 18
           rejecting.balance = lambda _symbol: 100
+          rejecting.quote_inventory_balance = lambda _symbol: 100
           rejecting.min_liquidity_usd = __import__("decimal").Decimal("1500")
           rejecting.min_score = __import__("decimal").Decimal("40")
           rejecting.market_board = []
@@ -316,13 +318,14 @@ jobs:
           preflight_engine.chain_check = lambda: None
           preflight_engine.pls = lambda: int(h.GAS_RESERVE * (10 ** 18))
           preflight_engine.position = None
-          preflight_engine.markets = lambda: [{"target":"PNS","quoteAsset":"PCOCK","route":{"tokens":["PCOCK","PNS"],"fees":[500],"pairs":["pool-pns"]}}]
+          preflight_engine.markets = lambda: [{"target":"PNS","quoteAsset":"WPLS","route":{"tokens":["WPLS","PNS"],"fees":[500],"pairs":["pool-pns"]}}]
           preflight_engine.entry_pct = 90
           preflight_engine.max_deployment_pct = 90
           preflight_engine.market_regime = {"mode":"NORMAL"}
           preflight_engine.current_entry_pct = lambda: 90
           preflight_engine.estimate_round_trip_cost = lambda *args: {"gas_cost_quote_raw":1}
-          preflight_engine.balance = lambda symbol: 100 if symbol == "PCOCK" else 5
+          preflight_engine.balance = lambda symbol: 5 if symbol == "WPLS" else 100
+          preflight_engine.quote_inventory_balance = lambda symbol: 100
           preflight_engine.quote_route = lambda route, amount: (123, 1)
           preflight_engine.preflight()
           agent_source = open("hunterx_local_agent.py", encoding="utf-8").read()
@@ -373,6 +376,7 @@ jobs:
           assert h.TP_ADAPTIVE_MID_BPS == 10300
           assert h.ADAPTIVE_MARKET_CACHE_SECONDS == 15
           assert "WPLS" not in h.TRADE_TARGETS
+          assert all(h.quote_asset_for_target(target)=="WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "best_exit_route", None))
           assert callable(getattr(h.Engine, "quote_route", None))
           assert callable(getattr(h.Engine, "swap_route", None))
