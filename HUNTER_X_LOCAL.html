@@ -1440,7 +1440,7 @@ function buildChatReport(s,profile,browserMarkets){
  const clean=(v,max=100)=>String(v===undefined||v===null||v===""?"n/a":v).replace(/[\\r\\n\\t]+/g," ").replace(/\\s+/g," ").trim().slice(0,max);
  const num=(v,d=2)=>{const n=Number(v);return Number.isFinite(n)?n.toFixed(d):"n/a";};
  const dollars=v=>{const n=Number(v);return Number.isFinite(n)?"$"+n.toLocaleString("en-US",{maximumFractionDigits:0}):"n/a";};
- const percentBps=v=>{const n=Number(v);return Number.isFinite(n)?(n>=0?"+":"")+(n/100).toFixed(2)+"%":"n/a";};
+ const percentBps=v=>{const n=Number(v);const profitPct=(n-10000)/100;return Number.isFinite(n)?(profitPct>=0?"+":"")+profitPct.toFixed(2)+"%":"n/a";};
  const stamp=v=>{const n=Number(v);if(!Number.isFinite(n)||n<=0)return "n/a";const d=new Date(n<1e12?n*1000:n);return Number.isNaN(d.getTime())?"n/a":d.toISOString();};
  const shortAddr=v=>{const a=clean(v,80);return a==="n/a"?a:(a.length>14?a.slice(0,8)+"…"+a.slice(-5):a);};
  const bal=s.balances||{};
