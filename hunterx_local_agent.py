@@ -753,11 +753,12 @@ class Engine:
    " route · "+reason+" · "+message[:90])
  def market_pool_eligible(self,m):
   reasons=[]
-  if time.time()-float(self.market_regime.get("updatedAt",0))>60 and self.market_regime.get("sampleCount",0)>=LOW_VOLUME_MIN_SAMPLES:
+  regime=getattr(self,"market_regime",{"mode":"NORMAL","updatedAt":time.time(),"sampleCount":0})
+  if time.time()-float(regime.get("updatedAt",0))>60 and regime.get("sampleCount",0)>=LOW_VOLUME_MIN_SAMPLES:
    reasons.append("STALE_REGIME_FEED")
   if m["liquidity"]<self.min_liquidity_usd: reasons.append("LOW_LIQUIDITY")
   if m["volume5m"]<=0: reasons.append("ZERO_5M_VOLUME")
-  if self.market_regime.get("mode")=="LOW_VOLUME":
+  if regime.get("mode")=="LOW_VOLUME":
    if m["volume5m"]<LOW_VOLUME_MIN_VOLUME_USD: reasons.append("LOW_VOLUME_BELOW_ABSOLUTE_FLOOR")
    if m["txns"]<LOW_VOLUME_MIN_TXNS: reasons.append("LOW_VOLUME_INSUFFICIENT_TXNS")
    if m.get("buys",0)<LOW_VOLUME_MIN_BUYS: reasons.append("LOW_VOLUME_NO_BUY_FLOW")
@@ -827,9 +828,12 @@ class Engine:
   contract=self.token(symbol)
   current=int(contract.functions.allowance(self.address,ROUTER).call())
   if current>=int(amount): return 0
-  request={"from":self.address,"to":TOKENS[symbol],"value":0,
-   "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,int(amount)])}
-  return int(self.w3.eth.estimate_gas(request))
+  approve=int(self.w3.eth.estimate_gas({"from":self.address,"to":TOKENS[symbol],"value":0,
+   "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,int(amount)])}))
+  if current<=0: return approve
+  reset=int(self.w3.eth.estimate_gas({"from":self.address,"to":TOKENS[symbol],"value":0,
+   "data":sel("0x095ea7b3",["address","uint256"],[ROUTER,0])}))
+  return reset+approve
  def convert_pls_raw_to_quote(self,quote_asset,pls_raw):
   pls_raw=max(0,int(pls_raw))
   if pls_raw<=0: return 0
