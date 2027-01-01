@@ -10,6 +10,8 @@ The exit display distinguishes the adaptive market target from the threshold act
 
 Market-history files use unique temporary names, in-process writer locks, atomic replacement retries and a 30-second retry backoff after file-lock failures. This prevents same-process threads from colliding on a shared temporary file and reduces transient Windows/OneDrive sharing-lock failures; persistent external locks still produce a visible warning and a later retry. Local HTTP responses tolerate normal browser navigation/refresh disconnects without printing server tracebacks. PulseX pair-generation mismatches remain strictly rejected, but are reported as a candidate not belonging to that factory generation, with the factory-returned pair address for diagnosis.
 
+Completed trades now retain entry audit metadata in a local `trade-history.json` journal (up to 50 records), restored after agent restart and included in the copied chat report. This journal contains only public market/trade metadata and transaction hashes, never private keys or keystore credentials.
+
 AUTO remains explicitly OFF unless the user arms it. A disarmed instance may refresh markets and value a restored position, but it does not autonomously open trades. The successful 2.1.3 Cash Out in the user's supplied report is historical confirmation only; 2.1.4 does not submit any transaction during build or CI.
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
