@@ -1130,7 +1130,7 @@ class Engine:
   all_eligible=[]
   for symbol in targets:
    target_rows=[m for m in target_feed[symbol] if self.market_pool_eligible(m)]
-   target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"],x["pressure"]),reverse=True)[:8]
+   target_rows=sorted(target_rows,key=lambda x:(x.get("volume5m",Decimal("0")),x.get("liquidity",Decimal("0")),x.get("pressure",Decimal("0.5"))),reverse=True)[:8]
    all_eligible.extend(target_rows);found_route=False
    for market in target_rows:
     hub=market.get("quoteSymbol")
