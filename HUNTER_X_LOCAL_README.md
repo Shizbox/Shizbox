@@ -2,6 +2,10 @@
 
 **Status: 2.3.0 engineering release. GitHub Actions run #504 passed Python compilation, 58 unit tests, dashboard JavaScript syntax, report-copy/clipboard fallback, optional market-tile DOM, and strategy/reserve smoke tests. No new live trade or on-chain execution validation is claimed. AUTO remains OFF by default.**
 
+## Clipboard hotfix · report length guard and visible fallback
+
+The dashboard report builder supports a 14,000-character output, and the Copy Report path now uses the same 14,000-character cap with a 64-character footer reserve. Previously, the copy handler still rejected reports above 7,200 characters before filling the fallback text area, which could open an empty panel and copy nothing. The fallback now displays a diagnostic if report construction itself fails. CI exercises a report longer than 7,200 characters while clipboard permission is denied, and verifies that the full report remains visible and selected for manual copying.
+
 ## HUNTER X 2.3.0 · faster, age-aware profit realization
 
 The configured default take-profit ceiling is +3.00%. A position keeps its market-adjusted target for the first 10 minutes, then tapers linearly to 50% of that target by minute 15. From minute 15 to minute 30, the target tapers linearly toward a +0.50% net-of-gas floor. The target is applied to gas-adjusted economics and requires a fresh verified reverse quote; it does not weaken entry route/friction limits or turn an estimate into a fill. At 30 minutes, the existing policy applies: a position that is profitable after gas may exit at breakeven, while an underwater position enters +0.50% net recovery mode. There is no forced loss sale.
