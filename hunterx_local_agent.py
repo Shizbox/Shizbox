@@ -2308,7 +2308,7 @@ class Engine:
     "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route}
    if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime()
    with self.lock:
-    self.position=None;self.save_position();self.last_trade_at=time.time()
+    self.position=None;self.save_position();self.last_trade_at=time.time();self.valuation_error=None
     self.exit_status={"target":target,"quote_asset":quote_asset,
      "quoted_quote":units(fresh_quote,self.decimals_for(quote_asset)),
      "slippage_adjusted_quote":units(min_out,self.decimals_for(quote_asset)),
@@ -2435,6 +2435,34 @@ class Engine:
      self.busy=False;self.busy_reason=None
     self.last_update=time.time()
 
+ def read_position_balance_snapshot(self):
+  # Take an immutable copy under the engine lock, then do RPC outside the lock.
+  # Cash Out can clear the tracked position while balanceOf is in flight.
+  with self.lock:
+   position_snapshot=dict(self.position) if self.position else None
+  if not position_snapshot:
+   return None,None,0,None
+  try:
+   balance_raw=self.balance(position_snapshot["target"])
+   shortfall_raw=max(0,int(position_snapshot["amount_raw"])-int(balance_raw))
+   error=None
+  except Exception as exc:
+   balance_raw=None;shortfall_raw=0
+   error=("Could not verify tracked position balance: "+str(exc))[:180]
+  with self.lock:
+   current=self.position
+   same_position=bool(current and
+    current.get("entry_tx")==position_snapshot.get("entry_tx") and
+    current.get("amount_raw")==position_snapshot.get("amount_raw") and
+    current.get("cost_raw")==position_snapshot.get("cost_raw"))
+   if not same_position:
+    # The read belongs to a position that was closed or replaced meanwhile.
+    # Discard it; never index the live None position or apply stale balances.
+    return None,None,0,None
+   if error:
+    self.valuation_error=error
+  return position_snapshot,balance_raw,shortfall_raw,error
+
  def snapshot(self):
   # Market-board refresh runs outside the HTTP request so the dashboard remains
   # responsive and cannot mistake a concurrent status poll for a new scan.
@@ -2446,26 +2474,27 @@ class Engine:
    pls=units(self.pls(),18);chain=CHAIN_ID
   except Exception as exc:
    balances={};pls=None;chain=None;self.last_error=str(exc)[:220]
-  position_balance_raw=None;position_shortfall_raw=0
-  if self.position:
-   try:
-    position_balance_raw=self.balance(self.position["target"])
-    position_shortfall_raw=max(0,int(self.position["amount_raw"])-position_balance_raw)
-   except Exception as exc:
-    self.valuation_error=("Could not verify tracked position balance: "+str(exc))[:180]
+  position_snapshot,position_balance_raw,position_shortfall_raw,position_balance_error=(
+   self.read_position_balance_snapshot())
   with self.lock:
    position_now=dict(self.position) if self.position else None
-   if position_now and position_balance_raw is None:
+   same_position=bool(position_now and position_snapshot and
+    position_now.get("entry_tx")==position_snapshot.get("entry_tx") and
+    position_now.get("amount_raw")==position_snapshot.get("amount_raw") and
+    position_now.get("cost_raw")==position_snapshot.get("cost_raw"))
+   if position_now and same_position and position_balance_raw is None:
     self.exit_status=None
     self.valuation_error="Could not verify the tracked-token wallet balance. Exit valuation and selling are locked."
     balance_mismatch=True
-   elif position_now and position_shortfall_raw>0:
+   elif position_now and same_position and position_shortfall_raw>0:
     self.exit_status=None
     self.valuation_error=("Tracked "+position_now["target"]+" position exceeds wallet balance by "+
      units(position_shortfall_raw,self.decimals_for(position_now["target"]))+" tokens. Reconcile before any sale.")
     balance_mismatch=True
    else:
     balance_mismatch=False
+    if position_now and not same_position:
+     position_balance_raw=None;position_shortfall_raw=0
   # Never perform route quotes in the HTTP status request. A dedicated worker
   # owns the quote lock so Cash Out can always reach its API endpoint.
   if position_now and not balance_mismatch:
@@ -2498,7 +2527,7 @@ class Engine:
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,
     "slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,
     "txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
-    "positionBalanceMismatch":bool(self.position and (position_balance_raw is None or position_shortfall_raw>0)),
+    "positionBalanceMismatch":bool(balance_mismatch),
     "positionBalanceRaw":str(position_balance_raw) if position_balance_raw is not None else None,
     "positionShortfall":(units(position_shortfall_raw,self.decimals_for(self.position["target"]))
      if position_balance_raw is not None else "unknown") if self.position else "0",
