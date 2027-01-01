@@ -1,6 +1,6 @@
 # HUNTER X 1.12.0 — Native PLS Multi-DEX Routing
 
-**Status: draft engineering branch. CI and offline regression tests are required before local paper verification. Autopilot remains OFF by default. No wallet transaction was executed while building this release.**
+**Status: draft engineering branch. Automated CI and offline regression tests pass on source commit `c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a`; the Windows launcher is pinned to that exact tested source/dependency revision. Local AUTO-OFF paper verification is still required before considering any live use. Autopilot remains OFF by default. No wallet transaction was executed while building this release.**
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
