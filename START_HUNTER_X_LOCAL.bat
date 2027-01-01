@@ -4,7 +4,7 @@ cd /d "%~dp0"
 set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/hunterx_local_agent.py"
 set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/HUNTER_X_LOCAL.html"
 set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/1df408a446c593ce9215da4e747afceb808ac742/requirements_hunterx.txt"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/c2ab8c5de2af1044f7f8d0c5bf44cf734a90dd3a/requirements_hunterx.txt"
 echo.
 echo ==========================================
 echo       HUNTER X 1.12.0 - NATIVE PLS MULTI-DEX ENGINE
