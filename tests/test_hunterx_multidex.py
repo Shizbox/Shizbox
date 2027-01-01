@@ -42,6 +42,14 @@ class RouteToleranceTests(unittest.TestCase):
         aggregate = {"route": {"kind": "umbra"}, "netRoundtripRaw": 10**30}
         self.assertIs(choose_route_candidate([direct, aggregate], None), direct)
 
+    def test_simpler_direct_route_wins_within_five_cents(self):
+        simple = {"route": {"kind": "direct", "tokens": ["WPLS", "PNS"]},
+                  "gasEstimate": 100, "netRoundtripRaw": 1000}
+        higher_net = {"route": {"kind": "direct", "tokens": ["WPLS", "PCOCK", "PNS"]},
+                      "gasEstimate": 80, "netRoundtripRaw": 999}
+        self.assertIs(choose_route_candidate([higher_net, simple], self.pls_usd,
+                                             tolerance_raw=2), simple)
+
     def test_aggregate_route_can_stand_alone(self):
         aggregate = {"route": {"kind": "umbra"}, "netRoundtripRaw": 100}
         self.assertIs(choose_route_candidate([aggregate], self.pls_usd), aggregate)
