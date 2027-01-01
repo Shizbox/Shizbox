@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.3.0 · NEXUS Cockpit</title>
+<title>HUNTER X 2.3.1 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -1754,7 +1754,7 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.3.0 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.3.1 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -2078,7 +2078,7 @@ function renderAll(){
  setText("enginePhase","CONTINUOUS AUTONOMOUS FIVE-ASSET MARKET RANKING");
  renderAutonomyBoard();
  setText("pairFeedState","DexScreener · WPLS→PCOCK plus PCOCK and WPLS target routes · local Quoter");setText("marketError",state.lastMarketError||"");
- renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();
+ renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();drawPulseMatrix(Date.now());
 }
 const CHAT_REPORT_MAX_CHARS=14000;
 const PORTFOLIO_ASSETS=["PLS","WPLS","PCOCK","PNS","DEX","LEND","HEX","PDAI"];
@@ -2805,7 +2805,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.3.0 ===",
+  "=== HUNTER X CHAT REPORT v2.3.1 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
