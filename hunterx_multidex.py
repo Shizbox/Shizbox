@@ -89,13 +89,17 @@ def validate_umbra_quote(payload: Any) -> dict[str, Any]:
     if verification.get("reasonRefuses") is True:
         raise UmbraError("Umbra explicitly refused this route: " +
                          str(verification.get("reason") or "unknown reason")[:120])
-    if verification.get("feeOnTransfer") is True:
-        raise UmbraError("Umbra identified a fee-on-transfer token; route excluded by HUNTER X.")
     tax_bps = verification.get("taxBps")
+    if verification.get("feeOnTransfer") is True:
+        # Taxed tokens are only eligible when Umbra measured the tax and the
+        # complete execute() simulation included that tax in expectedOut.
+        if tax_bps is None or verification.get("taxProbe") != "measured":
+            raise UmbraError("Umbra flagged transfer tax but did not measure it; route excluded.")
     if tax_bps is not None:
         try:
-            if Decimal(str(tax_bps)) > 0:
-                raise UmbraError("Umbra measured a transfer tax; route excluded by HUNTER X.")
+            measured_tax = Decimal(str(tax_bps))
+            if not measured_tax.is_finite() or measured_tax < 0 or measured_tax > 10000:
+                raise UmbraError("Umbra returned an invalid transfer-tax measurement.")
         except (InvalidOperation, TypeError, ValueError):
             raise UmbraError("Umbra returned an invalid transfer-tax measurement.")
     expected_out = _int_field(payload, "expectedOut")
@@ -200,7 +204,9 @@ class UmbraClient:
                 self.last_status = "BACKOFF_" + str(response.status_code)
                 self.last_error = "Umbra API rate-limited or temporarily overloaded."
                 raise UmbraError(self.last_error)
-            response.raise_for_status()
+            if response.status_code >= 400:
+                detail = (getattr(response, "text", "") or "")[:240]
+                raise UmbraError("Umbra HTTP " + str(response.status_code) + (": " + detail if detail else "."))
             result = response.json()
             if not isinstance(result, dict):
                 raise UmbraError("Umbra API returned an invalid JSON body.")
