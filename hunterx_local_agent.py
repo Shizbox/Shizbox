@@ -1777,10 +1777,12 @@ class Engine:
     format(turnover_pct,".3f")+"% · 1m "+str(market.get("r1"))+"% · 5m "+
     str(market.get("r5"))+"% · 15m "+str(market.get("r15"))+
     "% · buy pressure "+format(pressure*100,".1f")+"% · pool "+str(market.get("pairAddress",""))[:12]+".")
-  elif not reason:
-   # Missing activity data is not a signal to silently lower the user's target.
+  else:
+   # Missing/unavailable exit-market data is not a signal to silently lower
+   # the user's target. Retain the configured ceiling until fresh data returns.
    bps=self.take_profit_bps
-   reason="No qualifying depth row; keeping the configured profit ceiling until fresh exit-market data returns."
+   if not reason:
+    reason="No qualifying depth row; keeping the configured profit ceiling until fresh exit-market data returns."
   active=max(TP_MIN_BPS,min(self.take_profit_bps,int(bps)))
   with self.lock:
    self.active_take_profit_bps=active
