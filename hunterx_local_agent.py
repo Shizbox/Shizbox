@@ -309,6 +309,7 @@ class Engine:
   self.history={}
   self.history_saved_at=0
   self.regime_history=[]
+  self.regime_pair_history={}
   self.market_regime={"mode":"CALIBRATING","confidence":0.0,"sampleCount":0,
    "updatedAt":0,"reason":"Collecting rolling market observations."}
   self.regime_candidate_streak=0
@@ -456,6 +457,14 @@ class Engine:
    cutoff=time.time()-LOW_VOLUME_HISTORY_SECONDS
    self.regime_history=[row for row in saved.get("samples",[]) if isinstance(row,dict) and
     cutoff<=float(row.get("at",0))<=time.time()+5][-2160:]
+   pair_saved=saved.get("pairSamples",{})
+   if isinstance(pair_saved,dict):
+    cutoff_pair=time.time()-LOW_VOLUME_HISTORY_SECONDS
+    for key,items in list(pair_saved.items())[:100]:
+     if not isinstance(key,str) or not isinstance(items,list): continue
+     valid=[row for row in items[-2160:] if isinstance(row,dict) and
+      cutoff_pair<=float(row.get("at",0))<=time.time()+5]
+     if valid:self.regime_pair_history[key]=valid
    self.low_volume_round_trips=max(0,int(saved.get("lowVolumeRoundTrips",0)))
    self.log("Adaptive market regime restored · "+str(len(self.regime_history))+" retained samples.","info")
   except Exception as exc:
@@ -463,7 +472,7 @@ class Engine:
  def persist_market_regime(self):
   try:
    APP_DIR.mkdir(parents=True,exist_ok=True)
-   data={"version":1,"samples":self.regime_history[-2160:],
+   data={"version":2,"samples":self.regime_history[-2160:],"pairSamples":{k:v[-2160:] for k,v in self.regime_pair_history.items()},
     "lowVolumeRoundTrips":self.low_volume_round_trips}
    tmp=REGIME_HISTORY_PATH.with_suffix(".tmp")
    tmp.write_text(json.dumps(data,separators=(",",":")),encoding="utf-8")
@@ -524,6 +533,7 @@ class Engine:
   confidence=round(min(1.0,count/60)*100,1)
   self.market_regime={"mode":mode,"confidence":confidence,"sampleCount":count,
    "updatedAt":now,"volume5mUsd":round(volume,2),"turnoverPct":round(turnover,5),
+    "pairHistoryPools":len(self.regime_pair_history),"pairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
    "volumePercentile":round(volume_rank*100,1) if volume_rank is not None else None,
    "turnoverPercentile":round(turnover_rank*100,1) if turnover_rank is not None else None,
    "candidate":candidate,"candidateStreak":self.regime_candidate_streak,
@@ -1679,7 +1689,9 @@ class Engine:
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":HOLD_MAX_SECONDS,"recoveryProfitBps":RECOVERY_PROFIT_BPS,
     "tradeableAssets":list(TRADE_TARGETS),"quoteAsset":"MULTI","routeQuoteAssets":["PCOCK","WPLS"],
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
-    "marketRegime":dict(self.market_regime),"currentEntryPct":self.current_entry_pct(),
+    "marketRegime":dict(self.market_regime),"regimePairHistoryPools":len(self.regime_pair_history),
+    "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
+    "currentEntryPct":self.current_entry_pct(),
     "normalEntryPct":min(self.entry_pct,self.max_deployment_pct),
     "lowVolumeEntryPct":LOW_VOLUME_ENTRY_PCT,"lowVolumeRoundTrips":self.low_volume_round_trips,
     "lowVolumeTicket":(self.low_volume_round_trips%5)+1,"aggregateDeploymentCapPct":self.max_deployment_pct,
