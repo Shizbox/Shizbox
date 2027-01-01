@@ -800,7 +800,7 @@ jobs:
                   migrated.load_settings()
                   persisted = json.loads(h.SETTINGS_PATH.read_text(encoding="utf-8"))
                   assert migrated.slippage_bps == 4 and migrated.take_profit_bps == 10150
-                  assert persisted["schema_version"] == 3 and persisted["slippage_bps"] == 4
+                  assert persisted["schema_version"] == 4 and persisted["slippage_bps"] == 4
           finally:
               h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
           dashboard_source = open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
