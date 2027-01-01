@@ -12,6 +12,8 @@ import hunterx_local_agent as agent_module
 
 from hunterx_local_agent import (
     AGENT_VERSION,
+    PULSEX_V1_ROUTER,
+    PULSEX_V1_FACTORY,
     PULSEX_V2_ROUTER,
     PULSEX_V2_FACTORY,
     LOW_VOLUME_TARGET_STRONG_BPS,
@@ -58,7 +60,9 @@ def bare_engine():
 
 class ProfitChasingControlsTests(unittest.TestCase):
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.1.0")
+        self.assertEqual(AGENT_VERSION, "2.1.1")
+        self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
+        self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
         self.assertEqual(PULSEX_V2_FACTORY, "0x29eA7545DEf87022BAdc76323F373EA1e707C523")
         self.assertEqual(TP_BPS, 10300)  # +3.00% configured ceiling
@@ -350,6 +354,40 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(measured, 900)
         self.assertGreater(len(simulated_min_outs), 0)
         self.assertTrue(all(0 < value <= 1000 for value in simulated_min_outs))
+
+    def test_pulsex_v1_tax_output_uses_its_own_verified_router(self):
+        engine = Engine.__new__(Engine)
+        engine.address = "0x0000000000000000000000000000000000000001"
+        engine.verify_pulsex_route = lambda route: self.assertEqual(route["kind"], "pulsex_v1")
+        engine.route_token_address = lambda symbol: {
+            "PCOCK": "0x0000000000000000000000000000000000000002",
+            "WPLS": "0x0000000000000000000000000000000000000003",
+        }[symbol]
+        allowance_call = SimpleNamespace(call=lambda: 1000)
+        captured = {"spender": None, "router": None}
+        engine.token = lambda symbol: SimpleNamespace(
+            functions=SimpleNamespace(allowance=lambda _owner, spender:
+                (captured.update(spender=spender) or allowance_call))
+        )
+        engine.exit_route_spender = lambda _route: PULSEX_V1_ROUTER
+        engine.call = lambda to, _data: (
+            captured.update(router=to) or encode(["uint256[]"], [[1000, 1000]])
+        )
+        engine.w3 = SimpleNamespace(eth=SimpleNamespace(call=lambda _tx: b""))
+        engine.is_transport_error = lambda _exc: False
+        route = {"kind":"pulsex_v1","tokens":["PCOCK","WPLS"],"pairs":[
+            "0x0000000000000000000000000000000000000004"
+        ]}
+
+        measured = Engine.simulate_pulsex_v1_output(engine, route, 1000)
+
+        self.assertEqual(measured, 1000)
+        self.assertEqual(captured["spender"], PULSEX_V1_ROUTER)
+        self.assertEqual(captured["router"], PULSEX_V1_ROUTER)
+
+    def test_exit_route_spender_separates_pulsex_generations(self):
+        self.assertEqual(Engine.exit_route_spender(None, {"kind":"pulsex_v1"}), PULSEX_V1_ROUTER)
+        self.assertEqual(Engine.exit_route_spender(None, {"kind":"pulsex_v2"}), PULSEX_V2_ROUTER)
 
     def test_pulsex_tax_simulation_refuses_without_exact_router_allowance(self):
         engine = Engine.__new__(Engine)
