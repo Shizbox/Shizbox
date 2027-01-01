@@ -103,7 +103,7 @@ class UmbraBuildValidationTests(unittest.TestCase):
         resolved_in = token_in or self.token_in
         resolved_out = token_out or self.token_out
         path = (10000, ((0, "0xA1077a294dDE1B09bB078844df40758a5D0f9a27",
-                         resolved_out, 0, b"\\x00" * 32),))
+                         resolved_out, 0, bytes(32)),))
         params = (
             resolved_in, resolved_out, amount, min_out,
             0, 1, recipient or self.recipient, 2_000_000_000,
