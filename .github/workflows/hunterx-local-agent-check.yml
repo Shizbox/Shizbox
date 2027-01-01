@@ -281,10 +281,10 @@ jobs:
           # A PCOCK pool may be an intermediate hop while quote accounting stays WPLS.
           bridge = {"target":"WPLS","quoteSymbol":"PCOCK","pairAddress":"bridge-pool",
               "liquidity":__import__("decimal").Decimal("30000"),
-              "volume5m":__import__("decimal").Decimal("0")}
+              "volume5m":__import__("decimal").Decimal("0"),"dexId":"liberty-swap"}
           pns_pool = {"target":"PNS","quoteSymbol":"PCOCK","pairAddress":"pns-pool",
               "liquidity":__import__("decimal").Decimal("25000"),
-              "volume5m":__import__("decimal").Decimal("80")}
+              "volume5m":__import__("decimal").Decimal("80"),"dexId":"liberty-swap"}
           route_engine = object.__new__(h.Engine)
           route_engine.lock = threading.RLock()
           route_engine.umbra_ok = False
