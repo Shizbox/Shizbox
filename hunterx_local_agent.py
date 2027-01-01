@@ -5,10 +5,12 @@ Trade targets are dynamically ranked on verified direct Liberty V3 PCOCK routes.
 """
 from __future__ import annotations
 import getpass, json, os, secrets, threading, time, webbrowser
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 import requests
 from eth_abi import encode
 from eth_account import Account
@@ -17,6 +19,15 @@ from web3 import Web3
 AGENT_VERSION="1.9.2"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
+RPC_DIAGNOSTIC_ENDPOINTS=(
+ ("PublicNode","https://pulsechain-rpc.publicnode.com"),
+ ("LibertySwap","https://rpc.libertyswap.finance"),
+ ("PulseChainOfficial","https://rpc.pulsechain.com"),
+ ("PulseChainStats","https://rpc.pulsechainstats.com"),
+)
+RPC_PROBE_INTERVAL_SECONDS=60
+RPC_PROBE_TIMEOUT_SECONDS=4
+RPC_PROBE_HISTORY=60
 DEX_API="https://api.dexscreener.com/token-pairs/v1/pulsechain/"
 FACTORY=Web3.to_checksum_address("0x796fcbDC956b85797EFe21145Aa97599B7FB36a6")
 ROUTER=Web3.to_checksum_address("0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d")
@@ -165,6 +176,83 @@ def load_account():
  password=""
  return account
 
+
+def rpc_hex_int(value):
+ if isinstance(value,int) and not isinstance(value,bool): return value
+ raw=str(value or "")
+ return int(raw,16) if raw.lower().startswith("0x") else int(raw)
+
+def decode_rpc_probe_response(payload):
+ rows=payload if isinstance(payload,list) else [payload]
+ by_id={row.get("id"):row for row in rows if isinstance(row,dict)}
+ for request_id in (1,2):
+  row=by_id.get(request_id)
+  if not row: raise RuntimeError("RPC batch response missing id "+str(request_id))
+  if row.get("error"): raise RuntimeError("RPC "+str(request_id)+" error: "+str(row["error"].get("message","unknown"))[:90])
+ chain=rpc_hex_int(by_id[1].get("result"))
+ block=by_id[2].get("result")
+ if not isinstance(block,dict): raise RuntimeError("RPC latest block response is missing.")
+ number=rpc_hex_int(block.get("number"))
+ timestamp=rpc_hex_int(block.get("timestamp"))
+ block_hash=str(block.get("hash") or "")
+ parent_hash=str(block.get("parentHash") or "")
+ if number<0 or len(block_hash)!=66 or not block_hash.startswith("0x"):
+  raise RuntimeError("RPC latest block identity is invalid.")
+ return {"chainId":chain,"headNumber":number,"headHash":block_hash,
+         "parentHash":parent_hash,"blockTimestamp":timestamp}
+
+def configured_rpc_diagnostics():
+ rows=list(RPC_DIAGNOSTIC_ENDPOINTS)
+ for name,env_name in (("Dwellir","HUNTERX_DWELLIR_RPC_URL"),("SwiftNodes","HUNTERX_SWIFTNODES_RPC_URL")):
+  value=os.environ.get(env_name,"").strip()
+  if value:
+   parsed=urlsplit(value)
+   if parsed.scheme=="https" and parsed.hostname:
+    rows.append((name,value))
+ return rows
+
+def probe_rpc_endpoint(name,url):
+ parsed=urlsplit(url)
+ host=parsed.hostname or "unknown"
+ started=time.monotonic()
+ row={"name":name,"host":host,"status":"ERROR","ok":False,"chainId":None,
+      "headNumber":None,"headHash":None,"parentHash":None,"blockTimestamp":None,
+      "lastMs":None,"lastError":None,"rateLimit":False,"timeout":False}
+ payload=[
+  {"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]},
+  {"jsonrpc":"2.0","id":2,"method":"eth_getBlockByNumber","params":["latest",False]},
+ ]
+ try:
+  response=requests.post(url,json=payload,timeout=RPC_PROBE_TIMEOUT_SECONDS)
+  row["lastMs"]=round((time.monotonic()-started)*1000,1)
+  if response.status_code==429:
+   row["status"]="HTTP_429";row["rateLimit"]=True
+   return row
+  if response.status_code<200 or response.status_code>=300:
+   row["status"]="HTTP_"+str(response.status_code)
+   row["lastError"]=row["status"]
+   return row
+  decoded=decode_rpc_probe_response(response.json())
+  row.update(decoded)
+  if decoded["chainId"]!=CHAIN_ID:
+   row["status"]="WRONG_CHAIN"
+   row["lastError"]="Expected chain 369"
+   return row
+  row["ok"]=True;row["status"]="OK"
+  return row
+ except requests.Timeout:
+  row["lastMs"]=round((time.monotonic()-started)*1000,1)
+  row["status"]="TIMEOUT";row["timeout"]=True;row["lastError"]="Request timed out"
+  return row
+ except requests.RequestException as exc:
+  row["lastMs"]=round((time.monotonic()-started)*1000,1)
+  row["status"]="NETWORK_ERROR";row["lastError"]=type(exc).__name__
+  return row
+ except Exception as exc:
+  row["lastMs"]=round((time.monotonic()-started)*1000,1)
+  row["status"]="INVALID_RESPONSE";row["lastError"]=str(exc)[:100]
+  return row
+
 class Engine:
  def __init__(self,account):
   self.rpc_url=RPC_URLS[0]
@@ -199,6 +287,11 @@ class Engine:
   self.active_take_profit_bps=TP_BPS
   self.adaptive_target_reason="Waiting for live market metrics."
   self.session=requests.Session()
+  self.rpc_health_lock=threading.RLock()
+  self.rpc_probe_stop=threading.Event()
+  self.rpc_probe_thread=None
+  self.rpc_probe_samples={}
+  self.rpc_health={"updatedAt":0,"headSkewBlocks":None,"sameHeightHashConflict":None,"providers":[]}
   self.load_position()
   self.take_profit_bps=TP_BPS
   self.slippage_bps=SLIPPAGE_BPS
@@ -210,6 +303,70 @@ class Engine:
   self.valuation_error=None
   self.load_settings()
   self.active_take_profit_bps=self.take_profit_bps
+ def update_rpc_health(self):
+  endpoints=configured_rpc_diagnostics()
+  results=[]
+  with ThreadPoolExecutor(max_workers=max(1,len(endpoints))) as executor:
+   futures=[executor.submit(probe_rpc_endpoint,name,url) for name,url in endpoints]
+   for future in futures:
+    try: results.append(future.result(timeout=RPC_PROBE_TIMEOUT_SECONDS+1))
+    except Exception as exc:
+     results.append({"name":"unknown","host":"unknown","status":"PROBE_ERROR","ok":False,
+      "chainId":None,"headNumber":None,"headHash":None,"parentHash":None,
+      "blockTimestamp":None,"lastMs":None,"lastError":type(exc).__name__,
+      "rateLimit":False,"timeout":False})
+  max_head=max((r["headNumber"] for r in results if r.get("ok") and r.get("headNumber") is not None),default=None)
+  good_heads=[r for r in results if r.get("ok") and r.get("headNumber") is not None]
+  skew=(max(r["headNumber"] for r in good_heads)-min(r["headNumber"] for r in good_heads)) if good_heads else None
+  hashes={}
+  for row in good_heads: hashes.setdefault(row["headNumber"],set()).add(row["headHash"])
+  hash_conflict=any(len(values)>1 for values in hashes.values())
+  now=time.time()
+  display=[]
+  with self.rpc_health_lock:
+   for row in results:
+    name=row.get("name","unknown")
+    history=self.rpc_probe_samples.setdefault(name,[])
+    history.append({"at":now,"lastMs":row.get("lastMs"),"ok":bool(row.get("ok")),
+     "rateLimit":bool(row.get("rateLimit")),"timeout":bool(row.get("timeout"))})
+    del history[:-RPC_PROBE_HISTORY]
+    successful=[x["lastMs"] for x in history if x["ok"] and isinstance(x.get("lastMs"),(int,float))]
+    ordered=sorted(successful)
+    p50=ordered[max(0,round((len(ordered)-1)*0.50))] if ordered else None
+    p95=ordered[max(0,round((len(ordered)-1)*0.95))] if ordered else None
+    current=dict(row)
+    current.update({
+     "lagBlocks":(max_head-row["headNumber"]) if max_head is not None and row.get("headNumber") is not None else None,
+     "p50Ms":round(p50,1) if p50 is not None else None,
+     "p95Ms":round(p95,1) if p95 is not None else None,
+     "samples":len(history),"successes":sum(1 for x in history if x["ok"]),
+     "errors":sum(1 for x in history if not x["ok"]),
+     "rateLimits":sum(1 for x in history if x["rateLimit"]),
+     "timeouts":sum(1 for x in history if x["timeout"]),
+    })
+    display.append(current)
+   self.rpc_health={"updatedAt":now,"headSkewBlocks":skew,
+    "sameHeightHashConflict":hash_conflict if good_heads else None,
+    "freshestHead":max_head,"providers":display}
+  return self.rpc_health_snapshot()
+ def rpc_health_snapshot(self):
+  with self.rpc_health_lock:
+   return {"updatedAt":self.rpc_health.get("updatedAt",0),
+    "headSkewBlocks":self.rpc_health.get("headSkewBlocks"),
+    "sameHeightHashConflict":self.rpc_health.get("sameHeightHashConflict"),
+    "freshestHead":self.rpc_health.get("freshestHead"),
+    "providers":[dict(row) for row in self.rpc_health.get("providers",[])]}
+ def rpc_probe_loop(self):
+  while not self.rpc_probe_stop.is_set():
+   try:self.update_rpc_health()
+   except Exception as exc:
+    self.log("Read-only RPC diagnostics failed · "+type(exc).__name__,"warn")
+   self.rpc_probe_stop.wait(RPC_PROBE_INTERVAL_SECONDS)
+ def start_rpc_probe(self):
+  if self.rpc_probe_thread and self.rpc_probe_thread.is_alive(): return
+  self.rpc_probe_thread=threading.Thread(target=self.rpc_probe_loop,name="hunterx-rpc-diagnostics",daemon=True)
+  self.rpc_probe_thread.start()
+
  def profile_snapshot(self):
   return {"entryPct":self.entry_pct,"maxDeploymentPct":self.max_deployment_pct,
    "minLiquidityUSD":str(self.min_liquidity_usd),"min5mTurnoverPct":str(self.min_5m_turnover_pct),
@@ -1202,6 +1359,7 @@ class Engine:
     "marketCandidatesCount":len(self.market_board),
     "activeTakeProfitBps":self.active_take_profit_bps,"adaptiveTargetReason":self.adaptive_target_reason,
     "marketCandidates":self.market_board,"marketScanAt":self.market_board_at,
+    "rpcTelemetry":self.rpc_health_snapshot(),
     "mode":"LOCAL_DEDICATED_EOA_SIGNER"}
 
 def main():
@@ -1245,6 +1403,7 @@ def main():
     else: self.json(404,{"ok":False,"error":"Unknown action"})
    except Exception as exc: self.json(400,{"ok":False,"error":str(exc)[:240]})
   def log_message(self,*args): return
+ engine.start_rpc_probe()
  engine.verify_deployments()
  print("\nHUNTER X LOCAL SIGNER")
  print("Trading wallet:",engine.address)
@@ -1258,6 +1417,8 @@ def main():
  try: server.serve_forever()
  except KeyboardInterrupt:
   engine.stop(); print("\nHUNTER X local agent stopped.")
- finally: server.server_close()
+ finally:
+  engine.rpc_probe_stop.set()
+  server.server_close()
 
 if __name__=="__main__": main()
