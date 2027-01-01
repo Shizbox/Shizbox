@@ -1637,6 +1637,8 @@ class Engine:
   self.w3.eth.call({"from":self.address,"to":ROUTER,"data":data})
   return self.send(ROUTER,data,label)
  def load_trade_history(self):
+  self.last_trade=getattr(self,"last_trade",None)
+  self.trade_history=list(getattr(self,"trade_history",[]))
   try:
    if not TRADE_HISTORY_PATH.exists(): return
    saved=json.loads(TRADE_HISTORY_PATH.read_text(encoding="utf-8"))
