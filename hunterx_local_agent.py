@@ -828,7 +828,8 @@ class Engine:
   if isinstance(route,dict) and isinstance(route.get("tokens"),list) and isinstance(route.get("fees"),list):
    return {"tokens":list(route["tokens"]),"fees":[int(x) for x in route["fees"]],
     "pairs":list(route.get("pairs") or [])}
-  return {"tokens":["PCOCK",position["target"]],"fees":[int(position["fee"])],
+  quote_asset=position.get("quote_asset","PCOCK")
+  return {"tokens":[quote_asset,position["target"]],"fees":[int(position["fee"])],
    "pairs":[position.get("pair")]}
  def reverse_route(self,route):
   return {"tokens":list(reversed(route["tokens"])),"fees":list(reversed(route["fees"])),
@@ -1030,9 +1031,16 @@ class Engine:
   try:
    p=json.loads(POSITION_PATH.read_text(encoding="utf-8"))
    if p.get("wallet","").lower()==self.address.lower() and p.get("target") in TRADE_TARGETS and int(p.get("amount_raw","0"))>0 and int(p.get("cost_raw","0"))>0:
-    self.position=p; self.log("Restored open "+p["target"]+" position.","info")
+    p.setdefault("quote_asset","PCOCK")
+    if p.get("quote_asset") not in ("PCOCK","WPLS"):
+     raise RuntimeError("Saved position has an unsupported quote asset.")
+    if p["target"]=="PCOCK" and p["quote_asset"]!="WPLS":
+     raise RuntimeError("PCOCK target positions must be quoted in WPLS.")
+    self.position=p
+    self.log("Restored open "+p["target"]+" position · quote "+p["quote_asset"]+".","info")
    else: self.log("Saved position belongs to another wallet; ignored.","warn")
-  except Exception: self.log("Position file invalid; inspect wallet balances before trading.","bad")
+  except Exception as exc:
+   self.log("Position file invalid or incompatible; inspect wallet balances before trading. "+str(exc)[:90],"bad")
  def save_position(self):
   APP_DIR.mkdir(parents=True,exist_ok=True)
   if self.position is None:
