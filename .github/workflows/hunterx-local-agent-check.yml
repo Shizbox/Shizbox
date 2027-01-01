@@ -319,7 +319,7 @@ jobs:
                        "pairs":["bridge-pool","pns-pool"]}})
           assert reverse_route["tokens"]==["PNS","PCOCK","WPLS"]
           assert reverse_route["pairs"]==["pns-pool","bridge-pool"]
-          assert reverse_name=="PNS → PCOCK → WPLS" and reverse_out==875
+          assert reverse_name=="PNS → PCOCK → WPLS · Liberty V3" and reverse_out==875
           regime = object.__new__(h.Engine)
           regime.entry_pct = 90
           regime.max_deployment_pct = 90
