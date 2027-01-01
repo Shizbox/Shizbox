@@ -570,6 +570,7 @@ jobs:
               "fees": [500, 2500], "pairs": ["bridge", "target-pool"]}}
           adaptive.take_profit_bps = 10500
           adaptive.market_regime = {"mode":"NORMAL"}
+          adaptive.min_liquidity_usd = __import__("decimal").Decimal("1500")
           adaptive.lock = threading.RLock()
           adaptive.log = lambda *_args: None
           adaptive.market_pool_eligible = lambda _row: True
