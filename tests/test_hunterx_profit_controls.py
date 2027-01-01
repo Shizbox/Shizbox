@@ -3,6 +3,8 @@ import time
 import unittest
 from decimal import Decimal
 from unittest.mock import patch
+from types import SimpleNamespace
+from eth_abi import encode, decode
 from pathlib import Path
 import json
 import tempfile
@@ -10,6 +12,8 @@ import hunterx_local_agent as agent_module
 
 from hunterx_local_agent import (
     AGENT_VERSION,
+    PULSEX_V2_ROUTER,
+    PULSEX_V2_FACTORY,
     LOW_VOLUME_TARGET_STRONG_BPS,
     LOW_VOLUME_TARGET_WEAK_BPS,
     TP_ADAPTIVE_FLOOR_BPS,
@@ -42,6 +46,10 @@ def bare_engine():
     engine.busy_reason = "AUTOPILOT_CYCLE"
     engine.cashout_requested = False
     engine.cashout_thread = None
+    engine.cashout_status = "IDLE"
+    engine.cashout_stage = "IDLE"
+    engine.cashout_error = None
+    engine.cashout_updated_at = 0
     engine.armed = True
     engine.stop_event = threading.Event()
     return engine
@@ -49,7 +57,9 @@ def bare_engine():
 
 class ProfitChasingControlsTests(unittest.TestCase):
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.0.1")
+        self.assertEqual(AGENT_VERSION, "2.1.0")
+        self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
+        self.assertEqual(PULSEX_V2_FACTORY, "0x29eA7545DEf87022BAdc76323F373EA1e707C523")
         self.assertEqual(TP_BPS, 10300)  # +3.00% configured ceiling
         self.assertEqual(TP_ADAPTIVE_FLOOR_BPS, 10150)  # +1.50%
         self.assertEqual(TP_ADAPTIVE_MID_BPS, 10250)  # +2.50%
@@ -251,6 +261,96 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(engine.stop_event.is_set())
         self.assertTrue(engine.busy)  # Current cycle still owns the signer.
         worker.start.assert_called_once()
+
+    def test_cashout_queues_behind_position_exit_quote(self):
+        engine = bare_engine()
+        engine.busy_reason = "POSITION_EXIT_QUOTE"
+
+        with patch("hunterx_local_agent.threading.Thread") as thread_type:
+            worker = thread_type.return_value
+            result = Engine.cashout(engine)
+
+        self.assertTrue(result["queued"])
+        self.assertTrue(engine.cashout_requested)
+        self.assertFalse(engine.armed)
+        self.assertEqual(engine.cashout_status, "QUEUED")
+        worker.start.assert_called_once()
+
+    def test_position_valuation_runs_in_background_and_owns_explicit_busy_stage(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {"target": "PCOCK", "amount_raw": "100", "cost_raw": "1000", "entry_tx": "0xentry"}
+        engine.busy = False
+        engine.busy_reason = None
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.router_ok = True
+        engine.umbra_ok = False
+        engine.pulsex_v2_ok = False
+        engine.position_valuation_active = False
+        engine.position_valuation_last_started = 0
+        engine.position_valuation_thread = None
+
+        with patch("hunterx_local_agent.threading.Thread") as thread_type:
+            result = Engine.start_position_valuation_if_due(engine)
+
+        self.assertTrue(result)
+        self.assertTrue(engine.busy)
+        self.assertTrue(engine.position_valuation_active)
+        self.assertEqual(engine.busy_reason, "POSITION_EXIT_QUOTE")
+        thread_type.return_value.start.assert_called_once()
+
+    def test_pulsex_tax_output_is_found_by_read_only_swap_simulation(self):
+        engine = Engine.__new__(Engine)
+        engine.address = "0x0000000000000000000000000000000000000001"
+        engine.verify_pulsex_v2_route = lambda _route: True
+        engine.route_token_address = lambda symbol: {
+            "PCOCK": "0x0000000000000000000000000000000000000002",
+            "WPLS": "0x0000000000000000000000000000000000000003",
+        }[symbol]
+        allowance_call = SimpleNamespace(call=lambda: 1000)
+        engine.token = lambda _symbol: SimpleNamespace(
+            functions=SimpleNamespace(allowance=lambda *_args: allowance_call)
+        )
+        engine.call = lambda *_args: encode(["uint256[]"], [[1000, 1000]])
+        simulated_min_outs = []
+
+        def eth_call(tx):
+            values = decode(
+                ["uint256", "uint256", "address[]", "address", "uint256"],
+                bytes.fromhex(tx["data"][10:]),
+            )
+            simulated_min_outs.append(values[1])
+            if values[1] > 900:
+                raise ValueError("execution reverted: actual received output below minimum")
+            return b""
+
+        engine.w3 = SimpleNamespace(eth=SimpleNamespace(call=eth_call))
+        engine.is_transport_error = lambda _exc: False
+        route = {"kind": "pulsex_v2", "tokens": ["PCOCK", "WPLS"], "pairs": [
+            "0x0000000000000000000000000000000000000004"
+        ]}
+
+        measured = Engine.simulate_pulsex_v2_output(engine, route, 1000)
+
+        self.assertEqual(measured, 900)
+        self.assertGreater(len(simulated_min_outs), 0)
+        self.assertTrue(all(0 < value <= 1000 for value in simulated_min_outs))
+
+    def test_pulsex_tax_simulation_refuses_without_exact_router_allowance(self):
+        engine = Engine.__new__(Engine)
+        engine.verify_pulsex_v2_route = lambda _route: True
+        allowance_call = SimpleNamespace(call=lambda: 99)
+        engine.token = lambda _symbol: SimpleNamespace(
+            functions=SimpleNamespace(allowance=lambda *_args: allowance_call)
+        )
+        engine.call = lambda *_args: (_ for _ in ()).throw(AssertionError("no quote after allowance failure"))
+        route = {"kind": "pulsex_v2", "tokens": ["PCOCK", "WPLS"], "pairs": [
+            "0x0000000000000000000000000000000000000004"
+        ]}
+
+        with self.assertRaisesRegex(RuntimeError, "exact allowance"):
+            Engine.simulate_pulsex_v2_output(engine, route, 100)
 
     def test_duplicate_queued_cashout_is_idempotent(self):
         engine = bare_engine()
