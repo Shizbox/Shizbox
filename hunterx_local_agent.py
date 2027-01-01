@@ -1583,8 +1583,6 @@ class Engine:
    if chosen is not None:
     chosen["routeTournament"]={"toleranceUsd":"0.05",
      "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
-    "plsUsdUpdatedAt":self.pls_usd_price_updated_at,
-    "walletUsdPrices":dict(self.wallet_usd_prices),
      "netRoundtripRaw":str(chosen["netRoundtripRaw"]),
      "selected":"UMBRA" if chosen["route"].get("kind")=="umbra" else "DIRECT"}
     selected.append(chosen)
@@ -2788,6 +2786,8 @@ class Engine:
     "libertyRouterVerified":self.router_ok,"umbraVerified":self.umbra_ok,"umbraError":self.umbra_error,
     "routeGraph":"UMBRA_MULTI_DEX+LIBERTY_V3_DIRECT+PULSEX_V1_V2_TAX_AWARE_EXIT","routeToleranceUsd":"0.05",
     "plsUsd":str(self.pls_usd_price) if self.pls_usd_price is not None else None,
+    "plsUsdUpdatedAt":self.pls_usd_price_updated_at,
+    "walletUsdPrices":dict(self.wallet_usd_prices),
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
     "positionAutoExitActive":bool(self.armed and self.position),
