@@ -1056,7 +1056,10 @@ class Engine:
    if int(receipt.status)!=1:
     self.tx_outcome_uncertain=False; self.pending_tx_hash=None
     raise RuntimeError(label+" reverted: "+txh.hex())
-   self.log(label+" confirmed · "+txh.hex(),"good")
+   gas_used=int(receipt.gasUsed)
+   effective_price=int(getattr(receipt,"effectiveGasPrice",0) or gas_price)
+   self.operation_gas_cost_pls_raw=getattr(self,"operation_gas_cost_pls_raw",0)+gas_used*effective_price
+   self.log(label+" confirmed · "+txh.hex()+" · gas "+str(gas_used)+" PLS wei="+str(gas_used*effective_price),"good")
    self.tx_outcome_uncertain=False; self.pending_tx_hash=None
    return txh.hex()
   except Exception as exc:
