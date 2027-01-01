@@ -1,0 +1,149 @@
+import unittest
+
+from hunterx_multidex import (
+    UMBRA_ROUTER,
+    ZERO_ADDRESS,
+    UmbraError,
+    choose_route_candidate,
+    route_tolerance_pls_raw,
+    validate_umbra_build,
+    validate_umbra_quote,
+)
+
+
+class RouteToleranceTests(unittest.TestCase):
+    def setUp(self):
+        self.pls_usd = "0.000005"
+
+    def test_five_cents_converts_to_native_pls_wei(self):
+        raw = route_tolerance_pls_raw(self.pls_usd)
+        self.assertEqual(raw, 10_000 * 10**18)
+
+    def test_invalid_price_does_not_create_a_tolerance(self):
+        for price in (None, 0, -1, "nan", "not-a-price"):
+            self.assertIsNone(route_tolerance_pls_raw(price))
+
+    def test_direct_route_wins_when_aggregate_edge_is_below_five_cents(self):
+        direct = {"route": {"kind": "direct"}, "netRoundtripRaw": 10**21}
+        aggregate = {"route": {"kind": "umbra"}, "netRoundtripRaw": 10**21 + 10**22 - 1}
+        self.assertIs(choose_route_candidate([direct, aggregate], self.pls_usd), direct)
+
+    def test_aggregate_route_wins_at_five_cents_or_more(self):
+        direct = {"route": {"kind": "direct"}, "netRoundtripRaw": 10**21}
+        aggregate = {"route": {"kind": "umbra"}, "netRoundtripRaw": 10**21 + 10**22}
+        self.assertIs(choose_route_candidate([direct, aggregate], self.pls_usd), aggregate)
+
+    def test_direct_route_wins_when_pls_usd_is_unknown(self):
+        direct = {"route": {"kind": "direct"}, "netRoundtripRaw": 100}
+        aggregate = {"route": {"kind": "umbra"}, "netRoundtripRaw": 10**30}
+        self.assertIs(choose_route_candidate([direct, aggregate], None), direct)
+
+    def test_aggregate_route_can_stand_alone(self):
+        aggregate = {"route": {"kind": "umbra"}, "netRoundtripRaw": 100}
+        self.assertIs(choose_route_candidate([aggregate], self.pls_usd), aggregate)
+
+
+class UmbraQuoteValidationTests(unittest.TestCase):
+    def quote(self, **verification):
+        return {
+            "expectedOut": "123456789",
+            "gas": "250000",
+            "plsUsd": "0.000005",
+            "priceImpactBps": 24,
+            "legs": [{"venues": ["PulseX V2", "9mm V3"]}],
+            "verification": {
+                "status": "ExecuteSim",
+                "reasonRefuses": False,
+                "feeOnTransfer": False,
+                **verification,
+            },
+        }
+
+    def test_accepts_full_execute_sim_quote(self):
+        parsed = validate_umbra_quote(self.quote())
+        self.assertEqual(parsed["expectedOut"], 123456789)
+        self.assertEqual(parsed["gas"], 250000)
+        self.assertEqual(parsed["venues"], ["PulseX V2", "9mm V3"])
+
+    def test_rejects_quoter_only_or_unverifiable_status(self):
+        for status in ("ViaQuoter", "Verified", "Unverifiable", "failed"):
+            with self.subTest(status=status):
+                with self.assertRaises(UmbraError):
+                    validate_umbra_quote(self.quote(status=status))
+
+    def test_rejects_explicit_refusal(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_quote(self.quote(reasonRefuses=True, reason="simulation refused"))
+
+    def test_rejects_unknown_transfer_tax(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_quote(self.quote(feeOnTransfer=True, taxBps=None, taxProbe="unknown"))
+
+    def test_accepts_measured_transfer_tax_when_full_simulation_passes(self):
+        parsed = validate_umbra_quote(
+            self.quote(feeOnTransfer=True, taxBps=250, taxProbe="measured")
+        )
+        self.assertEqual(parsed["expectedOut"], 123456789)
+
+    def test_rejects_invalid_tax_measurement(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_quote(self.quote(taxBps=10001))
+
+
+class UmbraBuildValidationTests(unittest.TestCase):
+    def build(self, **overrides):
+        payload = {
+            "router": UMBRA_ROUTER,
+            "calldata": "0x1234abcd",
+            "value": str(5 * 10**18),
+            "minOut": "900",
+            "expectedOut": "1000",
+            "nativeIn": True,
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_accepts_exact_native_pls_value_and_reviewed_min_out(self):
+        parsed = validate_umbra_build(
+            self.build(), 5 * 10**18, ZERO_ADDRESS, 900
+        )
+        self.assertEqual(parsed["value"], 5 * 10**18)
+        self.assertTrue(parsed["nativeIn"])
+
+    def test_rejects_unexpected_router(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(router="0x0000000000000000000000000000000000000001"),
+                5 * 10**18, ZERO_ADDRESS, 900
+            )
+
+    def test_rejects_wrong_native_value(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(value=str(4 * 10**18)),
+                5 * 10**18, ZERO_ADDRESS, 900
+            )
+
+    def test_rejects_weakened_min_out(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(minOut="899"),
+                5 * 10**18, ZERO_ADDRESS, 900
+            )
+
+    def test_rejects_invalid_calldata(self):
+        with self.assertRaises(UmbraError):
+            validate_umbra_build(
+                self.build(calldata="0x12zz"),
+                5 * 10**18, ZERO_ADDRESS, 900
+            )
+
+    def test_erc20_build_must_not_attach_native_value(self):
+        payload = self.build(value="0", nativeIn=False)
+        parsed = validate_umbra_build(payload, 5 * 10**18, "0x0000000000000000000000000000000000000010", 900)
+        self.assertEqual(parsed["value"], 0)
+        self.assertFalse(parsed["nativeIn"])
+
+
+if __name__ == "__main__":
+    unittest.main()
