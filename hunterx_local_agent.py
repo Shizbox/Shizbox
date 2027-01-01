@@ -1020,11 +1020,25 @@ class Engine:
   if target is not None and target not in TRADE_TARGETS:
    raise RuntimeError("Unsupported trade target.")
   targets=[target] if target else list(TRADE_TARGETS)
+  bridge_feed=self.pair_rows("WPLS")
   target_feed={symbol:self.pair_rows(symbol) for symbol in targets}
   if target is None:
-   raw_rows=[]
+   raw_rows=list(bridge_feed)
    for values in target_feed.values(): raw_rows.extend(values)
    self.update_market_regime(raw_rows)
+  # WPLS is the sole quote inventory. PCOCK may be an intermediate hop only.
+  # A bridge must be canonical and sufficiently liquid; zero recent bridge prints
+  # do not by themselves invalidate it because exact-size forward/reverse quotes
+  # and the round-trip friction check determine whether it is usable.
+  verified_bridges=[]
+  for bridge in sorted(bridge_feed,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
+   if bridge["liquidity"]<self.min_liquidity_usd:
+    self.record_no_trade_reason("WPLS","BRIDGE_LOW_LIQUIDITY")
+    continue
+   try:
+    fee=self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")
+    verified_bridges.append((bridge,fee))
+   except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
   candidates=[]
   quote_asset="WPLS"
   pct=self.current_entry_pct()
@@ -1036,21 +1050,51 @@ class Engine:
   for symbol in targets:
    target_rows=[m for m in target_feed[symbol] if self.market_pool_eligible(m)]
    target_rows=sorted(target_rows,key=lambda x:(x["volume5m"],x["liquidity"]),reverse=True)[:12]
-   found_direct=False
+   found_route=False
+   if symbol=="PCOCK":
+    for market in target_rows:
+     if market.get("quoteSymbol")!="WPLS": continue
+     try:
+      fee=self.verify_pool(market["pairAddress"],"PCOCK","WPLS")
+      route={"tokens":["WPLS","PCOCK"],"fees":[fee],"pairs":[market["pairAddress"]]}
+      quote_out,gas_estimate=self.quote_route(route,amount)
+      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
+       "gasEstimate":gas_estimate,"quoteAsset":"WPLS","routeName":"WPLS → PCOCK"})
+      candidates.append(item);found_route=True
+     except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
+    if not found_route and not target_rows:self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_POOL")
+    continue
    for market in target_rows:
-    if market.get("quoteSymbol")!="WPLS": continue
-    try:
-     fee=self.verify_pool(market["pairAddress"],symbol,"WPLS")
-     route={"tokens":["WPLS",symbol],"fees":[fee],"pairs":[market["pairAddress"]]}
-     quote_out,gas_estimate=self.quote_route(route,amount)
-     item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
-      "gasEstimate":gas_estimate,"quoteAsset":"WPLS","routeName":"WPLS → "+symbol})
-     candidates.append(item);found_direct=True
-    except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
-   if not found_direct:
-    if not target_rows:self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_POOL")
-    elif not any(m.get("quoteSymbol")=="WPLS" for m in target_rows):
-     self.record_no_trade_reason(symbol,"NO_DIRECT_WPLS_POOL")
+    quote_symbol=market.get("quoteSymbol")
+    if quote_symbol=="WPLS":
+     try:
+      fee=self.verify_pool(market["pairAddress"],symbol,"WPLS")
+      route={"tokens":["WPLS",symbol],"fees":[fee],"pairs":[market["pairAddress"]]}
+      quote_out,gas_estimate=self.quote_route(route,amount)
+      item=dict(market);item.update({"fee":fee,"route":route,"quoteOut":quote_out,
+       "gasEstimate":gas_estimate,"quoteAsset":"WPLS","routeName":"WPLS → "+symbol})
+      candidates.append(item);found_route=True
+     except Exception as exc:self.record_route_rejection(symbol,"WPLS",market["pairAddress"],exc)
+    elif quote_symbol=="PCOCK":
+     try:
+      target_fee=self.verify_pool(market["pairAddress"],symbol,"PCOCK")
+     except Exception as exc:
+      self.record_route_rejection(symbol,"PCOCK",market["pairAddress"],exc)
+      continue
+     if not verified_bridges:
+      self.record_no_trade_reason(symbol,"NO_VERIFIED_WPLS_PCOCK_BRIDGE")
+      continue
+     for bridge,bridge_fee in verified_bridges:
+      route={"tokens":["WPLS","PCOCK",symbol],"fees":[bridge_fee,target_fee],
+       "pairs":[bridge["pairAddress"],market["pairAddress"]]}
+      try:
+       quote_out,gas_estimate=self.quote_route(route,amount)
+       item=dict(market);item.update({"fee":target_fee,"route":route,"quoteOut":quote_out,
+        "gasEstimate":gas_estimate,"quoteAsset":"WPLS",
+        "routeName":"WPLS → PCOCK → "+symbol})
+       candidates.append(item);found_route=True
+      except Exception as exc:self.record_route_rejection(symbol,"WPLS via PCOCK",market["pairAddress"],exc)
+   if not found_route and not target_rows:self.record_no_trade_reason(symbol,"NO_ACTIVE_WPLS_OR_PCOCK_POOL")
   if not candidates:self.record_no_trade_reason("ALL","NO_EXECUTABLE_WPLS_CANDIDATE")
   return candidates
 
@@ -1385,15 +1429,40 @@ class Engine:
   try: rows=self.pair_rows(target)
   except Exception as exc: rows=[]; feed_errors.append("target pools: "+str(exc)[:100])
   if quote_asset=="WPLS":
-   for market in rows:
-    if market.get("quoteSymbol")!="WPLS": continue
-    try:
-     fee=self.verify_pool(market["pairAddress"],target,"WPLS")
-     route={"tokens":[target,"WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
-     out,gas=self.quote_route(route,amount)
-     candidates.append((int(out),int(gas),route,target+" → WPLS"))
-    except Exception as exc:self.record_route_rejection(target,"WPLS",market["pairAddress"],exc)
+   if target=="PCOCK":
+    for market in rows:
+     if market.get("quoteSymbol")!="WPLS": continue
+     try:
+      fee=self.verify_pool(market["pairAddress"],"PCOCK","WPLS")
+      route={"tokens":["PCOCK","WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
+      out,gas=self.quote_route(route,amount)
+      candidates.append((int(out),int(gas),route,"PCOCK → WPLS"))
+     except Exception as exc:self.record_route_rejection("PCOCK","WPLS",market["pairAddress"],exc)
+   else:
+    try: bridge_rows=self.pair_rows("WPLS")
+    except Exception as exc: bridge_rows=[]; feed_errors.append("WPLS/PCOCK bridge pools: "+str(exc)[:100])
+    bridges=[]
+    for bridge in sorted(bridge_rows,key=lambda x:(x["liquidity"],x["volume5m"]),reverse=True)[:12]:
+     if bridge["liquidity"]<self.min_liquidity_usd: continue
+     try: bridges.append((bridge,self.verify_pool(bridge["pairAddress"],"WPLS","PCOCK")))
+     except Exception as exc:self.record_route_rejection("WPLS","PCOCK",bridge["pairAddress"],exc)
+    for market in rows:
+     try:
+      if market.get("quoteSymbol")=="WPLS":
+       fee=self.verify_pool(market["pairAddress"],target,"WPLS")
+       route={"tokens":[target,"WPLS"],"fees":[fee],"pairs":[market["pairAddress"]]}
+       out,gas=self.quote_route(route,amount)
+       candidates.append((int(out),int(gas),route,target+" → WPLS"))
+      elif market.get("quoteSymbol")=="PCOCK":
+       target_fee=self.verify_pool(market["pairAddress"],target,"PCOCK")
+       for bridge,bridge_fee in bridges:
+        route={"tokens":[target,"PCOCK","WPLS"],"fees":[target_fee,bridge_fee],
+         "pairs":[market["pairAddress"],bridge["pairAddress"]]}
+        out,gas=self.quote_route(route,amount)
+        candidates.append((int(out),int(gas),route,target+" → PCOCK → WPLS"))
+     except Exception as exc:self.record_route_rejection(target,market.get("quoteSymbol"),market["pairAddress"],exc)
   else:
+   # Legacy positions that were entered with PCOCK retain their old quote route.
    try: bridge_rows=self.pair_rows("WPLS")
    except Exception as exc: bridge_rows=[]; feed_errors.append("WPLS bridge pools: "+str(exc)[:100])
    bridges=[]
