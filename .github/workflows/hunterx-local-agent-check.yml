@@ -54,7 +54,7 @@ jobs:
           const vm = require("vm");
           const assert = require("assert");
           const source = fs.readFileSync("/tmp/hunterx-dashboard.js", "utf8");
-          const helperStart = source.indexOf("const PORTFOLIO_ASSETS=");
+          const helperStart = source.indexOf("const CHAT_REPORT_MAX_CHARS=");
           const start = source.indexOf("function buildChatReport(s,profile,browserMarkets){");
           const end = source.indexOf("\nfunction loadMarketHistory()", start);
           assert(helperStart >= 0 && start > helperStart && end > start, "wallet valuation, chat report and copy functions must be extractable");
