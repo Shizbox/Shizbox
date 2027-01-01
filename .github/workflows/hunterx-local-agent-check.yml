@@ -646,7 +646,7 @@ jobs:
           diag.record_route_rejection("HEX","WPLS","0xpool",RuntimeError("Pool factory mismatch."))
           assert diag.no_trade_reasons["HEX:POOL_FACTORY_MISMATCH"] == 2
           assert len(diag.log_calls) == 1, "identical pool rejection warnings should be rate-limited"
-          assert '"WPLS",*TRADE_TARGETS' in open("hunterx_local_agent.py", encoding="utf-8").read()
+          assert 'for symbol in ("PCOCK","WPLS","PDAI",*TRADE_TARGETS)' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert '"dexId":str(p.get("dexId") or "unknown")' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert '"noTradeReasons":dict(self.no_trade_reasons)' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert "HOLD_MAX_SECONDS=1800" in open("hunterx_local_agent.py", encoding="utf-8").read()
