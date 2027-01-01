@@ -368,6 +368,33 @@ jobs:
           assert decoded_rpc["headNumber"] == 16
           assert decoded_rpc["headHash"] == "0x" + "ab"*32
           assert decoded_rpc["blockTimestamp"] == 0x123
+          # Market eligibility diagnostics must explain why pools are not tradeable.
+          diag = object.__new__(h.Engine)
+          diag.lock = threading.RLock()
+          diag.no_trade_reasons = {}
+          diag.rejection_log_at = {}
+          diag.min_liquidity_usd = __import__("decimal").Decimal("1500")
+          diag.min_5m_turnover_pct = __import__("decimal").Decimal("0.05")
+          diag.log_calls = []
+          diag.log = lambda message, level="info": diag.log_calls.append((message, level))
+          inactive = {"target":"PNS","liquidity":__import__("decimal").Decimal("57171"),
+              "volume5m":__import__("decimal").Decimal("0"),"txns":0,
+              "turnover":__import__("decimal").Decimal("0")}
+          assert diag.market_pool_eligible(inactive) is False
+          assert diag.no_trade_reasons["PNS:ZERO_5M_VOLUME"] == 1
+          assert diag.no_trade_reasons["PNS:ZERO_5M_TRANSACTIONS"] == 1
+          low_turnover = {"target":"LEND","liquidity":__import__("decimal").Decimal("41481"),
+              "volume5m":__import__("decimal").Decimal("5"),"txns":2,
+              "turnover":__import__("decimal").Decimal("5")/__import__("decimal").Decimal("41481")}
+          assert diag.market_pool_eligible(low_turnover) is False
+          assert diag.no_trade_reasons["LEND:TURNOVER_BELOW_MIN"] == 1
+          diag.record_route_rejection("HEX","WPLS","0xpool",RuntimeError("Pool factory mismatch."))
+          diag.record_route_rejection("HEX","WPLS","0xpool",RuntimeError("Pool factory mismatch."))
+          assert diag.no_trade_reasons["HEX:POOL_FACTORY_MISMATCH"] == 2
+          assert len(diag.log_calls) == 1, "identical pool rejection warnings should be rate-limited"
+          assert '"WPLS",*TRADE_TARGETS' in open("hunterx_local_agent.py", encoding="utf-8").read()
+          assert '"dexId":str(p.get("dexId") or "unknown")' in open("hunterx_local_agent.py", encoding="utf-8").read()
+          assert '"noTradeReasons":dict(self.no_trade_reasons)' in open("hunterx_local_agent.py", encoding="utf-8").read()
           assert "HOLD_MAX_SECONDS=1800" in open("hunterx_local_agent.py", encoding="utf-8").read()
           # Verify the execution profile is persisted by the signer and blocked while armed.
           profile = object.__new__(h.Engine)
