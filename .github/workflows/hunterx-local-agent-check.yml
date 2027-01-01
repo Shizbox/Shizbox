@@ -169,13 +169,13 @@ jobs:
           const vm = require("vm");
           const assert = require("assert");
           const html = fs.readFileSync("HUNTER_X_LOCAL.html", "utf8");
-          const scripts = html.match(/<script>([\\s\\S]*?)<\\/script>/);
+          const scripts = html.match(/<script>([\s\S]*?)<\/script>/);
           assert(scripts, "dashboard script must exist");
           const source = scripts[1];
           const start = source.indexOf("function renderPair(target){");
-          const end = source.indexOf("\\nfunction renderPools()", start);
+          const end = source.indexOf("\nfunction renderPools()", start);
           assert(start >= 0 && end > start, "renderPair must be extractable");
-          const code = source.slice(start, end) + "\\nglobalThis.testRenderPair = renderPair;";
+          const code = source.slice(start, end) + "\nglobalThis.testRenderPair = renderPair;";
           const context = {
             state: {
               pairs: { PCOCK: [] },
