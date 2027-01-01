@@ -2255,7 +2255,7 @@ function buildChatReport(s,profile,browserMarkets){
  const entryAgentVersion=field(p,"entryAgentVersion","entry_agent_version")??field(t,"entryAgentVersion","entry_agent_version");
  const entryAuditVersion=field(p,"entryAuditVersion","entry_audit_version")??field(t,"entryAuditVersion","entry_audit_version");
  const entryMarket=field(p,"entryMarketSnapshot","entry_market_snapshot")||field(t,"entryMarketSnapshot","entry_market_snapshot")||{};
- const entryRouteAudit=field(p,"entryRoute","entry_route")||p&&p.route||{};
+ const entryRouteAudit=field(p,"entryRoute","entry_route")||field(t,"entryRoute","entry_route")||p&&p.route||{};
  const operativeTargetBps=Number(x.operative_target_bps??(x.recovery_mode?10050:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:x.active_take_profit_bps??s.activeTakeProfitBps));
  const operativeExitMode=x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":x.exit_reason?"ADAPTIVE":"NONE");
  const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
