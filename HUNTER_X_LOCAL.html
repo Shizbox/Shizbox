@@ -793,39 +793,75 @@ function renderCockpitControls(){
 function renderAutonomyBoard(){
  const root=$("intelRows");if(!root)return;
  const now=Date.now(),fresh=Number(state.marketScanAt)>0&&now-Number(state.marketScanAt)<=60000;
- const rows=(Array.isArray(state.marketCandidates)?state.marketCandidates:[])
-  .filter(c=>c&&c.routeName&&Number(c.quoteOut)>0)
-  .slice().sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0));
- const ranked=rows.filter(c=>c.autoEligible);
+ const signerRows=Array.isArray(state.marketCandidates)?state.marketCandidates.filter(c=>c&&c.routeName&&Number(c.quoteOut)>0):[];
+ const metrics=TRADE_TARGETS.map(target=>bestMetric(target)).filter(Boolean);
+ const maxVolume=Math.max(0.000001,...metrics.map(m=>Number(m.volume5m||0)));
+ const rows=TRADE_TARGETS.map(target=>{
+  const signer=signerRows.find(c=>c.target===target);
+  if(signer)return Object.assign({signerRoute:true},signer);
+  const m=metrics.find(x=>x.target===target);
+  if(m){
+   const volumeStrength=Math.max(0,Math.min(1,Number(m.volume5m||0)/maxVolume));
+   const turnoverStrength=Math.max(0,Math.min(1,Number(m.turnover||0)/0.005));
+   const momentum=(v,limit)=>Math.max(0,Math.min(1,0.5+0.5*Math.max(-1,Math.min(1,Number(v||0)/limit))));
+   const momentumStrength=momentum(m.r1,2)*0.40+momentum(m.r5,8)*0.30+momentum(m.r15,20)*0.18+momentum(m.acceleration,2)*0.12;
+   const buyPressure=m.pressure===null?0.5:Number(m.pressure);
+   const transactionConfidence=Math.max(0,Math.min(1,Number(m.txns||0)/20));
+   const depthStrength=Math.max(0,Math.min(1,Number(m.liquidity||0)/(strategy.minLiquidity*8)));
+   const score=volumeStrength*0.30+turnoverStrength*0.24+momentumStrength*0.22+buyPressure*0.14+transactionConfidence*0.06+depthStrength*0.04;
+   return {target,routeName:"MARKET ONLY · "+String(m.pair&&m.pair.dexId||"indexed pool"),rankScore:score,
+    autoEligible:false,marketOnly:true,signerRoute:false,quoteOut:0,liquidity:m.liquidity,volume5m:m.volume5m,
+    r1:m.r1,r5:m.r5,r15:m.r15,acceleration:m.acceleration,pressure:m.pressure===null?0.5:m.pressure,
+    scoreComponents:{volume:volumeStrength,turnover:turnoverStrength,momentum:momentumStrength,
+     buyPressure:buyPressure,transactionConfidence:transactionConfidence,depth:depthStrength}};
+  }
+  const ref=target==="LEND"?state.lendWatch:target==="HEX"?state.hexWatch:null;
+  if(ref&&ref.available){
+   const volume=Number(ref.volume5m||0),liquidity=Number(ref.liquidity||0);
+   const score=0.30*(volume/maxVolume)+0.24*Math.max(0,Math.min(1,(volume/Math.max(1,liquidity))/0.005))+0.11;
+   return {target,routeName:"REFERENCE ONLY · "+String(ref.dexId||ref.quoteSymbol||"market"),rankScore:score,
+    autoEligible:false,marketOnly:true,signerRoute:false,quoteOut:0,liquidity:liquidity,volume5m:volume,
+    r1:null,r5:Number(ref.change5m||0),r15:null,acceleration:null,pressure:0.5,
+    scoreComponents:{volume:volume/maxVolume,turnover:0,momentum:0.5,buyPressure:0.5,transactionConfidence:0,depth:0}};
+  }
+  return {target,routeName:"NO MARKET DATA",rankScore:0,autoEligible:false,marketOnly:true,
+   signerRoute:false,quoteOut:0,liquidity:0,volume5m:0,r1:null,r5:null,r15:null,acceleration:null,
+   pressure:0.5,scoreComponents:{}};
+ }).sort((a,b)=>Number(b.rankScore||0)-Number(a.rankScore||0));
+ const ranked=rows.filter(c=>c.signerRoute&&c.autoEligible);
  const leader=ranked[0]||null;
- setText("intelSyncState",!fresh?"WAITING FOR SIGNER SCAN":state.autoArmed?"AUTOPILOT · LIVE RANKING":"LIVE RANKING · NOT ARMED");
+ const marketLeader=rows.find(c=>Number(c.rankScore||0)>0)||null;
+ setText("intelSyncState",!fresh?"WAITING FOR SIGNER SCAN":state.autoArmed?"AUTOPILOT · LIVE RANKING":leader?"LIVE RANKING · NOT ARMED":"MARKET WATCH · ROUTE CHECK NEEDED");
  setText("intelUpdated",fresh?"SIGNER SCAN · "+new Date(Number(state.marketScanAt)).toLocaleTimeString():"Waiting for a fresh signer scan");
  if(leader){
   setText("intelLeader",leader.target+" · "+Math.round(Number(leader.rankScore||0)*100)+"/100");
-  setText("intelReason",(leader.routeName||"Verified PCOCK route")+" · highest current score across all qualified assets. Rank uses 5m volume, turnover, 1m/5m/15m trend, acceleration, buy pressure, transaction count and pool depth.");
+  setText("intelReason",(leader.routeName||"Verified PCOCK route")+" · top eligible signer route after complete Quoter validation. Market rank combines volume, turnover, 1m/5m/15m trend, acceleration, buy pressure, transaction count and depth.");
   setText("intelVolume",fmtMoney(leader.volume5m,0));
   setText("intelMomentum",fmtPct(leader.r1)+" / "+fmtPct(leader.r5)+" / "+fmtPct(leader.r15));
   setText("intelPressure",fmtPct(Number(leader.pressure||0)*100));
   setText("intelLiquidity",fmtMoney(leader.liquidity,0));
+ }else if(marketLeader){
+  setText("intelLeader",marketLeader.target+" · MARKET ONLY");
+  setText("intelReason","Strongest current browser-market observation. It is not an executable entry: autopilot waits for a complete signer-verified Liberty route and passing saved entry rules.");
+  setText("intelVolume",fmtMoney(marketLeader.volume5m,0));
+  setText("intelMomentum",fmtPct(marketLeader.r1)+" / "+fmtPct(marketLeader.r5)+" / "+fmtPct(marketLeader.r15));
+  setText("intelPressure",fmtPct(Number(marketLeader.pressure||0)*100));
+  setText("intelLiquidity",fmtMoney(marketLeader.liquidity,0));
  }else{
-  setText("intelLeader",fresh?"NO QUALIFIED LEADER":"SCANNING · NO DEFAULT");
-  setText("intelReason",rows.length?"Signer routes are visible but below the saved score floor. All four assets remain in the live ranking; adjust your own profile rules only if you want a different threshold.":"No complete signer-quoted route is available yet. PNS, DEX, LEND and HEX remain monitored; no token is favoured by default.");
+  setText("intelLeader",fresh?"SCANNING FOUR ASSETS":"SCANNING · NO DEFAULT");
+  setText("intelReason","No asset is favoured by default. PNS, DEX, LEND and HEX remain on the live market watch; all four await usable pool data.");
   setText("intelVolume","—");setText("intelMomentum","—");setText("intelPressure","—");setText("intelLiquidity","—");
  }
- if(!rows.length){
-  root.innerHTML="<div class='intel-empty'>No verified signer route at this scan. Watching all four requested assets and their PCOCK / WPLS paths · no default token.</div>";
-  return;
- }
- root.innerHTML=rows.slice(0,4).map((c,i)=>{
+ root.innerHTML=rows.map((c,i)=>{
   const score=Math.max(0,Math.min(100,Number(c.rankScore||0)*100));
-  const stateLabel=c.autoEligible?(i===0?"TOP RANK":"RANKED"):"MONITOR";
+  const stateLabel=c.signerRoute?(c.autoEligible?"ROUTE ELIGIBLE":"BELOW SCORE FLOOR"):c.routeName==="NO MARKET DATA"?"NO FEED":"MARKET ONLY";
   const comps=c.scoreComponents||{};
   const note="V "+Math.round(Number(comps.volume||0)*100)+" · M "+Math.round(Number(comps.momentum||0)*100)+" · B "+Math.round(Number(comps.buyPressure||0)*100)+" · A "+Math.round(Number(comps.transactionConfidence||0)*100);
-  return "<div class='intel-row "+(c.autoEligible&&i===0?"leader":"")+"'>"+
+  return "<div class='intel-row "+(c===leader?"leader":"")+"'>"+
    "<span class='intel-rank'>"+String(i+1).padStart(2,"0")+"</span>"+
    "<div class='intel-asset'><b>"+escapeHtml(c.target)+" / PCOCK</b><small>"+escapeHtml(c.routeName)+" · "+note+"</small></div>"+
    "<div class='intel-score-wrap'><div class='intel-score-bar'><i style='width:"+score.toFixed(1)+"%'></i></div><span class='intel-score'>"+score.toFixed(0)+"</span></div>"+
-   "<span class='intel-status "+(c.autoEligible?"":"muted")+"'>"+stateLabel+"</span></div>";
+   "<span class='intel-status "+(c.signerRoute&&c.autoEligible?"":"muted")+"'>"+stateLabel+"</span></div>";
  }).join("");
 }
 function renderReferenceMarket(id,data){
@@ -1347,7 +1383,6 @@ function automationMarketCheck(m){
   turnover:m.turnover*100>=strategy.minTurnoverPct,
   activity:m.volume5m>0&&m.txns>=1,
   route:!!(v&&v.ok&&Number.isInteger(v.fee)),
-  leader:!!(m.r1>0||m.r5>0||m.volume5m>=Math.max(...TRADE_TARGETS.map(t=>bestMetric(t)?.volume5m||0))),
   score:m.score>=strategy.minScore
  };
  return {checks,pass:Object.values(checks).every(Boolean)};
