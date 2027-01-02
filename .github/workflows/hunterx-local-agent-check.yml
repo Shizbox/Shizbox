@@ -500,7 +500,7 @@ jobs:
               "txns": 15
           }, 100, 1500)
           assert 0 <= sample_score <= 1
-          assert set(sample_parts) == {"volume", "turnover", "momentum", "buyPressure", "transactionConfidence", "depth"}
+          assert set(sample_parts) == {"volume", "turnover", "momentum", "buyPressure", "transactionConfidence", "depth", "hourlyDipAbsorption"}
           market_engine = object.__new__(h.Engine)
           market_engine.min_liquidity_usd = __import__("decimal").Decimal("1500")
           market_engine.min_score = __import__("decimal").Decimal("40")
