@@ -17,7 +17,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.11.0"
+AGENT_VERSION="2.12.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -293,7 +293,7 @@ def build_entry_audit(market,regime,pct,inventory_raw,trigger,autopilot_armed):
  fields=("target","quoteAsset","dexId","pairAddress","routeName","liquidity","volume5m",
   "turnover","buys","sells","txns","r1","r5","r15","acceleration","pressure",
   "rankScore","signal","flatRoundtripLossBps","maxFlatRoundtripLossBps",
-  "observedAt","observationSource")
+  "observedAt","observationSource","regimeLearnerMode","entryProfile")
  snapshot={}
  for key in fields:
   value=market.get(key)
@@ -449,6 +449,10 @@ class Engine:
   self.thread=None
   self.armed=False
   self.force_start_allocation=False
+  self.last_arm_error=None
+  self.last_arm_attempt_at=0
+  self.last_arm_success_at=0
+  self.arm_preflight_stage="IDLE"
   self.busy=False
   self.router_ok=False
   self.router_error="Not checked"
@@ -2108,35 +2112,86 @@ class Engine:
    if amount<=0:raise RuntimeError("The wallet has no available quote inventory.")
    self.estimate_round_trip_cost(market,amount,market.get("quoteAsset","WPLS"))
  def arm(self,force_start=False):
+  # Persist the exact preflight result so a rejected click is never silent.
+  attempted_at=time.time()
   with self.lock:
-   if self.armed:return
-   if self.busy:
-    raise RuntimeError("Cannot arm while a quote, route scan or transaction is in progress.")
+   self.last_arm_attempt_at=attempted_at
+   self.last_arm_error=None
+   self.arm_preflight_stage="CHECKING"
+   if self.tx_outcome_uncertain or self.pending_tx_hash:
+    message="Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade."
+    self.last_arm_error=message;self.arm_preflight_stage="BLOCKED"
+    raise RuntimeError(message)
    if self.cashout_requested:
-    raise RuntimeError("Cannot arm while a requested Cash Out is queued.")
-   if self.tx_outcome_uncertain:
-    raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
+    message="Cannot arm while a requested Cash Out is queued."
+    self.last_arm_error=message;self.arm_preflight_stage="BLOCKED"
+    raise RuntimeError(message)
+   if self.armed:
+    if not force_start:
+     self.arm_preflight_stage="ALREADY_ARMED"
+     return
+    # Upgrade the current loop; never create a second worker or interrupt work.
+    upgraded=not self.force_start_allocation
+    self.force_start_allocation=True
+    self.arm_preflight_stage="NORMAL_OVERRIDE"
+    self.last_arm_success_at=attempted_at
+    entry_pct=self.current_entry_pct()
+    if upgraded:
+     self.log("NORMAL OVERRIDE ENABLED · persistent "+str(entry_pct)+
+      "% quote-asset allocation · one position at a time · in-flight work unchanged.","good")
+    else:
+     self.log("NORMAL OVERRIDE ALREADY ACTIVE · "+str(entry_pct)+"% persistent allocation.","info")
+    return
+   if self.busy:
+    message="Cannot arm while a quote, route scan or transaction is in progress ("+str(self.busy_reason or "busy")+")."
+    self.last_arm_error=message;self.arm_preflight_stage="BLOCKED"
+    raise RuntimeError(message)
    self.busy=True;self.busy_reason="ARM_PREFLIGHT"
+   self.arm_preflight_stage="ROUTER / CHAIN / RESERVE PREFLIGHT"
   try:
    self.preflight(force_start=bool(force_start))
-  except Exception:
+  except Exception as exc:
+   message=(str(exc) or type(exc).__name__)[:240]
    with self.lock:
     self.busy=False;self.busy_reason=None
+    self.last_arm_error=message
+    self.arm_preflight_stage="FAILED"
+   self.log(("FORCE START" if force_start else "AUTOPILOT")+" PREFLIGHT REJECTED · "+message,"bad")
    raise
   with self.lock:
    self.force_start_allocation=bool(force_start)
    self.armed=True;self.stop_event.clear()
    self.busy=False;self.busy_reason=None
+   self.arm_preflight_stage="ARMED"
   entry_pct=self.current_entry_pct()
-  self.log(("FORCE START" if force_start else "AUTOPILOT ARMED")+" · persistent "+str(entry_pct)+
-   "% quote-asset entry allocation · mode "+self.market_regime.get("mode","CALIBRATING")+
-   " · autopilot continues until Stop · native PLS multi-DEX routes; 250,000 PLS reserve protected.","good")
-  self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
+  self.log(("FORCE START · NORMAL OVERRIDE" if force_start else "AUTOPILOT ARMED")+" · persistent "+str(entry_pct)+
+   "% quote-asset entry allocation · learner "+self.market_regime.get("mode","CALIBRATING")+
+   " · normal 5s cadence · no candidate required to arm · 250,000 PLS reserve protected.","good")
+  worker=threading.Thread(target=self.loop,daemon=True)
+  with self.lock:self.thread=worker
+  try:
+   worker.start()
+  except Exception as exc:
+   message=("Autopilot worker could not start: "+str(exc))[:240]
+   with self.lock:
+    self.armed=False;self.force_start_allocation=False
+    self.busy=False;self.busy_reason=None
+    self.arm_preflight_stage="FAILED";self.last_arm_error=message
+   self.log(message,"bad")
+   raise
+  with self.lock:
+   self.last_arm_success_at=time.time()
+   self.last_arm_error=None
+   self.arm_preflight_stage="RUNNING"
  def stop(self):
   with self.lock:
    self.armed=False;self.force_start_allocation=False;self.stop_event.set()
   self.log("Autopilot stopped. Any already-broadcast transaction cannot be recalled.","warn")
  def current_poll_seconds(self):
+  # Force Start is an explicit NORMAL operating profile, even when the
+  # six-hour learner currently labels the market LOW_VOLUME.
+  if getattr(self,"force_start_allocation",False):
+   return POLL_SECONDS
   positions=self.open_positions()
   if any(str(p.get("entry_regime","")).upper()=="LOW_VOLUME" for p in positions):
    return LOW_VOLUME_POLL_SECONDS
@@ -2256,8 +2311,13 @@ class Engine:
   if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
   entry_trigger="DIP_ABSORPTION" if m.get("dipRecovery") else "AUTOPILOT"
+  learner_mode=str(self.market_regime.get("mode","NORMAL"))
+  audit_market=dict(m)
+  audit_market["regimeLearnerMode"]=learner_mode
+  audit_market["entryProfile"]="NORMAL_OVERRIDE_90" if getattr(self,"force_start_allocation",False) else "ADAPTIVE"
+  effective_entry_regime="NORMAL" if getattr(self,"force_start_allocation",False) else learner_mode
   position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
-   **build_entry_audit(m,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,entry_trigger,entry_autopilot_armed),
+   **build_entry_audit(audit_market,effective_entry_regime,pct,inventory_before_entry,entry_trigger,entry_autopilot_armed),
    "amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
@@ -3272,6 +3332,11 @@ class Engine:
     "walletUsdPrices":dict(self.wallet_usd_prices),
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"forceStartAllocation":bool(self.armed and self.force_start_allocation),
+    "effectiveMode":"NORMAL_OVERRIDE" if self.armed and self.force_start_allocation else str(self.market_regime.get("mode","CALIBRATING")),
+    "lastArmError":getattr(self,"last_arm_error",None),
+    "lastArmAttemptAt":getattr(self,"last_arm_attempt_at",0),
+    "lastArmSuccessAt":getattr(self,"last_arm_success_at",0),
+    "armPreflightStage":getattr(self,"arm_preflight_stage","IDLE"),
     "autoBusy":self.busy,"busyReason":self.busy_reason,
     "positionAutoExitActive":bool(self.armed and self.position),
     "positionReadOnlyValuation":bool(self.position and not self.armed and not self.stop_loss_enabled),

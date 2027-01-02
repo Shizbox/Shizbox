@@ -168,7 +168,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
 
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.11.0")
+        self.assertEqual(AGENT_VERSION, "2.12.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
@@ -461,6 +461,70 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.position = {"target": "PCOCK", "entry_regime": "LOW_VOLUME"}
         engine.market_regime = {"mode": "NORMAL"}
         self.assertEqual(Engine.current_poll_seconds(engine), 3)
+
+    def test_force_start_uses_normal_cadence_even_with_low_volume_learner_and_lot(self):
+        engine = Engine.__new__(Engine)
+        engine.position = {"target": "PNS", "entry_regime": "LOW_VOLUME"}
+        engine.positions = [engine.position]
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.force_start_allocation = True
+        self.assertEqual(Engine.current_poll_seconds(engine), 5)
+
+    def test_force_start_upgrades_existing_armed_session_without_second_loop(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.armed = True
+        engine.force_start_allocation = False
+        engine.busy = True
+        engine.busy_reason = "AUTOPILOT_CYCLE"
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.pending_tx_hash = None
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.entry_pct = 90
+        engine.max_deployment_pct = 90
+        engine.last_arm_error = None
+        engine.last_arm_attempt_at = 0
+        engine.last_arm_success_at = 0
+        engine.arm_preflight_stage = "RUNNING"
+        original_thread = object()
+        engine.thread = original_thread
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine.arm(engine, force_start=True)
+
+        self.assertTrue(engine.armed)
+        self.assertTrue(engine.force_start_allocation)
+        self.assertEqual(Engine.current_entry_pct(engine), 90)
+        self.assertEqual(Engine.max_open_positions(engine), 1)
+        self.assertIs(engine.thread, original_thread)
+        self.assertEqual(engine.arm_preflight_stage, "NORMAL_OVERRIDE")
+        self.assertIsNone(engine.last_arm_error)
+
+    def test_force_start_preflight_error_is_retained_for_dashboard_diagnostics(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.armed = False
+        engine.force_start_allocation = False
+        engine.busy = False
+        engine.busy_reason = None
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.pending_tx_hash = None
+        engine.last_arm_error = None
+        engine.last_arm_attempt_at = 0
+        engine.last_arm_success_at = 0
+        engine.arm_preflight_stage = "IDLE"
+        engine.preflight = lambda force_start=False: (_ for _ in ()).throw(RuntimeError("router preflight failed"))
+        engine.log = lambda *_args, **_kwargs: None
+
+        with self.assertRaisesRegex(RuntimeError, "router preflight failed"):
+            Engine.arm(engine, force_start=True)
+
+        self.assertFalse(engine.armed)
+        self.assertEqual(engine.last_arm_error, "router preflight failed")
+        self.assertEqual(engine.arm_preflight_stage, "FAILED")
+        self.assertFalse(engine.busy)
 
     def test_fast_operating_intervals_are_explicit(self):
         self.assertEqual(POLL_SECONDS, 5)
