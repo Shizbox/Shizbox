@@ -4105,7 +4105,7 @@ function renderAlienCockpit(){
  setText("alienValuationState",marks.priceStatus==="FRESH"?"LIVE USD MARKS":marks.priceStatus==="STALE"?"STALE PRICE MARKS":"PARTIAL / UNPRICED");
  setText("alienPlsBalance",state.plsBalance===null?"—":fmtQty(state.plsBalance,2)+" PLS");setText("alienWplsBalance",fmtQty(state.balances.WPLS||0,2)+" WPLS");setText("alienSpendable",fmtQty(state.availableQuoteBalance||0,2)+" WPLS");
  setText("alienReserveState",fmtQty(state.gasReserve,0)+" PLS");const reserve=$("alienReserveFill");if(reserve)reserve.style.width=(state.plsBalance&&state.gasReserve?Math.min(100,state.gasReserve/state.plsBalance*100):0)+"%";
- setText("alienChain",state.chainId===null?"—":String(state.chainId));setText("alienAddress",state.address?shortAddr(state.address):"CONNECTING");
+ setText("alienChain",state.chainId===null?"—":String(state.chainId));setText("alienAddress",state.address?short(state.address):"CONNECTING");
  setText("alienLiberty",state.libertyRouterVerified?"VERIFIED":"OFFLINE");setText("alienPulseX",(state.pulsexV1Verified?"V1 ":"")+(state.pulsexV2Verified?"V2":"")||"UNVERIFIED");setText("alienUmbra",state.umbraVerified?"CODE VERIFIED":"UNVERIFIED");
  const rpc=state.rpcTelemetry&&Array.isArray(state.rpcTelemetry.providers)?state.rpcTelemetry.providers:[];setText("alienRpc",rpc.length?rpc.filter(x=>x&&x.ok).length+"/"+rpc.length+" RPC":state.localMode?"FEED LIVE":"OFFLINE");
  const regime=String((state.marketRegime||{}).mode||"CALIBRATING"),forced=state.autoArmed&&state.forceStartAllocation;
@@ -4121,14 +4121,14 @@ function renderAlienCockpit(){
  setText("alienRoute",p&&p.route&&p.route.tokens?p.route.tokens.join(" → "):m?m.routeName||"ROUTE CANDIDATE":"NO ROUTE");setText("alienTarget",p?p.target:m?m.target:"—");
  setText("alienVolume",m?fmtMoney(m.volume5m,0):"—");setText("alienPressure",m?Math.round(Number(m.pressure||0)*100)+"%":"—");
  const armed=state.autoArmed,blocks=alienArmBlockers(),start=$("alienStart");
- setText("alienEngineState",forced?"NORMAL OVERRIDE ARMED · 90%":armed?"AUTOPILOT ARMED · "+reg:state.autoBusy?"SIGNER BUSY · "+String(state.busyReason||"WORK"):"AUTO OFF");
+ setText("alienEngineState",forced?"NORMAL OVERRIDE ARMED · 90%":armed?"AUTOPILOT ARMED · "+regime:state.autoBusy?"SIGNER BUSY · "+String(state.busyReason||"WORK"):"AUTO OFF");
  const led=$("alienLed");if(led)led.className=state.lastArmError||state.lastError?"bad":armed?"live":"";
  setText("alienAutoState",forced?"RUNNING · NORMAL 90%":armed?"RUNNING · "+reg:"STOPPED");
  if(start){start.disabled=state.armRequestActive||forced||blocks.length>0;start.innerHTML=forced?"NORMAL OVERRIDE ACTIVE <b>90%</b><small>ARMED · ONE POSITION · 5S CYCLE":armed?"UPGRADE TO NORMAL MODE <b>90%</b><small>KEEP CURRENT LOOP · NEXT ENTRY OVERRIDE":"FORCE START NORMAL MODE <b>90%</b><small>ARM · CONTINUOUS ROTATION · ONE POSITION";start.title=blocks.join(" · ")||"Start or upgrade to persistent NORMAL 90% override. No market candidate required to arm.";}
  const stop=$("alienStop"),cash=$("alienCashout");if(stop)stop.disabled=!armed;if(cash)cash.disabled=!state.localMode||!p||state.positionBalanceMismatch||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash;
  const diag=$("alienArmDiag"),message=state.armRequestActive?"PREFLIGHT IN PROGRESS · verifying signer, chain, router, reserve and saved positions…":forced?"NORMAL OVERRIDE CONFIRMED · 90% per eligible entry · one position · normal five-second cadence.":armed?"ADAPTIVE AUTOPILOT ARMED · press NORMAL 90% to upgrade the current loop.":state.lastArmError?"LAST ARM FAILED · "+state.lastArmError:blocks.length?"START INTERLOCK · "+blocks.join(" · "):"READY TO ARM · candidate-free start. Each buy still requires a verified route and after-cost edge.";
  if(diag){diag.textContent=message;diag.classList.toggle("error",!!state.lastArmError||blocks.length>0);}
- setText("alienFooterState",forced?"NORMAL OVERRIDE · 90% · AUTO ROTATING":armed?"AUTOPILOT · "+reg:"LOCAL SIGNER · "+(state.localMode?"ONLINE":"OFFLINE"));
+ setText("alienFooterState",forced?"NORMAL OVERRIDE · 90% · AUTO ROTATING":armed?"AUTOPILOT · "+regime:"LOCAL SIGNER · "+(state.localMode?"ONLINE":"OFFLINE"));
  const err=state.lastArmError||state.cashoutError||state.lastError||state.valuationError;setText("alienFooterMessage",err?String(err).slice(0,160):state.marketScanActive?"ROUTE SCAN ACTIVE":"SAFETY INTERLOCKS LIVE · NO ENTRY WITHOUT VERIFIED AFTER-COST EDGE");
  const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));setText("alienTpValue",targetPctText(target));
  const tune=state.localMode&&!!state.address&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;const less=$("alienTpMinus"),more=$("alienTpPlus");if(less)less.disabled=!tune||target<=TP_MIN_BPS;if(more)more.disabled=!tune||target>=TP_MAX_BPS;
