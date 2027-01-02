@@ -2127,9 +2127,10 @@ class Engine:
      with self.lock:
       live=self.open_positions()
       key=position.get("entry_tx") or position.get("target")
-      if not any((p.get("entry_tx") or p.get("target"))==key for p in live):continue
-      self.position=next(p for p in live if (p.get("entry_tx") or p.get("target"))==key)
-     self.manage_exit()
+      tracked=next((p for p in live if (p.get("entry_tx") or p.get("target"))==key),None)
+     if tracked is None:continue
+     # The exit cursor is a local argument; do not change the dashboard/Cash Out selection.
+     self.manage_exit(position=tracked)
      if self.cashout_requested:return
     with self.lock:
      remaining=self.open_positions()
@@ -2660,8 +2661,10 @@ class Engine:
     "% · "+adaptive_reason[:90]+" · "+state_msg,
     "good" if eligible else "info")
   return net_after_exit_gas,threshold
- def manage_exit(self,emergency_stop=False):
-  p=self.position;target=p["target"];amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
+ def manage_exit(self,emergency_stop=False,position=None):
+  p=position or self.position
+  if not p:return
+  target=p["target"];amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
   quote_asset=p.get("quote_asset","PCOCK")
   if not self.armed and not emergency_stop:return
   if self.balance(target)<amount:raise RuntimeError("Tracked target balance is below the saved position.")
