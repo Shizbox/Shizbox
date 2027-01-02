@@ -2022,6 +2022,9 @@ class Engine:
   self.positions=dedup
   return list(dedup)
  def max_open_positions(self):
+  if getattr(self,"force_start_allocation",False):
+   # Force Start is a continuous rinse/repeat cycle: one full-size 90% entry at a time.
+   return 1
   mode=getattr(self,"market_regime",{}).get("mode","CALIBRATING")
   return LOW_VOLUME_MAX_OPEN_POSITIONS if str(mode).upper()=="LOW_VOLUME" else 1
  def add_tracked_position(self,position):
