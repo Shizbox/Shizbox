@@ -608,6 +608,43 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(other["hold_recovery_mode"])
         self.assertNotIn("last_exit_status", selected)
 
+    def test_adaptive_exit_cache_keeps_separate_five_second_rows_per_asset(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        pns = {"target": "PNS", "quote_asset": "WPLS", "opened_at": time.time() - 180,
+               "entry_regime": "LOW_VOLUME", "entry_tx": "0xpns"}
+        dex = {"target": "DEX", "quote_asset": "WPLS", "opened_at": time.time() - 30,
+               "entry_regime": "NORMAL", "entry_tx": "0xdex"}
+        engine.position = dex
+        engine.positions = [pns, dex]
+        engine.take_profit_bps = TP_BPS
+        engine.active_take_profit_bps = TP_BPS
+        engine.adaptive_target_reason = ""
+        engine.time_taper_status = {}
+        engine.min_liquidity_usd = Decimal("1000")
+        engine.adaptive_market_cache = {
+            "by_target": {
+                "PNS": {"target": "PNS", "at": time.time(), "base_bps": LOW_VOLUME_TARGET_STRONG_BPS,
+                       "market_reason": "PNS cached signal"}
+            }
+        }
+        dex_row = {
+            "pairAddress": "0xdex-pool", "liquidity": Decimal("5000"),
+            "priceUsd": "1", "turnover": Decimal("0.5"), "r1": 1.0, "r5": 2.0,
+            "r15": 3.0, "acceleration": 0.1, "pressure": Decimal("0.8"),
+            "volume5m": Decimal("100"), "txns": 10
+        }
+        engine.route_for_position = lambda position: {"pairs": ["0xdex-pool" if position["target"] == "DEX" else "0xpns-pool"]}
+        engine.pair_rows = lambda target: [dex_row] if target == "DEX" else self.fail("PNS cache should avoid a market read")
+
+        Engine.adaptive_exit_target(engine, "PNS", position=pns)
+        Engine.adaptive_exit_target(engine, "DEX", position=dex)
+        self.assertIn("PNS", engine.adaptive_market_cache["by_target"])
+        self.assertIn("DEX", engine.adaptive_market_cache["by_target"])
+        pns_cached_base = engine.adaptive_market_cache["by_target"]["PNS"]["base_bps"]
+        Engine.adaptive_exit_target(engine, "PNS", position=pns)
+        self.assertEqual(engine.adaptive_market_cache["by_target"]["PNS"]["base_bps"], pns_cached_base)
+
     def test_adaptive_exit_timing_uses_supplied_nonselected_lot(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
