@@ -350,7 +350,7 @@ jobs:
           assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
           assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
           assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
-          assert h.AGENT_VERSION == "2.11.0"
+          assert h.AGENT_VERSION == "2.12.0"
           assert callable(getattr(h.Engine, "open_positions", None))
           assert callable(getattr(h.Engine, "add_tracked_position", None))
           assert callable(getattr(h.Engine, "remove_tracked_position", None))
