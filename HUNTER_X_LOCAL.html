@@ -1534,7 +1534,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
     </div>
     <div class="tranche-strip" aria-label="Five sequential low-volume tickets">
      <span id="trancheOne" class="tranche active">01</span><span id="trancheTwo" class="tranche">02</span><span id="trancheThree" class="tranche">03</span><span id="trancheFour" class="tranche">04</span><span id="trancheFive" class="tranche">05</span>
-     <small>ONE POSITION AT A TIME · 18% LOW-VOLUME TICKETS · 90% AGGREGATE DEPLOYMENT CEILING</small>
+     <small>FORCE START · 90% PER ENTRY · ONE ACTIVE POSITION · AUTO-ROTATE AFTER EXIT</small>
     </div>
     <div class="trade-actions">
      <button class="btn cash" id="cashOutBtn" disabled>Cash out position</button>
@@ -2457,8 +2457,8 @@ function renderAutoPanel(){
  const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.11.0 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
- setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× FAST ROTATION":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
- setText("regimeReason",String(reg.reason||"Learning live market conditions.")+" · "+Number(reg.sampleCount||0)+" samples");
+ setText("regimeMode",state.forceStartAllocation?"FORCE START · 90% CYCLE":mode==="LOW_VOLUME"?"LOW VOLUME · 5× FAST ROTATION":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
+ setText("regimeReason",(state.forceStartAllocation?"90% configured entry · one tracked position at a time · continues after confirmed exit. ":String(reg.reason||"Learning live market conditions.")+" · ")+Number(reg.sampleCount||0)+" samples");
  setText("regimeConfidence",Number(reg.confidence||0).toFixed(0)+"%");
  const lowEntry=Number(reg.lowVolumeEntryPct||18),ticket=Number(state.lowVolumeTicket||reg.lowVolumeTicket||1);
  setText("regimeTicket",state.forceStartAllocation?"90% FORCE":mode==="LOW_VOLUME"?lowEntry+"%":mode==="NORMAL"?state.currentEntryPct+"%":state.currentEntryPct+"%");
