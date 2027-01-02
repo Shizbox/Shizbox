@@ -344,7 +344,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
 
-    def test_normal_entry_uses_up_to_ninety_percent_but_low_volume_uses_sequential_micro_ticket(self):
+    def test_normal_entry_uses_up_to_ninety_percent_but_low_volume_uses_30pct_fast_ticket(self):
         engine = Engine.__new__(Engine)
         engine.entry_pct = 90
         engine.max_deployment_pct = 90
@@ -352,12 +352,23 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(Engine.current_entry_pct(engine), 90)
 
         engine.market_regime = {"mode": "LOW_VOLUME"}
-        self.assertEqual(Engine.current_entry_pct(engine), 18)
+        self.assertEqual(Engine.current_entry_pct(engine), 30)
 
         engine.max_deployment_pct = 10
         self.assertEqual(Engine.current_entry_pct(engine), 10)
         engine.market_regime = {"mode": "CALIBRATING"}
         self.assertEqual(Engine.current_entry_pct(engine), 0)
+
+    def test_low_volume_poll_interval_is_three_seconds_and_normal_remains_fifteen(self):
+        engine = Engine.__new__(Engine)
+        engine.position = None
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        self.assertEqual(Engine.current_poll_seconds(engine), 3)
+        engine.market_regime = {"mode": "NORMAL"}
+        self.assertEqual(Engine.current_poll_seconds(engine), 15)
+        engine.position = {"entry_regime": "LOW_VOLUME"}
+        engine.market_regime = {"mode": "NORMAL"}
+        self.assertEqual(Engine.current_poll_seconds(engine), 3)
 
     def test_position_balance_snapshot_ignores_position_closed_during_rpc_read(self):
         engine = bare_engine()
