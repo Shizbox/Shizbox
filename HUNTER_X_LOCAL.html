@@ -1998,7 +1998,7 @@ function renderPortfolioOrbitDeck(){
     const quote=String(p.quoteAsset||"WPLS");let cost="entry cost —";
     try{cost="entry "+fmtQty(Number(formatUnits(BigInt(p.costRaw||"0"),state.tokenMeta[quote]??18)),3)+" "+quote;}catch(_){}
     const opened=Number(p.openedAt||0),age=opened?formatDuration(Math.max(0,Math.floor((Date.now()-opened)/1000))):"age n/a";
-    detail.textContent=cost+" · held "+age;
+    detail.textContent=(p.lastExitError?"EXIT CHECK FAILED · "+String(p.lastExitError).slice(0,70):cost+" · held "+age);
     slot.setAttribute("aria-label",p.target+" tracked position, "+cost+", held "+age);
    }else if(i<cap){
     detail.textContent="Awaiting a verified, after-cost entry signal";
@@ -2503,7 +2503,7 @@ function applyAgentStatus(data){
   flatRoundtripLossBps:data.position.flat_roundtrip_loss_bps??null,
   peakNetQuoteRaw:data.position.peak_net_quote_raw??null,peakNetQuoteAt:data.position.peak_net_quote_at??null,
   openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
-  state.positions=Array.isArray(data.positions)?data.positions.map(p=>({target:p.target,quoteAsset:p.quote_asset||"WPLS",entryTx:p.entry_tx||null,entryRegime:p.entry_regime||"UNKNOWN",amountRaw:String(p.amount_raw||"0"),costRaw:String(p.cost_raw||"0"),openedAt:Number(p.opened_at||0)*1000})):state.position?[state.position]:[];
+  state.positions=Array.isArray(data.positions)?data.positions.map(p=>({target:p.target,quoteAsset:p.quote_asset||"WPLS",entryTx:p.entry_tx||null,entryRegime:p.entry_regime||"UNKNOWN",amountRaw:String(p.amount_raw||"0"),costRaw:String(p.cost_raw||"0"),openedAt:Number(p.opened_at||0)*1000,lastExitError:p.last_exit_error||null,lastExitStatus:p.last_exit_status||null})):state.position?[state.position]:[];
   state.openPositionCount=Number(data.openPositionCount??state.positions.length);state.maxOpenPositions=Number(data.maxOpenPositions??1);
   state.normalPollSeconds=Number(data.normalPollSeconds??5);state.normalMarketScanIntervalSeconds=Number(data.normalMarketScanIntervalSeconds??5);
   state.lowVolumePollSeconds=Number(data.lowVolumePollSeconds??3);state.positionExitRefreshSeconds=Number(data.positionExitRefreshSeconds??3);
