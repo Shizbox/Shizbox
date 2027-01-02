@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.6.0 · NEXUS Cockpit</title>
+<title>HUNTER X 2.7.0 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -1125,7 +1125,7 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10225,TP_STEP_BPS=1,TP_MIN_BPS=10038,TP_MAX_BPS=11125;
-const HUNTER_X_BUILD_VERSION="2.6.0";
+const HUNTER_X_BUILD_VERSION="2.7.0";
 const STOP_LOSS_MIN_BPS=100,STOP_LOSS_MAX_BPS=1000,STOP_LOSS_STEP_BPS=100;
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
@@ -1143,7 +1143,7 @@ const state={
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
  routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
  busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
- position:null,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
+ position:null,positions:[],openPositionCount:0,maxOpenPositions:1,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
  marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,marketRegime:null,currentEntryPct:90,lowVolumeRoundTrips:0,lowVolumeTicket:1,
@@ -1383,13 +1383,18 @@ function renderCockpitControls(){
  const quoteAsset=selected?QUOTE_ASSET_FOR_TARGET(selected):"WPLS";
  const marketPass=!!candidate&&!!candidate.autoEligible;
  const assetEnabled=!selected||state.enabledAssets[selected]!==false;
+ const positionLimit=Math.max(1,Number(state.maxOpenPositions||1));
+ const activePositions=Number(state.openPositionCount??(state.position?1:0));
+ const selectedAlreadyTracked=(state.positions||[]).some(p=>p.target===selected);
+ const portfolioCanAdd=activePositions<positionLimit&&!selectedAlreadyTracked;
  const gates=state.agentVersion===HUNTER_X_BUILD_VERSION&&!!selected&&assetEnabled&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
-  Number(state.plsBalance)>=state.gasReserve&&Number(state.availableQuoteBalance)>0&&!state.position&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
+  Number(state.plsBalance)>=state.gasReserve&&Number(state.availableQuoteBalance)>0&&portfolioCanAdd&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
  if(locked)hint="EXECUTION LOCKED · unresolved transaction "+String(state.pendingTxHash||"").slice(0,18)+"… must be reconciled before any new order.";
  else if(state.positionBalanceMismatch)hint="POSITION ACCOUNTING LOCK · reconcile the confirmed partial sale before a new entry or exit.";
- else if(state.position)hint="ONE POSITION ACTIVE · "+state.position.target+" is already tracked. Cash it out or let its exit complete first.";
+ else if(state.position&&!portfolioCanAdd)hint="PORTFOLIO CAP "+activePositions+"\/"+positionLimit+" · "+(selectedAlreadyTracked?selected+" is already tracked. Choose another asset.":"Wait for a tracked lot to close before adding another.");
+ else if(state.position)hint="PORTFOLIO ACTIVE "+activePositions+"\/"+positionLimit+" · each open asset is monitored separately; one signer serializes transactions.";
  else if(state.autoBusy&&!state.position&&!state.pendingTxHash&&!state.txOutcomeUncertain)hint="MARKET ROUTE SCAN IN PROGRESS · Force Buy and autopilot will unlock when the signer finishes checking pools and Quoter routes.";
  else if(state.autoBusy)hint="SIGNER BUSY · a quote or transaction must finish before a manual entry.";
  else if(!state.localMode)hint="LOCAL SIGNER OFFLINE · start the local agent before placing an order.";
@@ -1844,7 +1849,7 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.6.0 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.7.0 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× FAST ROTATION":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -1864,7 +1869,7 @@ function renderAutoPanel(){
  const cashOut=$("cashOutBtn");
  const cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"].includes(state.busyReason);
  if(cashOut){cashOut.disabled=!backendVersionOk||!state.localMode||!state.position||state.positionBalanceMismatch||(state.autoBusy&&!cashoutQueueAllowed)||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve;
-  cashOut.textContent=state.cashoutRequested?"Cash Out queued…":state.cashoutStatus==="RUNNING"?"Cash Out in progress…":"Cash out position";}
+  cashOut.textContent=state.cashoutRequested?"Cash Out queued…":state.cashoutStatus==="RUNNING"?"Cash Out in progress…":"Cash out active lot · "+Number(state.openPositionCount||1)+"\/"+Number(state.maxOpenPositions||1);}
  const canSaveProfile=state.localMode&&!!state.address&&!state.autoArmed&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;
  const saveProfileButton=$("saveStrategyBtn"),resetProfileButton=$("resetStrategyBtn");
  if(saveProfileButton)saveProfileButton.disabled=!canSaveProfile;if(resetProfileButton)resetProfileButton.disabled=!canSaveProfile;
@@ -2424,7 +2429,9 @@ function applyAgentStatus(data){
   flatRoundtripLossBps:data.position.flat_roundtrip_loss_bps??null,
   peakNetQuoteRaw:data.position.peak_net_quote_raw??null,peakNetQuoteAt:data.position.peak_net_quote_at??null,
   openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
- state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
+  state.positions=Array.isArray(data.positions)?data.positions.map(p=>({target:p.target,quoteAsset:p.quote_asset||"WPLS",entryTx:p.entry_tx||null,entryRegime:p.entry_regime||"UNKNOWN",amountRaw:String(p.amount_raw||"0"),costRaw:String(p.cost_raw||"0"),openedAt:Number(p.opened_at||0)*1000})):state.position?[state.position]:[];
+  state.openPositionCount=Number(data.openPositionCount??state.positions.length);state.maxOpenPositions=Number(data.maxOpenPositions??1);
+  state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
  state.agentStartedAt=state.startedAt;state.updatedAt=Number(data.updatedAt||0)*1000;
@@ -2636,14 +2643,15 @@ async function forceBuySelected(){
  if(target&&state.enabledAssets[target]===false){setText("walletError",target+" is globally OFF · turn it ON before using Force Buy.");return;}
  if(!target){setText("walletError","Choose an asset tile first. Autopilot does not need a manual asset selection.");return;}
  if(!state.localMode||!state.address){setText("walletError","Local signer is not connected.");return;}
- if(state.position){setText("walletError","A tracked position is already open. Cash it out or let its exit complete first.");return;}
+ const maxLots=Math.max(1,Number(state.maxOpenPositions||1)),openLots=Number(state.openPositionCount??(state.position?1:0));
+  if(openLots>=maxLots||(state.positions||[]).some(p=>p.target===target)){setText("walletError","Portfolio limit reached or "+target+" is already tracked. Choose another eligible asset or wait for a lot to close.");return;}
  if(state.txOutcomeUncertain||state.pendingTxHash){setText("walletError","Force Buy is locked until the pending transaction is reconciled.");return;}
  if(state.autoBusy){setText("walletError","The signer is busy. Wait for its current quote or transaction to finish.");return;}
  const candidate=bestRouteCandidate(target),quoteAsset=QUOTE_ASSET_FOR_TARGET(target);
  if(!candidate){setText("walletError",target+" has no fresh signer-verified "+quoteAsset+" route that is auto-eligible in the current regime.");return;}
  const pct=Number(state.currentEntryPct||90),available=Number(state.availableQuoteBalance||0);
  if(!(available>0)){setText("walletError","No PLS/WPLS trading inventory is available above the protected gas reserve.");return;}
- const message="FORCE BUY "+target+" NOW?\n\nThe local signer will use "+pct+"% of available "+quoteAsset+" (current market regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+"). Route: "+candidate.routeName+". It will verify every pool, quote the reverse route, estimate entry/exit approvals and swap gas in "+quoteAsset+", preserve the 250,000 PLS gas reserve, and re-quote immediately before signing.\n\nOnly one tracked position can be open. Force Buy bypasses relative ranking only; it does not bypass safety or profitability gates. A loss is possible. Continue?";
+ const message="FORCE BUY "+target+" NOW?\n\nThe local signer will use "+pct+"% of available "+quoteAsset+" (current market regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+"). Route: "+candidate.routeName+". It will verify every pool, quote the reverse route, estimate entry/exit approvals and swap gas in "+quoteAsset+", preserve the 250,000 PLS gas reserve, and re-quote immediately before signing.\n\nLOW_VOLUME permits up to 3 distinct tracked assets; NORMAL permits 1. The active lot is independently cash-outable, and the local signer serializes transactions. Force Buy bypasses relative ranking only; it does not bypass safety or profitability gates. A loss is possible. Continue?";
  if(!window.confirm(message))return;
  const button=$("forceBuyBtn");if(button)button.disabled=true;
  setText("forceBuyHint","FORCE BUY REQUESTED · local signer is rechecking entry, reverse route and gas estimates.");
@@ -2781,7 +2789,8 @@ function renderAutomationPlan(){
  setText("strategyStatus",winner?"LEADER · "+winner.m.target:profile);
  const lines=[];
  if(state.position){
-  const p=state.position,x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
+   const p=state.position,x=state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null;
+   lines.push("PORTFOLIO: "+Number(state.openPositionCount||1)+"/"+Number(state.maxOpenPositions||1)+" active · "+(state.positions||[]).map(row=>row.target).join(", ")+".");
   const qa=p.quoteAsset||"PCOCK",qd=state.tokenMeta[qa]??18,td=state.tokenMeta[p.target]??18;
   const costRaw=BigInt(p.costQuoteRaw||p.costPcockRaw||"0"),qtyRaw=BigInt(p.amountRaw||"0");
   const cost=Number(formatUnits(costRaw,qd)),qty=Number(formatUnits(qtyRaw,td));
@@ -2809,7 +2818,7 @@ function renderAutomationPlan(){
   lines.push("LEADER: "+m.target+" funded with "+qa+" via "+(m.routeName||"verified Liberty V3 route")+".");
   lines.push("5m volume "+fmtMoney(m.volume5m,2)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · score "+winner.score.toFixed(3)+".");
   lines.push("Current market regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" observations.");
-  lines.push("Indicative ticket: "+fmtQty(available*pct/100,4)+" "+qa+" ("+pct+"% of that quote inventory). One position at a time; combined deployment can never exceed the saved 90% aggregate cap.");
+  lines.push("Indicative ticket: "+fmtQty(available*pct/100,4)+" "+qa+" ("+pct+"% of that quote inventory). LOW_VOLUME permits up to 3 distinct open assets; NORMAL permits 1. Every lot is separately tracked and transactions are serialized.");
   lines.push(mode==="LOW_VOLUME"?"LOW-VOLUME FAST CYCLE: sequential 30% tickets, +0.50% to +0.75% targets, taper to +0.38% by 6m, then net-breakeven recovery if underwater. Five completed cycles remain a cadence objective, not a guarantee.":"Normal flow uses the configured entry size and adaptive normal-market profit target.");
  }else{
   lines.push("No entry yet: waiting for a fresh, auto-eligible, canonical Liberty V3 route with adequate liquidity, live activity, positive buy flow, and quote-denominated gas estimates.");
@@ -2819,10 +2828,10 @@ function renderAutomationPlan(){
  const useFastCycle=(p?String(p.entryRegime||p.entry_regime||mode).toUpperCase()==="LOW_VOLUME":mode==="LOW_VOLUME");
  lines.push(useFastCycle
   ?"Exit schedule: LOW_VOLUME 2m base / 3m half-target / 6m +0.38% taper then net breakeven recovery · 30% ticket · 3-second polling."
-  :"Exit schedule: NORMAL 10m base / 15m half-target / 30m +0.38% recovery · 15-second polling.");
+  :"Exit schedule: NORMAL 10m base / 15m half-target / 30m +0.38% recovery · 5-second polling · 3-second valuation refresh.");
  lines.push("Configured profit ceiling +2.25% · optional manual stop-loss OFF by default (1%–10% net) · estimated gas and slippage included.");
  lines.push("Execution safety: 250,000 PLS reserve protected · slippage "+slippagePctText(state.slippageBps)+" · full route Quoter before approval and a fresh quote before signing.");
- lines.push("The 90% cap is aggregate, not per lane. Low-volume trades are sequential, never five simultaneous deployments. More activity does not guarantee profit; no trade is the correct response when net edge or route safety is unverified.");
+ lines.push("The 90% cap is aggregate, not per lane. LOW_VOLUME permits up to 3 distinct assets; each 30% ticket uses the remaining spendable inventory, keeping total deployment below the aggregate ceiling. More activity does not guarantee profit; no trade is the correct response when net edge or route safety is unverified.");
  setText("strategyPreview",lines.join("\n"));
  renderAutoPanel();
 }
@@ -2960,7 +2969,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.6.0 ===",
+  "=== HUNTER X CHAT REPORT v2.7.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
@@ -2988,13 +2997,15 @@ function buildChatReport(s,profile,browserMarkets){
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
   "POSITION_MANAGEMENT="+(p?(s.autoArmed?("AUTO_EXIT_ACTIVE"+(s.stopLossEnabled?" + MANUAL_STOP_LOSS_GUARD":" + STOP_LOSS_OFF")):(s.stopLossEnabled?"MANUAL_STOP_LOSS_GUARD_ACTIVE · AUTO_PROFIT_EXIT_OFF":"STOP_LOSS_OFF · AUTO_PROFIT_EXIT_OFF")):"NO_OPEN_POSITION"),
+   "POSITION_PORTFOLIO open="+num(s.openPositionCount??(s.position?1:0),0)+" max="+num(s.maxOpenPositions??1,0)+" lots="+(Array.isArray(s.positions)?s.positions.map(row=>clean(row.target,8)+"@"+clean(row.entry_tx,18)).join(","):"NOT_REPORTED"),
   "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
    " operative="+(x.target&&!x.manual?percentBps(operativeTargetBps):"n/a")+" mode="+clean(operativeExitMode,14)+
    " maxHold="+num(s.maxHoldSeconds,0)+"s timerStage="+clean(x.time_taper_stage,24)+
    " timerTarget="+percentBps(x.time_taper_target_bps??x.active_take_profit_bps)+
    " holdSec="+clean(x.hold_seconds,10)+" reason="+clean(s.adaptiveTargetReason,130),
   "STOP_LOSS enabled="+(s.stopLossEnabled===true)+" threshold=-"+num((s.stopLossBps??100)/100,2)+"% net-of-gas manualOnly=true AUTO-independent=true triggered="+!!x.stop_loss_triggered+" guard="+!!s.stopLossGuardActive,
-  "EXIT_SCHEDULE="+(p?(String(entryRegime).toUpperCase()==="LOW_VOLUME"
+   "EXECUTION_CADENCE normalPoll="+num(s.normalPollSeconds,0)+"s normalScan="+num(s.normalMarketScanIntervalSeconds,0)+"s lowPoll="+num(s.lowVolumePollSeconds,0)+"s exitRefresh="+num(s.positionExitRefreshSeconds,0)+"s",
+   "EXIT_SCHEDULE="+(p?(String(entryRegime).toUpperCase()==="LOW_VOLUME"
    ?"LOW_VOLUME 2m base | 2-3m taper | 3-6m taper to +0.38% | 6m breakeven recovery"
    :"NORMAL 10m base | 10-15m taper | 15-30m taper to +0.38% | 30m +0.38% recovery")
    :(String(s.marketRegime&&s.marketRegime.mode||"NORMAL").toUpperCase()==="LOW_VOLUME"
