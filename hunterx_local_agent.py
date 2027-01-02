@@ -63,7 +63,7 @@ LOW_VOLUME_MIN_SAMPLES=20
 LOW_VOLUME_LOW_PERCENTILE=0.20
 LOW_VOLUME_RECOVERY_PERCENTILE=0.40
 LOW_VOLUME_SWITCH_STREAK=3
-LOW_VOLUME_ENTRY_PCT=18
+LOW_VOLUME_ENTRY_PCT=30
 LOW_VOLUME_MIN_VOLUME_USD=Decimal("10")
 LOW_VOLUME_MIN_TXNS=2
 LOW_VOLUME_MIN_BUYS=1
@@ -115,6 +115,7 @@ MIN_LIQ=Decimal("1500")
 MIN_TURNOVER_PCT=Decimal("0.05")
 MIN_SCORE=Decimal("40")
 POLL_SECONDS=15
+LOW_VOLUME_POLL_SECONDS=3
 APP_DIR=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"HunterX"
 KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
 POSITION_PATH=APP_DIR/"position.json"
@@ -2026,6 +2027,10 @@ class Engine:
  def stop(self):
   with self.lock: self.armed=False; self.stop_event.set()
   self.log("Autopilot stopped. Any already-broadcast transaction cannot be recalled.","warn")
+ def current_poll_seconds(self):
+  position=self.position or {}
+  regime=(position.get("entry_regime") if position else None) or self.market_regime.get("mode","NORMAL")
+  return LOW_VOLUME_POLL_SECONDS if str(regime).upper()=="LOW_VOLUME" else POLL_SECONDS
  def loop(self):
   while not self.stop_event.is_set():
    try:
@@ -2042,7 +2047,7 @@ class Engine:
      self.stop_event.wait(3)
      continue
     self.log("Trading paused: "+self.last_error,"warn"); self.stop(); break
-   self.stop_event.wait(POLL_SECONDS)
+   self.stop_event.wait(self.current_poll_seconds())
  def cycle(self):
   with self.lock:
    if self.busy or not self.armed: return
@@ -2054,10 +2059,9 @@ class Engine:
     self.manage_exit()
     # A queued manual Cash Out takes priority over non-essential market refresh work.
     if self.cashout_requested:return
-    # Keep all five quote-aware trade routes fresh while a position is open.
-    try: self.markets()
-    except Exception as exc: self.log("Background market-board refresh skipped · "+str(exc)[:120],"warn")
-   elif time.time()-self.last_trade_at>=POLL_SECONDS: self.enter()
+    # A live position owns the signer. Do not waste this critical exit cycle
+    # scanning unrelated entry routes; adaptive_exit_target reads its own exit market.
+   elif time.time()-self.last_trade_at>=self.current_poll_seconds(): self.enter()
   finally:
    with self.lock:
     self.busy=False;self.busy_reason=None
@@ -3128,7 +3132,8 @@ class Engine:
     "marketRegime":dict(self.market_regime),"regimePairHistoryPools":len(self.regime_pair_history),
     "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
     "currentEntryPct":self.current_entry_pct(),"normalEntryPct":min(self.entry_pct,self.max_deployment_pct),
-    "lowVolumeEntryPct":LOW_VOLUME_ENTRY_PCT,"lowVolumeRoundTrips":self.low_volume_round_trips,
+    "lowVolumeEntryPct":LOW_VOLUME_ENTRY_PCT,"lowVolumePollSeconds":LOW_VOLUME_POLL_SECONDS,
+    "normalPollSeconds":POLL_SECONDS,"lowVolumeRoundTrips":self.low_volume_round_trips,
     "lowVolumeTicket":(self.low_volume_round_trips%5)+1,"aggregateDeploymentCapPct":self.max_deployment_pct,
     "marketHistoryPools":len(self.history),"marketHistorySamples":sum(len(rows) for rows in self.history.values()),
     "marketHistorySavedAt":self.history_saved_at,"marketCandidatesCount":len(self.market_board),
