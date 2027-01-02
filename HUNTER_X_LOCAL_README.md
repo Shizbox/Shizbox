@@ -1,3 +1,30 @@
+# HUNTER X 2.8.0 — OBSIDIAN LIQUID CORE
+
+**Status: 2.8.0 candidate on the existing draft PR #8.** The current branch revision is `2ebcd47729062fcbc49f04de16d3b17bb37610c6`. The latest complete green CI checkpoint before the final optional tab-focus guard was run #741 (all checks including Python lint, 88 tests, JavaScript syntax and ESLint no-undef). The new revision reruns the same suite with the guarded reconnect listener. Do not arm AUTO until that latest CI run is green and the local signer/dashboard both show 2.8.0.
+
+## What changed in 2.8.0
+
+- **Fixed the reported `p is not defined` error.** `renderAutonomyBoard()` referenced an undeclared local `p` when choosing the LOW_VOLUME/NORMAL cycle schedule. It now reads the active tracked position from `state.position`. CI runs ESLint `no-undef` against the extracted dashboard JavaScript so another undefined reference is caught.
+- **Market feed recovery:** browser and signer feed requests are handled per symbol. A failed PCOCK/PNS/DEX/LEND/HEX/WPLS request is recorded by symbol; successful symbols remain available and the failed symbol is retried on the next scan. Dashboard-render exceptions are reported separately from network/feed failures.
+- **Signer retry:** the dashboard retries `127.0.0.1:8765` with exponential backoff from 2 to 30 seconds, prevents overlapping status requests, supports a manual “Retry signer now” button, and retries when the tab becomes visible again. The browser cannot restart a stopped Windows process; when the signer terminal is closed, start the launcher again.
+- **All assets ON once:** settings schema 8 enables PCOCK, PNS, DEX, LEND and HEX on the first migration from any earlier schema. Later schema-8 settings preserve the user's saved choices, so the user can choose the asset universe in the cockpit.
+- **Obsidian Liquid Core:** the cockpit is contained in one continuous black-metal shell with optical-glass panels, polished chrome highlights, neon accents and the existing interactive live market orbit, P/L instrument, portfolio matrix and animated liquid-vial canvas. The vial fluid height, wave motion, glow and bubbles are driven by live liquidity, five-minute volume and buy pressure; reduced-motion preference is respected.
+- The single-module controls retain version gating, market selection, per-asset switches, Force Buy, target adjustment, slippage, active-lot Cash Out, portfolio tracking and the existing signer protections.
+
+## Preserved trading constraints
+
+LOW_VOLUME still allows up to three distinct tracked assets; NORMAL remains one. The 90% aggregate exposure cap, 250,000 PLS reserve, 0.04% slippage, route-quality/friction filters, exact approvals and receipt/balance-delta confirmation remain. AUTO remains OFF after launch; no live trade is sent by a code update. A feed retry or prettier cockpit does not guarantee that an eligible profitable route exists.
+
+## Validation and activation
+
+The latest green complete checkpoint is [PR CI run #741](https://github.com/Shizbox/Shizbox/actions/runs/53265298717): Python compilation, pyflakes, **88 unit tests**, dashboard syntax, ESLint no-undef, optional market-tile DOM test and import/strategy smoke test all passed. A new CI run is triggered by the final tab-focus guard; the launcher should not be used as a live-trading release until the updated PR-head run is green.
+
+Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
+
+PR #8 remains a draft. Start 2.8.0 with AUTO OFF and confirm agent/dashboard version agreement, all five asset switches, live feeds, signer retry, copied report, and portfolio/Cash Out UI before explicitly arming.
+
+---
+
 # HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
 **Status: 2.7.0 draft; GitHub Actions PR run #717 PASSED all checks and all 86 unit tests.** The launcher pins its four runtime files to tested source commit `8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f`; all four runtime-file blob hashes match that exact revision. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
