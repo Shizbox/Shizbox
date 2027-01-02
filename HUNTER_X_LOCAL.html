@@ -941,7 +941,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 @media(prefers-reduced-motion:reduce){.hunter-core-module{transform:none!important;transition:none!important}.nexus-pulse,.liquidity-vials-panel:before{animation:none!important}.btn,.asset-choice,.target-step{transition:none!important}}
  
 /* 2.10.0 · FIXED ALIEN FLIGHT DECK — one viewport, one hull, no pointer drift */
-@media screen and (min-width:1200px) and (min-height:740px){
+@media screen and (min-width:1200px) and (min-height:820px){
  html,body{width:100%;height:100%;min-height:0;overflow:hidden!important;overscroll-behavior:none}
  body{background:radial-gradient(ellipse at 50% 0%,#123d42 0%,transparent 42%),radial-gradient(ellipse at 90% 70%,#202044 0%,transparent 37%),linear-gradient(150deg,#010407,#081218 54%,#020609)}
  .app{width:100vw;height:100dvh;max-width:none;margin:0;padding:0;overflow:hidden}
@@ -1122,7 +1122,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
  .live-metric strong{font-size:9px;line-height:1.1;white-space:nowrap}
  .live-metric small{font-size:4px;max-width:40%;text-align:right;line-height:1.1}
  .flight-control-bay{grid-column:1/-1;grid-row:6;display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:8px;min-height:0;height:100%;overflow:hidden;border-top:1px solid #8cceca47;padding-top:4px}
- .flight-control-left{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:36px 12px 24px 12px 13px 27px 10px 28px 37px 18px;gap:2px;min-width:0;min-height:0;overflow:hidden}
+ .flight-control-left{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:32px 10px 21px 10px 11px 24px 8px 25px 33px 14px;gap:2px;min-width:0;min-height:0;overflow:hidden}
  .flight-control-right{min-width:0;min-height:0;overflow:hidden;border-left:1px solid #8ed5cd3b;padding-left:7px}
  .control-matrix{grid-column:1;grid-row:1;display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;margin:0;padding:0;border:0;background:transparent}
  .target-control{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px;min-width:0;min-height:0;margin:0;padding:2px 4px;border:1px solid #8bcac42f;border-radius:2px;background:linear-gradient(90deg,#14293099,#07111799)}
@@ -3616,10 +3616,10 @@ function buildChatReport(s,profile,browserMarkets){
    Object.entries(c.scoreComponents).map(([k,v])=>clean(k,12)+":"+clean(v,12)).join(","):"n/a";
   return clean(c.target,8)+" "+(c.autoEligible?"ELIGIBLE":"WATCH")+
    " at="+stamp(c.observedAt)+" age="+age(Number(c.observedAt||0)*1000)+" source="+clean(c.observationSource,24)+
-   " signal="+clean(c.signal,10)+" score="+num(Number(c.rankScore)*100,1)+
+   " signal="+clean(c.signal,16)+" score="+num(Number(c.rankScore)*100,1)+
    " venue="+clean(c.dexId,18)+" liq="+dollars(c.liquidity)+" vol5="+dollars(c.volume5m)+
    " tx="+clean(c.buys,6)+"/"+clean(c.sells,6)+
-   " r1/r5/r15="+num(c.r1,2)+"/"+num(c.r5,2)+"/"+num(c.r15,2)+
+   " r1/r5/r15="+num(c.r1,2)+"/"+num(c.r5,2)+"/"+num(c.r15,2)+" r1h="+num(c.r1h,2)+
    " accel="+num(c.acceleration,3)+" pressure="+num(c.pressure,3)+
    " quoteAsset="+clean(c.quoteAsset,8)+" quote="+clean(c.quoteSymbol,8)+":"+clean(c.quoteOut,30)+
    " flatRoundtripLossBps="+clean(c.flatRoundtripLossBps,12)+" max="+clean(c.maxFlatRoundtripLossBps,12)+
@@ -3629,7 +3629,7 @@ function buildChatReport(s,profile,browserMarkets){
  const marketRows=(Array.isArray(browserMarkets)?browserMarkets:[]).slice(0,5).map(m=>
   clean(m.target,8)+" "+clean(m.signal,14)+" venue="+clean(m.dexId,18)+" liq="+dollars(m.liquidity)+
   " vol5="+dollars(m.volume5m)+" tx="+clean(m.buys,8)+"/"+clean(m.sells,8)+
-  " r1/r5/r15="+num(m.r1,2)+"/"+num(m.r5,2)+"/"+num(m.r15,2)+
+  " r1/r5/r15="+num(m.r1,2)+"/"+num(m.r5,2)+"/"+num(m.r15,2)+" r1h="+num(m.r1h,2)+
   " accel="+num(m.acceleration,3)+" pressure="+num(m.pressure,3)+
   " score="+num(Number(m.score)*100,1)+" pool="+clean(m.pool,100));
  const events=(Array.isArray(s.activity)?s.activity:(Array.isArray(s.events)?s.events:[])).slice(0,6).map(e=>
@@ -3666,7 +3666,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.9.0 ===",
+  "=== HUNTER X CHAT REPORT v2.10.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
