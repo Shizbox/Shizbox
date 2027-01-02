@@ -1,6 +1,6 @@
 # HUNTER X 2.5.1 — Manual Stop-Loss + Adjustable 1%–10% Guard
 
-**Status: 2.5.1 engineering patch. The prior CI run #613 validated 2.5.0 only; it does not validate this patch. The new 2.5.1 workflow is required before this launcher is ready to use. No trade or wallet transaction is submitted by this code update. AUTO remains OFF by default.**
+**Status: HUNTER X 2.5.1 engineering release. GitHub Actions pull-request run #633 passed: Python compilation, all 73 unit tests, route-safety and five-cent route selection, dashboard JavaScript syntax, optional market-tile tolerance, and the signer/strategy/reserve smoke test. This validates software only—not live fills or profitability. AUTO remains OFF by default, and the manual stop-loss also defaults OFF. No trade or wallet transaction was submitted by this update.**
 
 ## HUNTER X 2.5.1 · manual stop-loss, persistent controls and migration safety
 
