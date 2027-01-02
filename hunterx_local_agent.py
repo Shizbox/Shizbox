@@ -212,10 +212,10 @@ def calculate_exit_floor(cost_raw,net_quote_raw,opened_at,now,take_profit_bps,re
  except (TypeError,ValueError,OverflowError): hold_seconds=None
  if hold_seconds is not None and hold_seconds>=HOLD_MAX_SECONDS:
   if recovery_mode:
-   return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS",hold_seconds
+   return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_38_AFTER_30M_NET_OF_GAS",hold_seconds
   if net_quote>=cost+gas:
    return cost+gas,"MAX_HOLD_30M_BREAKEVEN_AFTER_GAS",hold_seconds
-  return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS",hold_seconds
+  return cost*RECOVERY_PROFIT_BPS//10000+gas,"RECOVERY_PLUS_0_38_AFTER_30M_NET_OF_GAS",hold_seconds
  return cost*int(take_profit_bps)//10000+gas,"STANDARD_TAKE_PROFIT_NET_OF_ESTIMATED_GAS",hold_seconds
 
 def atomic_write_json(path,value,indent=None,attempts=6):
