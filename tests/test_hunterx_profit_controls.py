@@ -177,7 +177,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         }
         active, reason = Engine.adaptive_exit_target(engine, "PNS")
         self.assertEqual(active, 10168)
-        self.assertEqual(engine.active_take_profit_bps, 10169)
+        self.assertEqual(engine.active_take_profit_bps, 10168)
         self.assertEqual(engine.time_taper_status["stage"], "TAPER_10_TO_15M")
         self.assertIn("active +1.68%", reason)
 
