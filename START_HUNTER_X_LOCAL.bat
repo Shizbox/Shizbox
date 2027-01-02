@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f/requirements_hunterx.txt"
 echo.
 echo ==========================================
 echo       HUNTER X 2.7.0 - NEXUS COCKPIT / DUAL-GENERATION TAX-AWARE CASH OUT
@@ -22,7 +22,7 @@ echo Route competition compares net round-trip output after fees, gas, approvals
 echo Each asset has a persistent global ON/OFF switch; OFF blocks automatic and manual new buys but keeps monitoring and position exits active. Schema-7 upgrade re-enables PCOCK for its active-market lane, while preserving saved PNS and HEX OFF states.
 echo Optional stop-loss is OFF by default. Manually arm it in the cockpit and choose a 1%-10% net-of-gas threshold; when armed it operates independently of AUTO. PulseX tax routes use exact approvals and receiver-output simulation.
 echo A manually armed stop is a trigger, not a guaranteed maximum realized loss; stale/unverified routes are not force-sold.
-echo No token is preselected; autopilot ranks only enabled targets. LOW_VOLUME supports up to three distinct open assets; NORMAL supports one. Every lot keeps separate cost, route, gas and exit accounting; the local signer serializes transactions. Cash Out sells the currently active lot only. The 90% exposure ceiling remains aggregate.
+echo No token is preselected; autopilot ranks only enabled targets. LOW_VOLUME supports up to three distinct open assets; NORMAL supports one. Every lot keeps independent cost, route, gas, recovery, timing, adaptive market cache and exit accounting; the local signer serializes transactions. One lot route failure does not starve others, but any unresolved exit error blocks new entries until a clean check. Cash Out sells only the currently active lot. The 90% exposure ceiling remains aggregate.
 echo Existing target-token balances do not block new tracked entries.
 echo Evidence-rich HUNTER X 2.7.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
