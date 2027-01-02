@@ -461,7 +461,7 @@ jobs:
           assert h.LOW_VOLUME_HISTORY_SECONDS == 21600
           assert h.LOW_VOLUME_PAIR_SAMPLE_SECONDS == 60
           assert h.REGIME_PERSIST_INTERVAL_SECONDS == 30
-          assert h.LOW_VOLUME_ENTRY_PCT == 18
+          assert h.LOW_VOLUME_ENTRY_PCT == 30
           assert h.LOW_VOLUME_TARGET_WEAK_BPS == 10050
           assert h.LOW_VOLUME_TARGET_STRONG_BPS == 10075
           assert h.LOW_VOLUME_TP_TAPER_START_SECONDS == 120
