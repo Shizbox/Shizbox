@@ -1944,7 +1944,7 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.7.0 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.8.0 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× FAST ROTATION":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -2484,10 +2484,10 @@ function drawTradeLedgerGraph(now=0){
  ctx.beginPath();ctx.arc(endX,endY,2.8+pulse*2,0,Math.PI*2);ctx.fillStyle="#f1dfb8";ctx.shadowColor="#d5b579";ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
 }
 function renderWallet(){
- const connected=!!state.address,chainOk=Number(state.chainId)===CHAIN;
+ const connected=!!state.address&&!!state.localMode,chainOk=Number(state.chainId)===CHAIN;
  setText("walletState",connected?(chainOk?"LOCAL SIGNER · PULSECHAIN":"LOCAL SIGNER · WRONG NETWORK"):"LOCAL AGENT OFFLINE");
  setText("traderAddress",connected?state.address:"Wallet address will appear after local signer starts.");
- setText("connectBtn",connected?"Local signer · "+short(state.address):"Retry local signer");
+ setText("connectBtn",connected?"Local signer · "+short(state.address):"Retry signer now");
  const sw=$("switchNetworkBtn");if(sw)sw.style.display=connected&&!chainOk?"inline-block":"none";
  setText("balPcock",state.balances.PCOCK!==undefined?fmtQty(state.balances.PCOCK,3):"—");
  setText("balPns",state.balances.PNS!==undefined?fmtQty(state.balances.PNS,3):"—");
@@ -3155,7 +3155,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.7.0 ===",
+  "=== HUNTER X CHAT REPORT v2.8.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
@@ -3395,7 +3395,7 @@ async function boot(){
  }catch(e){}
  pollMarkets();
  setInterval(pollMarkets,PAIR_POLL_MS);
- setInterval(()=>{if(state.autoArmed||state.autoBusy||state.cashoutRequested)refreshLocalAgent();},PAIR_POLL_MS);
+ setInterval(()=>{if(state.autoArmed||state.autoBusy||state.cashoutRequested)refreshLocalAgent(false);},PAIR_POLL_MS);
  try{
   const chain=await publicRpc("eth_chainId",[]);
   state.lastRpcOk=Number(fromHex(chain))===CHAIN;
