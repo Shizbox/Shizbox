@@ -559,7 +559,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         active_status = {"target": "DEX", "eligible": False}
         engine.exit_status = active_status
 
-        Engine.record_exit_check(engine, "PNS", 1200, 1000, position=other)
+        Engine.record_exit_check(engine, "PNS", 900, 1000, position=other)
 
         self.assertIs(engine.exit_status, active_status)
         self.assertEqual(other["last_exit_status"]["target"], "PNS")
@@ -801,7 +801,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
             measured.append((candidate,amount)) or 8800
         )
         checked = []
-        def record_check(target, quote, cost):
+        def record_check(target, quote, cost, position=None):
             checked.append((target,quote,cost))
             engine.exit_status = {"eligible":False}
         engine.record_exit_check = record_check
