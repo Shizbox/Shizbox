@@ -1,17 +1,17 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/2ebcd47729062fcbc49f04de16d3b17bb37610c6/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/2ebcd47729062fcbc49f04de16d3b17bb37610c6/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/2ebcd47729062fcbc49f04de16d3b17bb37610c6/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/2ebcd47729062fcbc49f04de16d3b17bb37610c6/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 2.9.0 - OBSIDIAN LIQUID CORE / TAX-AWARE CASH OUT
+echo       HUNTER X 2.9.0 - STARSHIP FLIGHT DECK · ONE 3D FLIGHT CONSOLE
 echo ==========================================
 echo.
 echo This installs the HUNTER X 2.9.0 local trading process.
-echo NEXUS cockpit: animated interactive five-node orbital market field plus a 25-minute normalized five-asset Pulse Matrix using local pool history; nodes only stage manual selection.
+echo STARSHIP cockpit: one floating 3D black-metal and transparent-glass flight deck. The live tactical projection, 25-minute five-asset signal matrix, animated neon-liquid vials, portfolio, wallet, route intelligence and controls are integrated into one instrument. No stacked dashboard cards or hidden Advanced drawer.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
 echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges native-PLS routes across PulseX, 9mm and other supported DEX liquidity.
 echo PulseX v1 and v2 exits are challenged separately with generation-specific Router02/Factory/pair checks, exact allowance and read-only fee-on-transfer output simulation before signing. V1 is legacy; it is only used if the on-chain route and simulation pass.
@@ -28,7 +28,7 @@ echo Evidence-rich HUNTER X 2.9.0 ChatGPT report is capped at 14,000 characters 
 echo Saved signer-profile controls and route readiness checks are included.
 echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it targets the active tracked lot only and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification. Other tracked lots remain saved and managed.
 echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
-echo Dashboard and signer must both report version 2.9.0 before Arm, Force Buy or Cash Out can be enabled.
+echo Dashboard and signer must both report version 2.9.0. AUTO remains OFF on launch; verify the live cockpit before arming.
 echo Your wallet key and keystore password are entered only in this terminal's hidden prompts.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
