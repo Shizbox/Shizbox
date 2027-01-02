@@ -168,7 +168,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
 
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.10.0")
+        self.assertEqual(AGENT_VERSION, "2.11.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
@@ -376,20 +376,79 @@ class ProfitChasingControlsTests(unittest.TestCase):
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
 
-    def test_normal_entry_uses_up_to_ninety_percent_but_low_volume_uses_30pct_fast_ticket(self):
+    def test_force_start_keeps_ninety_percent_allocation_for_the_entire_armed_session(self):
         engine = Engine.__new__(Engine)
         engine.entry_pct = 90
         engine.max_deployment_pct = 90
-        engine.market_regime = {"mode": "NORMAL"}
+        engine.force_start_allocation = False
+        engine.market_regime = {"mode": "CALIBRATING"}
         self.assertEqual(Engine.current_entry_pct(engine), 90)
 
         engine.market_regime = {"mode": "LOW_VOLUME"}
         self.assertEqual(Engine.current_entry_pct(engine), 30)
 
+        engine.force_start_allocation = True
+        self.assertEqual(Engine.current_entry_pct(engine), 90)
+
         engine.max_deployment_pct = 10
         self.assertEqual(Engine.current_entry_pct(engine), 10)
-        engine.market_regime = {"mode": "CALIBRATING"}
-        self.assertEqual(Engine.current_entry_pct(engine), 10)
+
+    def test_force_start_preflight_does_not_wait_for_an_entry_candidate(self):
+        engine = Engine.__new__(Engine)
+        engine.verify_deployments = lambda: True
+        engine.verify_umbra_deployment = lambda: False
+        engine.chain_check = lambda: None
+        engine.pls = lambda: int(agent_module.GAS_RESERVE * (Decimal(10) ** 18))
+        engine.open_positions = lambda: []
+        engine.markets_called = False
+
+        def markets():
+            engine.markets_called = True
+            return []
+
+        engine.markets = markets
+        Engine.preflight(engine, force_start=True)
+        self.assertFalse(engine.markets_called)
+
+    def test_force_start_arms_persistent_ninety_percent_mode_until_stop(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.armed = False
+        engine.force_start_allocation = False
+        engine.busy = False
+        engine.busy_reason = None
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.pending_tx_hash = None
+        engine.stop_event = threading.Event()
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.entry_pct = 90
+        engine.max_deployment_pct = 90
+        engine.calls = []
+        engine.preflight = lambda force_start=False: engine.calls.append(force_start)
+        engine.log = lambda *_args, **_kwargs: None
+
+        class FakeThread:
+            def __init__(self, target, daemon=False):
+                self.target = target
+                self.daemon = daemon
+                self.started = False
+
+            def start(self):
+                self.started = True
+
+        with patch.object(agent_module.threading, "Thread", FakeThread):
+            Engine.arm(engine, force_start=True)
+
+        self.assertEqual(engine.calls, [True])
+        self.assertTrue(engine.armed)
+        self.assertTrue(engine.force_start_allocation)
+        self.assertEqual(Engine.current_entry_pct(engine), 90)
+        self.assertTrue(engine.thread.started)
+
+        Engine.stop(engine)
+        self.assertFalse(engine.armed)
+        self.assertFalse(engine.force_start_allocation)
 
     def test_low_volume_poll_interval_is_three_seconds_and_normal_is_five(self):
         engine = Engine.__new__(Engine)
