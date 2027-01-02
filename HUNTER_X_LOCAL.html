@@ -2997,7 +2997,7 @@ function buildChatReport(s,profile,browserMarkets){
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
   "POSITION_MANAGEMENT="+(p?(s.autoArmed?("AUTO_EXIT_ACTIVE"+(s.stopLossEnabled?" + MANUAL_STOP_LOSS_GUARD":" + STOP_LOSS_OFF")):(s.stopLossEnabled?"MANUAL_STOP_LOSS_GUARD_ACTIVE · AUTO_PROFIT_EXIT_OFF":"STOP_LOSS_OFF · AUTO_PROFIT_EXIT_OFF")):"NO_OPEN_POSITION"),
-   "POSITION_PORTFOLIO open="+num(s.openPositionCount??(s.position?1:0),0)+" max="+num(s.maxOpenPositions??1,0)+" lots="+(Array.isArray(s.positions)?s.positions.map(row=>clean(row.target,8)+"@"+clean(row.entry_tx,18)).join(","):"NOT_REPORTED"),
+   "POSITION_PORTFOLIO open="+num(s.openPositionCount??(s.position?1:0),0)+" max="+num(s.maxOpenPositions??1,0)+" lots="+(Array.isArray(s.positions)?s.positions.map(row=>clean(row.target,8)+"@"+clean(row.entryTx,18)).join(","):"NOT_REPORTED"),
   "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
    " operative="+(x.target&&!x.manual?percentBps(operativeTargetBps):"n/a")+" mode="+clean(operativeExitMode,14)+
    " maxHold="+num(s.maxHoldSeconds,0)+"s timerStage="+clean(x.time_taper_stage,24)+
