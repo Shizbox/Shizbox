@@ -1,10 +1,12 @@
 # HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
-**Status: 2.7.0 draft; GitHub Actions run #684 PASSED all checks and all 80 unit tests.** The launcher pins its four runtime files to tested source commit `8e17f6633123cf64eb67946cf2a6e8f16b5d0604`. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
+**Status: 2.7.0 draft; GitHub Actions PR run #717 PASSED all checks and all 86 unit tests.** The launcher pins its four runtime files to tested source commit `8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f`; all four runtime-file blob hashes match that exact revision. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
 
 ## HUNTER X 2.7.0 — faster decision loop and tracked portfolio
 
-CI run: https://github.com/Shizbox/Shizbox/actions/runs/53261552131
+Final PR CI run #717: https://github.com/Shizbox/Shizbox/actions/runs/53263600870
+
+Final push CI run #716: https://github.com/Shizbox/Shizbox/actions/runs/53263595990
 
 Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.7.0-three-position-engine/START_HUNTER_X_LOCAL.bat)
 
@@ -16,6 +18,10 @@ Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hun
 - Autopilot evaluates every open lot for exit independently. Cash Out remains an explicit sale of the **currently active lot only**; its receipt and wallet deltas must be confirmed before that lot is removed. Remaining lots stay saved and managed. Re-arm or use Cash Out again for the next active lot.
 - LOW_VOLUME tickets remain 30% of then-available quote inventory, with the 90% aggregate exposure ceiling, 100-bps flat round-trip friction ceiling, 4-bps slippage setting, route simulations, exact approvals and 250,000 PLS reserve intact. The three tickets draw from the remaining spendable balance rather than each receiving 30% of the original balance.
 - The dashboard and copied report identify the 2.7.0 backend, show the current open-lot count and maximum, display the tracked target symbols and expose the faster operating cadence. The visible position panel and Cash Out button identify the currently active lot.
+- Each lot's exit calculation now receives its own position record: quote asset, cost basis, entry gas, age, regime, recovery latch, peak-profit trail and last exit status are not borrowed from the selected lot. Exact approval and measured exit preparation gas are persisted against the matching lot.
+- Adaptive exit-market caching is keyed per asset, so a three-position cycle retains independent five-second market-analysis caches.
+- If one lot's exit check fails, its error is stored and displayed in its portfolio slot while the signer still checks the other lots. New entries are blocked for that degraded cycle, and manual Force Buy is also blocked while any lot has an unresolved exit error; a clean exit valuation clears the error.
+- The copied report now receives the actual NORMAL/LOW_VOLUME polling, scan, valuation-refresh and adaptive-cache values. The 2.7.0 cadence line should no longer report these values as n/a.
 - The live cockpit includes a new animated three-slot portfolio orbit array. It shows each tracked asset, quote cost and hold age without inventing a current P/L mark; empty slots clearly distinguish eligible LOW_VOLUME capacity from slots locked by the NORMAL one-position cap.
 - AUTO still defaults OFF. A faster polling rate and a larger number of tracked opportunities do not establish a profitable edge, guarantee fills or guarantee the $1,000 goal. The bot must still reject routes whose after-gas edge is insufficient or whose output cannot be validated.
 
