@@ -416,6 +416,46 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
             })
 
+    def test_cycle_isolates_one_position_exit_error_and_still_checks_remaining_lots(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        failing = {"target": "PNS", "entry_tx": "0xpns", "entry_regime": "LOW_VOLUME",
+                   "amount_raw": "100", "cost_raw": "1000"}
+        selected = {"target": "DEX", "entry_tx": "0xdex", "entry_regime": "LOW_VOLUME",
+                    "amount_raw": "100", "cost_raw": "1000"}
+        engine.positions = [failing, selected]
+        engine.position = selected
+        engine.armed = True
+        engine.busy = False
+        engine.busy_reason = None
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.last_trade_at = time.time()
+        engine.last_update = 0
+        engine.exit_status = None
+        engine.save_position = lambda: None
+        engine.log = lambda *_args, **_kwargs: None
+        engine.chain_check = lambda: None
+        engine.pls = lambda: int(300000 * (10 ** 18))
+        engine.current_poll_seconds = lambda: 3
+        engine.max_open_positions = lambda: 3
+        engine.enter = lambda: self.fail("Must not open a new lot after an exit-check error")
+        checked = []
+        def manage_exit(position=None):
+            if position["target"] == "PNS":
+                raise RuntimeError("temporary reverse quote failure")
+            checked.append(position["target"])
+        engine.manage_exit = manage_exit
+
+        Engine.cycle(engine)
+
+        self.assertEqual(checked, ["DEX"])
+        self.assertIn("temporary reverse quote failure", failing["last_exit_error"])
+        self.assertNotIn("last_exit_error", selected)
+        self.assertEqual([p["target"] for p in Engine.open_positions(engine)], ["PNS", "DEX"])
+        self.assertFalse(engine.busy)
+
     def test_exit_cycle_does_not_change_selected_cashout_lot_while_managing_other_positions(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
