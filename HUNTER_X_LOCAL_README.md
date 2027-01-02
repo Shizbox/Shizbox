@@ -8,7 +8,7 @@ HUNTER X is now presented as one immersive flight console, not a page of stacked
 
 - Single beveled black-metal hull with smoked transparent glass, reflective chrome edges, neon cyan/lime/violet instrument lighting, 3D perspective tilt and pointer-responsive parallax.
 - The old separate Advanced drawer is removed. Market, wallet, route and signer systems are permanently part of the same instrument surface.
-- The former NEXUS-branded panel is now a tactical route projection. The five-asset live market plot and liquid-vial instruments are embedded directly in the flight deck.
+- The five-asset route projection replaces the former NEXUS panel; visible NEXUS branding is gone. The live market plot and liquid-vial instruments are embedded directly in the flight deck.
 - The five animated vials continue to reflect current pool liquidity, five-minute volume and buy pressure. Canvas animation and CSS depth respect reduced-motion settings.
 - All existing interactive controls remain live: PCOCK/PNS/DEX/LEND/HEX selection and switches, target adjustment, slippage, Force Buy, Cash Out, autopilot, portfolio tracking and signer retry. No control has been replaced with a static mockup.
 - The entire dashboard is contained in one shell with a single internal scroll surface; there are no separate page-level dashboard cards.
@@ -22,7 +22,7 @@ HUNTER X is now presented as one immersive flight console, not a page of stacked
 
 ## Verification
 
-[Final PR CI run #756](https://github.com/Shizbox/Shizbox/actions/runs/53267317027) passed Python compilation, pyflakes, **88 unit tests**, route-safety/$0.05 checks, JavaScript syntax, ESLint no-undef, optional market-tile DOM test and import/strategy/reserve smoke tests.
+[Final PR-head CI run #757](https://github.com/Shizbox/Shizbox/actions/runs/53267427631) passed Python compilation, pyflakes, **88 unit tests**, route-safety/$0.05 checks, JavaScript syntax, ESLint no-undef, optional market-tile DOM test and import/strategy/reserve smoke tests.
 
 Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
 
@@ -30,28 +30,13 @@ PR #8 remains open as a draft and is not merged. AUTO remains OFF by default. No
 
 ---
 
-## What changed in 2.9.0
+## Execution protections retained
 
-- **Fixed the reported `p is not defined` error.** `renderAutonomyBoard()` referenced an undeclared local `p` when choosing the LOW_VOLUME/NORMAL cycle schedule. It now reads the active tracked position from `state.position`. CI runs ESLint `no-undef` against the extracted dashboard JavaScript so another undefined reference is caught.
-- **Market feed recovery:** browser and signer feed requests are handled per symbol. A failed PCOCK/PNS/DEX/LEND/HEX/WPLS request is recorded by symbol; successful symbols remain available and the failed symbol is retried on the next scan. Dashboard-render exceptions are reported separately from network/feed failures.
-- **Signer retry:** the dashboard retries `127.0.0.1:8765` with exponential backoff from 2 to 30 seconds, prevents overlapping status requests, supports a manual “Retry signer now” button, and retries when the tab becomes visible again. The browser cannot restart a stopped Windows process; when the signer terminal is closed, start the launcher again.
-- **All assets ON once:** settings schema 8 enables PCOCK, PNS, DEX, LEND and HEX on the first migration from any earlier schema. Later schema-8 settings preserve the user's saved choices, so the user can choose the asset universe in the cockpit.
-- **Obsidian Liquid Core:** the cockpit is contained in one continuous black-metal shell with optical-glass panels, polished chrome highlights, neon accents and the existing interactive live market orbit, P/L instrument, portfolio matrix and animated liquid-vial canvas. The vial fluid height, wave motion, glow and bubbles are driven by live liquidity, five-minute volume and buy pressure; reduced-motion preference is respected.
-- The single-module controls retain version gating, market selection, per-asset switches, Force Buy, target adjustment, slippage, active-lot Cash Out, portfolio tracking and the existing signer protections.
-
-## Preserved trading constraints
-
-LOW_VOLUME still allows up to three distinct tracked assets; NORMAL remains one. The 90% aggregate exposure cap, 250,000 PLS reserve, 0.04% slippage, route-quality/friction filters, exact approvals and receipt/balance-delta confirmation remain. AUTO remains OFF after launch; no live trade is sent by a code update. A feed retry or prettier cockpit does not guarantee that an eligible profitable route exists.
-
-## Validation and activation
-
-The latest green complete checkpoint is [PR CI run #741](https://github.com/Shizbox/Shizbox/actions/runs/53265298717): Python compilation, pyflakes, **88 unit tests**, dashboard syntax, ESLint no-undef, optional market-tile DOM test and import/strategy smoke test all passed. A new CI run is triggered by the final tab-focus guard; the launcher should not be used as a live-trading release until the updated PR-head run is green.
-
-Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
-
-PR #8 remains a draft. Start 2.9.0 with AUTO OFF and confirm agent/dashboard version agreement, all five asset switches, live feeds, signer retry, copied report, and portfolio/Cash Out UI before explicitly arming.
-
----
+- LOW_VOLUME allows up to **three distinct tracked assets**; NORMAL remains capped at **one**.
+- Every open lot retains its own quote asset, actual cost basis, entry and exit gas, age, market regime, recovery latch, peak-profit trail and exit-check state. The dedicated EOA signer serializes transactions.
+- A single lot's failed exit check does not prevent other lots from being checked. Any unresolved lot exit error still blocks new entries and Force Buy.
+- The **90% aggregate exposure cap**, **250,000 PLS gas reserve**, **0.04% slippage**, route-quality/friction gates, exact approvals, route simulation and receipt/balance-delta confirmation remain intact.
+- AUTO is OFF by default. The redesigned interface does not change trading decisions or guarantee a fill or profit.
 
 # HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
