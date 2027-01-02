@@ -2640,7 +2640,7 @@ function applyAgentStatus(data){
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
  renderAll();
 }
-document.addEventListener("visibilitychange",()=>{
+if(document.addEventListener)document.addEventListener("visibilitychange",()=>{
  if(!document.hidden&&!state.localMode&&!state.signerRetryPromise)refreshLocalAgent(false);
 });
 function scheduleSignerRetry(){
