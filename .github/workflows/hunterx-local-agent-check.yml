@@ -51,8 +51,6 @@ jobs:
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/hunterx-dashboard.js
-      - name: Detect undefined dashboard JavaScript names
-        run: npx --yes eslint@8.57.1 --no-eslintrc --env browser,es2021 --parser-options '{"ecmaVersion":2022}' --rule 'no-undef:error' --global Web3 /tmp/hunterx-dashboard.js
           node - <<'NODE'
           const fs = require("fs");
           const vm = require("vm");
@@ -253,6 +251,8 @@ jobs:
             console.log("HUNTER X chat-report copy, >7,200-character regression and blocked-clipboard fallback tests PASS");
           })().catch(err => { console.error(err); process.exit(1); });
           NODE
+      - name: Detect undefined dashboard JavaScript names
+        run: npx --yes eslint@8.57.1 --no-eslintrc --env browser,es2021 --parser-options '{"ecmaVersion":2022}' --rule 'no-undef:error' --global Web3 /tmp/hunterx-dashboard.js
       - name: Test missing optional market-tile elements
         run: |
           node - <<'NODE'
