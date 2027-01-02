@@ -2243,6 +2243,8 @@ class Engine:
    if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
    if self.busy:raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
    current_positions=self.open_positions()
+   if any(p.get("last_exit_error") for p in current_positions):
+    raise RuntimeError("Force Buy blocked: a tracked position has an unresolved exit-check error. Wait for a clean route and valuation check before adding exposure.")
    if len(current_positions)>=self.max_open_positions():
     raise RuntimeError("Force Buy blocked: the active regime's position limit is full.")
    if any(p.get("target")==target for p in current_positions):
