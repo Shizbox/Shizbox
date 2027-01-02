@@ -21,6 +21,11 @@ from hunterx_local_agent import (
     TP_ADAPTIVE_FLOOR_BPS,
     TP_ADAPTIVE_MID_BPS,
     TP_BPS,
+    TP_MIN_BPS,
+    TP_MAX_BPS,
+    TP_STEP_BPS,
+    STOP_LOSS_BPS,
+    STOP_LOSS_ENABLED,
     TRAIL_GIVEBACK_BPS,
     TRAIL_LOCK_PROFIT_BPS,
     TRAIL_START_PROFIT_BPS,
@@ -124,31 +129,35 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
 
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.4.0")
+        self.assertEqual(AGENT_VERSION, "2.5.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
         self.assertEqual(PULSEX_V2_FACTORY, "0x29eA7545DEf87022BAdc76323F373EA1e707C523")
-        self.assertEqual(TP_BPS, 10300)  # +3.00% configured ceiling
-        self.assertEqual(TP_ADAPTIVE_FLOOR_BPS, 10150)  # +1.50%
-        self.assertEqual(TP_ADAPTIVE_MID_BPS, 10250)  # +2.50%
-        self.assertEqual(LOW_VOLUME_TARGET_WEAK_BPS, 10100)  # +1.00%
-        self.assertEqual(LOW_VOLUME_TARGET_STRONG_BPS, 10150)  # +1.50%
-        self.assertEqual(TRAIL_START_PROFIT_BPS, 300)
+        self.assertEqual(TP_BPS, 10225)  # +2.25%, 25% below +3.00%
+        self.assertEqual(TP_MIN_BPS, 10038)  # +0.38%, rounded from +0.375%
+        self.assertEqual(TP_MAX_BPS, 11125)  # +11.25%, 25% below +15.00%
+        self.assertEqual(TP_STEP_BPS, 1)
+        self.assertEqual(TP_ADAPTIVE_FLOOR_BPS, 10113)  # +1.13%
+        self.assertEqual(TP_ADAPTIVE_MID_BPS, 10188)  # +1.88%
+        self.assertEqual(LOW_VOLUME_TARGET_WEAK_BPS, 10075)  # +0.75%
+        self.assertEqual(LOW_VOLUME_TARGET_STRONG_BPS, 10113)  # +1.13%
+        self.assertEqual(TRAIL_START_PROFIT_BPS, 225)
         self.assertEqual(TRAIL_GIVEBACK_BPS, 100)
-        self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 150)
+        self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 113)
+        self.assertEqual(STOP_LOSS_BPS, 100)
+        self.assertTrue(STOP_LOSS_ENABLED)
 
-    def test_time_taper_holds_then_halves_at_15m_and_reaches_half_percent_at_30m(self):
-        self.assertEqual(taper_take_profit_for_hold(10300, None), (10300, "NO_HOLD_TIMER"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 0), (10300, "BASE_TO_10M"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 600), (10300, "BASE_TO_10M"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 750), (10225, "TAPER_10_TO_15M"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 900), (10150, "TAPER_15_TO_30M"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 1350), (10100, "TAPER_15_TO_30M"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 1800), (10050, "30M_RECOVERY"))
-        self.assertEqual(taper_take_profit_for_hold(10300, 2400), (10050, "30M_RECOVERY"))
-        # A weak-flow +1.00% adaptive base is never allowed to decay below +0.50%.
-        self.assertEqual(taper_take_profit_for_hold(10100, 900), (10050, "TAPER_15_TO_30M"))
+    def test_time_taper_reaches_the_reduced_profit_floor_at_30m(self):
+        self.assertEqual(taper_take_profit_for_hold(10225, None), (10225, "NO_HOLD_TIMER"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 0), (10225, "BASE_TO_10M"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 600), (10225, "BASE_TO_10M"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 750), (10169, "TAPER_10_TO_15M"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 900), (10112, "TAPER_15_TO_30M"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 1350), (10075, "TAPER_15_TO_30M"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 1800), (10038, "30M_RECOVERY"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 2400), (10038, "30M_RECOVERY"))
+        self.assertEqual(taper_take_profit_for_hold(10075, 900), (10038, "TAPER_15_TO_30M"))
 
     def test_cached_market_signal_still_recomputes_age_taper(self):
         engine = Engine.__new__(Engine)
@@ -167,10 +176,10 @@ class ProfitChasingControlsTests(unittest.TestCase):
             "reason": "STRONG FLOW",
         }
         active, reason = Engine.adaptive_exit_target(engine, "PNS")
-        self.assertEqual(active, 10225)
-        self.assertEqual(engine.active_take_profit_bps, 10225)
+        self.assertEqual(active, 10169)
+        self.assertEqual(engine.active_take_profit_bps, 10169)
         self.assertEqual(engine.time_taper_status["stage"], "TAPER_10_TO_15M")
-        self.assertIn("active +2.25%", reason)
+        self.assertIn("active +1.69%", reason)
 
     def test_legacy_one_percent_ceiling_is_upgraded_but_higher_custom_goal_is_preserved(self):
         old_app_dir, old_settings_path = agent_module.APP_DIR, agent_module.SETTINGS_PATH
@@ -195,9 +204,9 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 Engine.load_settings(engine)
 
                 persisted = json.loads(agent_module.SETTINGS_PATH.read_text(encoding="utf-8"))
-                self.assertEqual(engine.take_profit_bps, 10300)
-                self.assertEqual(persisted["take_profit_bps"], 10300)
-                self.assertEqual(persisted["schema_version"], 4)
+                self.assertEqual(engine.take_profit_bps, 10225)
+                self.assertEqual(persisted["take_profit_bps"], 10225)
+                self.assertEqual(persisted["schema_version"], 5)
 
                 agent_module.SETTINGS_PATH.write_text(
                     json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4, "enabled_assets": {"DEX": False}}),
@@ -213,7 +222,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 custom.min_score = Decimal("40")
                 custom.log = lambda *_args, **_kwargs: None
                 Engine.load_settings(custom)
-                self.assertEqual(custom.take_profit_bps, 10500)
+                self.assertEqual(custom.take_profit_bps, 10375)  # +5.00% scaled down 25%
                 self.assertFalse(custom.enabled_assets["DEX"])
                 self.assertTrue(custom.enabled_assets["PNS"])
         finally:
@@ -263,6 +272,89 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(shortfall_raw, 0)
         self.assertIn("RPC unavailable", error)
         self.assertEqual(engine.valuation_error, error)
+
+    def test_stop_loss_triggers_at_one_percent_net_of_entry_and_exit_gas(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {
+            "target": "PNS", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "1000", "opened_at": time.time() - 60,
+            "entry_gas_quote_raw": "0", "entry_tx": "0xstop",
+        }
+        engine.slippage_bps = 4
+        engine.current_exit_gas_estimate = 0
+        engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
+        engine.exit_approval_gas_pls_raw = 0
+        engine.last_exit_log = time.time()
+        engine.save_position = lambda: None
+        engine.ensure_entry_gas_basis = lambda _position: 0
+        engine.approval_gas_estimate = lambda *_args: 0
+        engine.convert_pls_raw_to_quote = lambda *_args: 0
+        engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
+        engine.adaptive_exit_target = lambda _target: (TP_BPS, "test target")
+        engine.decimals_for = lambda _symbol: 0
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine.record_exit_check(engine, "PNS", 990, 1000)
+
+        self.assertTrue(engine.exit_status["stop_loss_triggered"])
+        self.assertTrue(engine.exit_status["eligible"])
+        self.assertEqual(engine.exit_status["stop_loss_bps"], 100)
+        self.assertEqual(engine.exit_status["stop_loss_floor_quote_raw"], "990")
+        self.assertEqual(engine.exit_status["exit_reason"], "STOP_LOSS_1PCT_NET_OF_GAS")
+        self.assertEqual(engine.exit_status["slippage_adjusted_quote_raw"], "989")
+
+    def test_stop_loss_will_not_trigger_without_measured_reverse_quote(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {
+            "target": "PNS", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "1000", "opened_at": time.time() - 60,
+            "entry_gas_quote_raw": "0", "entry_tx": "0xstop",
+        }
+        engine.slippage_bps = 4
+        engine.current_exit_gas_estimate = 0
+        engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
+        engine.exit_approval_gas_pls_raw = 0
+        engine.last_exit_log = time.time()
+        engine.save_position = lambda: None
+        engine.ensure_entry_gas_basis = lambda _position: 0
+        engine.approval_gas_estimate = lambda *_args: 0
+        engine.convert_pls_raw_to_quote = lambda *_args: 0
+        engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
+        engine.adaptive_exit_target = lambda _target: (TP_BPS, "test target")
+        engine.decimals_for = lambda _symbol: 0
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine.record_exit_check(engine, "PNS", 900, 1000, quote_is_measured=False)
+
+        self.assertFalse(engine.exit_status["stop_loss_triggered"])
+        self.assertFalse(engine.exit_status["eligible"])
+        self.assertEqual(engine.exit_status["stop_loss_floor_quote"], "unavailable")
+
+    def test_stop_loss_dispatches_when_auto_is_off(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {"target":"PNS","amount_raw":"100","cost_raw":"1000",
+                           "opened_at":int(time.time()),"entry_tx":"0xstop"}
+        engine.cashout_requested = False
+        engine.armed = False
+        engine.busy_reason = "POSITION_EXIT_QUOTE"
+        engine.position_valuation_active = True
+        engine.position_valuation_last_started = time.time()
+        engine.last_update = time.time()
+        engine.best_exit_route = lambda *_args: ({"kind":"liberty_v3","tokens":["PNS","WPLS"]}, 900, "test route")
+        engine.exit_route_spender = lambda _route: "0x0000000000000000000000000000000000000002"
+        engine.token = lambda _target: SimpleNamespace(functions=SimpleNamespace(allowance=lambda *_args: SimpleNamespace(call=lambda: 0)))
+        engine.record_exit_check = lambda *_args, **_kwargs: setattr(engine,"exit_status",{"stop_loss_triggered":True})
+        engine.manage_exit = lambda emergency_stop=False: setattr(engine,"emergency_stop_called",emergency_stop)
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine._position_valuation_worker(engine, dict(engine.position))
+
+        self.assertTrue(engine.emergency_stop_called)
+        self.assertFalse(engine.busy)
+        self.assertFalse(engine.position_valuation_active)
 
     def test_exit_market_does_not_require_entry_buy_flow(self):
         engine = Engine.__new__(Engine)
