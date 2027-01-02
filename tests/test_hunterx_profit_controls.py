@@ -18,6 +18,12 @@ from hunterx_local_agent import (
     PULSEX_V2_FACTORY,
     LOW_VOLUME_TARGET_STRONG_BPS,
     LOW_VOLUME_TARGET_WEAK_BPS,
+    LOW_VOLUME_TP_TAPER_START_SECONDS,
+    LOW_VOLUME_TP_TAPER_HALF_SECONDS,
+    LOW_VOLUME_HOLD_MAX_SECONDS,
+    LOW_VOLUME_RECOVERY_PROFIT_BPS,
+    exit_timing_policy,
+    calculate_exit_floor,
     TP_ADAPTIVE_FLOOR_BPS,
     TP_ADAPTIVE_MID_BPS,
     TP_BPS,
@@ -132,7 +138,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
 
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.5.1")
+        self.assertEqual(AGENT_VERSION, "2.6.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
@@ -143,8 +149,12 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(TP_STEP_BPS, 1)
         self.assertEqual(TP_ADAPTIVE_FLOOR_BPS, 10113)  # +1.13%
         self.assertEqual(TP_ADAPTIVE_MID_BPS, 10188)  # +1.88%
-        self.assertEqual(LOW_VOLUME_TARGET_WEAK_BPS, 10075)  # +0.75%
-        self.assertEqual(LOW_VOLUME_TARGET_STRONG_BPS, 10113)  # +1.13%
+        self.assertEqual(LOW_VOLUME_TARGET_WEAK_BPS, 10050)  # +0.50%
+        self.assertEqual(LOW_VOLUME_TARGET_STRONG_BPS, 10075)  # +0.75%
+        self.assertEqual(LOW_VOLUME_TP_TAPER_START_SECONDS, 120)
+        self.assertEqual(LOW_VOLUME_TP_TAPER_HALF_SECONDS, 180)
+        self.assertEqual(LOW_VOLUME_HOLD_MAX_SECONDS, 360)
+        self.assertEqual(LOW_VOLUME_RECOVERY_PROFIT_BPS, 10000)
         self.assertEqual(TRAIL_START_PROFIT_BPS, 225)
         self.assertEqual(TRAIL_GIVEBACK_BPS, 75)
         self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 113)
@@ -191,6 +201,47 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(taper_take_profit_for_hold(10225, 1800), (10038, "30M_RECOVERY"))
         self.assertEqual(taper_take_profit_for_hold(10225, 2400), (10038, "30M_RECOVERY"))
         self.assertEqual(taper_take_profit_for_hold(10075, 900), (10038, "TAPER_15_TO_30M"))
+
+    def test_low_volume_exit_policy_is_five_times_faster_and_recovers_at_breakeven(self):
+        policy = exit_timing_policy("LOW_VOLUME")
+        self.assertEqual(policy["hold_max_seconds"], 360)
+        self.assertEqual(policy["taper_start_seconds"], 120)
+        self.assertEqual(policy["taper_half_seconds"], 180)
+        self.assertEqual(policy["recovery_profit_bps"], 10000)
+        self.assertEqual(exit_timing_policy("NORMAL")["hold_max_seconds"], 1800)
+
+        self.assertEqual(
+            taper_take_profit_for_hold(10075, 0, 360, 120, 180),
+            (10075, "BASE_TO_2M"),
+        )
+        self.assertEqual(
+            taper_take_profit_for_hold(10075, 120, 360, 120, 180),
+            (10075, "BASE_TO_2M"),
+        )
+        self.assertEqual(
+            taper_take_profit_for_hold(10075, 180, 360, 120, 180),
+            (10038, "TAPER_3_TO_6M"),
+        )
+        self.assertEqual(
+            taper_take_profit_for_hold(10075, 360, 360, 120, 180),
+            (10038, "6M_BREAKEVEN_RECOVERY"),
+        )
+
+        threshold, reason, held = calculate_exit_floor(
+            1000, 950, 0, 360, 10050, False,
+            hold_max_seconds=360, recovery_profit_bps=10000,
+            recovery_reason="RECOVERY_BREAKEVEN_AFTER_6M_NET_OF_GAS",
+            breakeven_reason="MAX_HOLD_6M_BREAKEVEN_AFTER_GAS",
+        )
+        self.assertEqual((threshold, reason, held),
+                         (1000, "RECOVERY_BREAKEVEN_AFTER_6M_NET_OF_GAS", 360))
+        threshold, reason, _ = calculate_exit_floor(
+            1000, 1005, 0, 360, 10050, False, gas_cost_raw=5,
+            hold_max_seconds=360, recovery_profit_bps=10000,
+            recovery_reason="RECOVERY_BREAKEVEN_AFTER_6M_NET_OF_GAS",
+            breakeven_reason="MAX_HOLD_6M_BREAKEVEN_AFTER_GAS",
+        )
+        self.assertEqual((threshold, reason), (1005, "MAX_HOLD_6M_BREAKEVEN_AFTER_GAS"))
 
     def test_cached_market_signal_still_recomputes_age_taper(self):
         engine = Engine.__new__(Engine)
