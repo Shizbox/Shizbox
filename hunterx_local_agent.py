@@ -2001,8 +2001,10 @@ class Engine:
   active=getattr(self,"position",None)
   if active is not None and (active.get("entry_tx") or active.get("target"))==key:
    self.position=self.positions[-1] if self.positions else None
+   self.exit_status=(self.position or {}).get("last_exit_status")
   elif active is None and self.positions:
    self.position=self.positions[-1]
+   self.exit_status=(self.position or {}).get("last_exit_status")
   self.save_position()
  def load_position(self):
   if not POSITION_PATH.exists():
@@ -2424,9 +2426,9 @@ class Engine:
     ("Feed note: "+" | ".join(feed_errors) if feed_errors else ""),"warn")
    return saved,out,"saved verified route"
   raise RuntimeError("No fresh executable exit route is available for "+target+" in quote asset "+quote_asset+".")
- def adaptive_exit_target(self,target):
+ def adaptive_exit_target(self,target,position=None):
   now=time.time()
-  position=self.position or {}
+  position=position or next((p for p in self.open_positions() if p.get("target")==target),None) or {}
   opened_at=position.get("opened_at") if position.get("target")==target else None
   try:hold_seconds=max(0,int(now-float(opened_at))) if opened_at is not None else None
   except (TypeError,ValueError,OverflowError):hold_seconds=None
@@ -2451,7 +2453,7 @@ class Engine:
    return active,reason
   market=None;reason=""
   try:
-   position=self.position or {}
+   position=position or next((p for p in self.open_positions() if p.get("target")==target),None) or {}
    saved_route=self.route_for_position(position) if position else None
    saved_target_pool=(saved_route.get("pairs") or [None])[-1] if saved_route else None
    rows=self.pair_rows(target)
@@ -2516,7 +2518,7 @@ class Engine:
   saved=position.get("entry_gas_quote_raw")
   if saved is not None:
    try:return int(saved)
-   except (TypeError,ValueError): return None
+   except (TypeError,ValueError):return None
   gas_pls=position.get("entry_gas_pls_raw")
   legacy_basis=False
   if gas_pls is None:
@@ -2536,14 +2538,17 @@ class Engine:
   position["entry_gas_quote_basis"]=("LEGACY_RECEIPT_CONVERTED_AT_RECOVERY_PRICE" if legacy_basis
    else position.get("entry_gas_quote_basis","ENTRY_TIME_QUOTE_CONVERSION"))
   with self.lock:
-   if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
-    self.position.update({"entry_gas_pls_raw":str(gas_pls),
+   tracked=next((p for p in self.open_positions() if p.get("entry_tx")==position.get("entry_tx")),None)
+   if tracked is not None:
+    tracked.update({"entry_gas_pls_raw":str(gas_pls),
      "entry_gas_quote_raw":str(int(quote_raw)),
      "entry_gas_quote_basis":position["entry_gas_quote_basis"]})
     self.save_position()
   return int(quote_raw)
- def record_exit_check(self,target,quote,cost,quote_is_measured=True):
-  position=self.position or {}
+ def record_exit_check(self,target,quote,cost,quote_is_measured=True,position=None):
+  position=position or self.position or {}
+  if position.get("target")!=target:
+   raise RuntimeError("Exit valuation position/target mismatch; refusing cross-lot accounting.")
   quote_asset=position.get("quote_asset","PCOCK")
   slip_net=int(quote)*(10000-self.slippage_bps)//10000
   amount=int(position.get("amount_raw",0))
@@ -2573,7 +2578,7 @@ class Engine:
      self.log("MAX HOLD "+str(hold_max_seconds//60)+" MIN reached underwater after estimated gas · "+
       ("breakeven" if recovery_profit_bps==10000 else "recovery floor +0.38%")+
       " mode latched.","warn")
-  active_target,adaptive_reason=self.adaptive_exit_target(target)
+  active_target,adaptive_reason=self.adaptive_exit_target(target,position=position)
   time_taper=getattr(self,"time_taper_status",{}) or {}
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode,
@@ -2595,9 +2600,12 @@ class Engine:
    peak_return_bps=max(0,peak_net*10000//economic_cost-10000)
    if peak_net>previous_peak:
     with self.lock:
-     if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
-      self.position["peak_net_quote_raw"]=str(peak_net)
-      self.position["peak_net_quote_at"]=int(time.time())
+     tracked=next((p for p in self.open_positions() if p.get("entry_tx")==position.get("entry_tx")),None)
+     if tracked is not None:
+      tracked["peak_net_quote_raw"]=str(peak_net)
+      tracked["peak_net_quote_at"]=int(time.time())
+      position["peak_net_quote_raw"]=str(peak_net)
+      position["peak_net_quote_at"]=int(time.time())
       self.save_position()
    pullback_floor=peak_net*(10000-TRAIL_GIVEBACK_BPS)//10000
    trailing_triggered=(not stop_loss_triggered and peak_return_bps>=TRAIL_START_PROFIT_BPS and
@@ -2608,7 +2616,7 @@ class Engine:
   pct=(Decimal(net_after_exit_gas)/Decimal(economic_cost)-Decimal(1))*Decimal(100) if gas_ready and economic_cost>0 else Decimal(0)
   eligible=bool(gas_ready and (net_after_exit_gas>=threshold or trailing_triggered or stop_loss_triggered))
   profit=net_after_exit_gas-economic_cost if gas_ready else None
-  self.exit_status={"target":target,"quote_asset":quote_asset,
+  status={"target":target,"quote_asset":quote_asset,
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote":units(slip_net,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote_raw":str(slip_net),
@@ -2640,13 +2648,19 @@ class Engine:
    "peak_net_return_bps":peak_return_bps if gas_ready else None,
    "trailing_profit_triggered":trailing_triggered,
    "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,"trailing_start_profit_bps":TRAIL_START_PROFIT_BPS,
-   "quote_type":("PulseX v1/v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and (self.position or {}).get("exit_quote_kind") in ("pulsex_v1","pulsex_v2") else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
+   "quote_type":("PulseX v1/v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and position.get("exit_quote_kind") in ("pulsex_v1","pulsex_v2") else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
-   self.exit_status.update({"quoted_pcock":self.exit_status["quoted_quote"],
-    "slippage_adjusted_pcock":self.exit_status["slippage_adjusted_quote"],
-    "required_pcock":self.exit_status["required_quote"],
-    "estimated_profit_pcock":self.exit_status["estimated_profit_quote"]})
+   status.update({"quoted_pcock":status["quoted_quote"],
+    "slippage_adjusted_pcock":status["slippage_adjusted_quote"],
+    "required_pcock":status["required_quote"],
+    "estimated_profit_pcock":status["estimated_profit_quote"]})
+  position["last_exit_status"]=status
+  with self.lock:
+   selected=getattr(self,"position",None)
+   if selected and selected.get("entry_tx")==position.get("entry_tx"):
+    self.exit_status=status
+  self.save_position()
   if time.time()-self.last_exit_log>=60:
    self.last_exit_log=time.time()
    state_msg=("TRAILING PROFIT LOCK" if trailing_triggered else
@@ -2672,8 +2686,10 @@ class Engine:
   self.exit_approval_gas_pls_raw=int(p.get("exit_prep_gas_pls_raw",0) or 0)
   exit_route,quote,route_name=self.best_exit_route(target,amount,p)
   quote=self.measure_exit_quote(p,target,amount,exit_route,quote)
-  self.record_exit_check(target,quote,cost)
-  if not (self.exit_status or {}).get("eligible"):return
+  self.record_exit_check(target,quote,cost,position=p)
+  active_status=(p.get("last_exit_status") or
+   (self.exit_status if (self.position or {}).get("entry_tx")==p.get("entry_tx") else {}))
+  if not (active_status or {}).get("eligible"):return
   if not self.armed and not emergency_stop:return
   # Any new approvals are performed and persisted before wallet-delta baselines,
   # so their gas is counted exactly once as preparation cost, not as sell gas.
@@ -2686,8 +2702,8 @@ class Engine:
   fresh=self.measure_exit_quote(p,target,amount,fresh_route,fresh)
   self.exit_approval_gas_pls_raw=int(p.get("exit_prep_gas_pls_raw",0) or 0)
   self.operation_gas_cost_pls_raw=0
-  _,threshold=self.record_exit_check(target,fresh,cost)
-  latest_status=self.exit_status or {}
+  _,threshold=self.record_exit_check(target,fresh,cost,position=p)
+  latest_status=p.get("last_exit_status") or (self.exit_status if (self.position or {}).get("entry_tx")==p.get("entry_tx") else {}) or {}
   if not latest_status.get("eligible"):return
   if emergency_stop and not latest_status.get("stop_loss_triggered"):return
   exit_gas_quote=int(latest_status.get("estimated_exit_gas_quote_raw",0) or 0)
@@ -2698,7 +2714,7 @@ class Engine:
   native_output=fresh_route.get("kind")=="umbra" and fresh_route["tokens"][-1]=="PLS"
   if (not self.armed and not emergency_stop) or self.cashout_requested:return
   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
-  exit_reason=str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT"))
+  exit_reason=str(latest_status.get("exit_reason","STANDARD_TAKE_PROFIT"))
   tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+exit_reason)
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
   received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
@@ -2728,7 +2744,7 @@ class Engine:
   self.record_completed_trade(self.last_trade)
   if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime(force=True)
   self.remove_tracked_position(p);self.last_trade_at=time.time()
-  self.exit_status=None;self.exit_approval_gas_pls_raw=0
+  self.exit_status=(self.position or {}).get("last_exit_status");self.exit_approval_gas_pls_raw=0
   self.log("Sold full "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
    " equivalent · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
    " · realized net after converted PLS gas "+
@@ -3019,10 +3035,9 @@ class Engine:
  def ensure_exact_exit_allowance(self,position,target,amount,spender):
   """Confirm a position-sized exit allowance and persist its real PLS gas cost."""
   with self.lock:
-   current=self.position
-   if (not current or current.get("entry_tx")!=position.get("entry_tx") or
-       current.get("amount_raw")!=position.get("amount_raw")):
-    raise RuntimeError("Exit approval cancelled: the tracked position changed.")
+   current=next((p for p in self.open_positions() if p.get("entry_tx")==position.get("entry_tx")),None)
+   if (not current or current.get("target")!=target or current.get("amount_raw")!=position.get("amount_raw")):
+    raise RuntimeError("Exit approval cancelled: the tracked portfolio lot changed.")
    if self.cashout_requested:
     raise RuntimeError("Exit approval paused: a manual Cash Out is queued.")
    prep_before=int(current.get("exit_prep_gas_pls_raw",0) or 0)
@@ -3032,11 +3047,12 @@ class Engine:
   used=int(self.operation_gas_cost_pls_raw)
   if used:
    with self.lock:
-    current=self.position
-    if not current or current.get("entry_tx")!=position.get("entry_tx"):
-     raise RuntimeError("Exit approval confirmed but the tracked position changed; reconcile before another order.")
+    current=next((p for p in self.open_positions() if p.get("entry_tx")==position.get("entry_tx")),None)
+    if not current or current.get("amount_raw")!=position.get("amount_raw"):
+     raise RuntimeError("Exit approval confirmed but the tracked portfolio lot changed; reconcile before another order.")
     prep_before=int(current.get("exit_prep_gas_pls_raw",0) or 0)
     current["exit_prep_gas_pls_raw"]=str(prep_before+used)
+    position["exit_prep_gas_pls_raw"]=str(prep_before+used)
     self.save_position()
     self.exit_approval_gas_pls_raw=prep_before+used
   allowance=int(self.token(target).functions.allowance(self.address,spender).call())
@@ -3051,8 +3067,8 @@ class Engine:
    self.ensure_exact_exit_allowance(position,target,amount,spender)
    return self.simulate_pulsex_tax_output(route,amount)
   with self.lock:
-   current=self.position
-   if current and current.get("entry_tx")==position.get("entry_tx"):
+   current=next((p for p in self.open_positions() if p.get("entry_tx")==position.get("entry_tx")),None)
+   if current:
     self.exit_approval_gas_pls_raw=int(current.get("exit_prep_gas_pls_raw",0) or 0)
   return int(quote)
 
