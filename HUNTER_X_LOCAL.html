@@ -2773,11 +2773,11 @@ function renderPair(target){
   setText(prefix+"Price",ref&&ref.available?fmtMoney(ref.priceUsd,7):"—");setText(prefix+"UsdChange",ref&&ref.available?fmtPct(ref.change5m):"—");
   setText(prefix+"MarketCap","MCap —");
   ["Liquidity","Volume","Txns","1m","5m","15m"].forEach(k=>setText(prefix+k,ref&&ref.available&&k==="Liquidity"?fmtMoney(ref.liquidity,0):ref&&ref.available&&k==="Volume"?fmtMoney(ref.volume5m,0):"—"));
-  setText(prefix+"1h",ref&&ref.available?fmtPct(ref.change1h):"—");
+  setText(prefix+"1h",ref&&ref.available&&ref.change1h!==undefined&&ref.change1h!==null?fmtPct(Number(ref.change1h)):"—");
   setText(prefix+"Score","Reference only");const scoreBar=$(prefix+"ScoreBar");if(scoreBar)scoreBar.style.width="0%";
   setText(prefix+"Signal",ref&&ref.available?"NO PCOCK ROUTE":"NO POOL");setClass(prefix+"Signal","signal warn");return null;
  }
- const h1=m.r1h!==undefined&&m.r1h!==null?m.r1h:num(m.pair.priceChange&&m.pair.priceChange.h1);
+ const h1Raw=m.r1h!==undefined&&m.r1h!==null?m.r1h:(m.pair.priceChange&&m.pair.priceChange.h1);const h1=h1Raw!==undefined&&h1Raw!==null&&Number.isFinite(Number(h1Raw))?Number(h1Raw):null;
  setText(prefix+"PoolSub",(state.pairs[target]||[]).length+" matching pool(s) · best by depth / activity · "+String(m.pair.dexId||"venue"));
  setText(prefix+"Price",m.price===null?"—":fmtMoney(m.price,7));setText(prefix+"UsdChange",fmtPct(m.r5!==null?m.r5:num(m.pair.priceChange&&m.pair.priceChange.m5)));
  setClass(prefix+"UsdChange",(m.r5||0)>=0?"up":"down");setText(prefix+"MarketCap",m.marketCap===null?"MCap unverified":"MCap "+fmtMoney(m.marketCap,0));
