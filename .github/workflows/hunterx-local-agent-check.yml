@@ -27,9 +27,11 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install local agent dependencies
-        run: python -m pip install -r requirements_hunterx.txt
+        run: python -m pip install -r requirements_hunterx.txt pyflakes
       - name: Compile local agent and route helpers
         run: python -m py_compile hunterx_local_agent.py hunterx_multidex.py
+      - name: Detect undefined Python names
+        run: python -m pyflakes hunterx_local_agent.py hunterx_multidex.py
       - name: Test route safety and five-cent selection
         run: python -m unittest discover -s tests -v
       - name: Check dashboard JavaScript syntax
@@ -43,12 +45,14 @@ jobs:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
           for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"',
-            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'id="pulseMatrixCanvas"', 'id="assetTogglePCOCK"', 'id="assetTogglePNS"', 'id="assetToggleDEX"', 'id="assetToggleLEND"', 'id="assetToggleHEX"', 'function renderAssetToggles()', 'function toggleAssetEnabled(target)', 'TRADE_TARGETS.forEach(target=>{', 'assetToggle.addEventListener("click",()=>toggleAssetEnabled(target))', 'id="stopLossStatus"', 'id="stopLossEnabled"', 'id="stopLossRange"', 'localApi("/stop-loss","POST"', 'id="pulseMatrixLegend"', 'function buildPulseMatrixSeries(now=Date.now())', 'function drawPulseMatrix(now)', 'stopLossBps', 'stopLossEnabled', 'stop_loss_triggered', 'ASSET_FILTER enabled=', 'PULSE_MATRIX=', 'usdCoverage=', 'observationSource', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'id="metalLedger"', 'id="portfolioTotalUsd"', 'id="portfolioHoldingRows"', 'id="tradeLedgerRows"', 'id="tradeLedgerCanvas"', 'function walletUsdMarks(s=state)', 'function renderPortfolioLedger()', 'function drawTradeLedgerGraph(now=0)', 'HUNTER_X_BUILD_VERSION="2.7.0"', 'state.normalPollSeconds=Number(data.normalPollSeconds??5)', 'state.positionExitRefreshSeconds=Number(data.positionExitRefreshSeconds??3)', 'lastExitError:p.last_exit_error||null', 'const portfolioExitError=(state.positions||[]).some(p=>!!p.lastExitError)', 'id="portfolioOrbitDeck"', 'id="portfolioDeckSlots"', 'function renderPortfolioOrbitDeck()', 'LOW_VOLUME permits up to 3 distinct tracked assets', 'POSITION_PORTFOLIO', 'EXECUTION_CADENCE', 'state.openPositionCount', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.7.0', 'const CHAT_REPORT_MAX_CHARS=14000;', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'state.positionBalanceRaw=data.positionBalanceRaw', 'entryMarketSnapshot:data.position.entry_market_snapshot', 'operative_target_bps', 'operative_exit_mode', 'time_taper_stage', 'time_taper_target_bps', 'EXIT_SCHEDULE', 'TRADE_ROWS_META', 'slice(-12)', 'ENTRY_MARKET=', 'CASHOUT_RESULT=', 'PORTFOLIO_USD total=', 'WALLET_USD_HOLDINGS=', 'TRADE_LEDGER count=', 'TRADE_ROWS_BEGIN', 'activeTarget', 'LOW-VOLUME FAST CYCLE:', 'NORMAL CYCLE:', 'Adaptive market signal', 'OPERATIVE EXIT RULE:', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'id="pulseMatrixCanvas"', 'id="assetTogglePCOCK"', 'id="assetTogglePNS"', 'id="assetToggleDEX"', 'id="assetToggleLEND"', 'id="assetToggleHEX"', 'function renderAssetToggles()', 'function toggleAssetEnabled(target)', 'TRADE_TARGETS.forEach(target=>{', 'assetToggle.addEventListener("click",()=>toggleAssetEnabled(target))', 'id="stopLossStatus"', 'id="stopLossEnabled"', 'id="stopLossRange"', 'localApi("/stop-loss","POST"', 'id="pulseMatrixLegend"', 'function buildPulseMatrixSeries(now=Date.now())', 'function drawPulseMatrix(now)', 'stopLossBps', 'stopLossEnabled', 'stop_loss_triggered', 'ASSET_FILTER enabled=', 'PULSE_MATRIX=', 'usdCoverage=', 'observationSource', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'id="metalLedger"', 'id="portfolioTotalUsd"', 'id="portfolioHoldingRows"', 'id="tradeLedgerRows"', 'id="tradeLedgerCanvas"', 'function walletUsdMarks(s=state)', 'function renderPortfolioLedger()', 'function drawTradeLedgerGraph(now=0)', 'HUNTER_X_BUILD_VERSION="2.8.0"', 'id="hunterCoreModule"', 'function scheduleSignerRetry()', 'marketFeedErrors', 'function normalizePairRows(raw,target)', 'DASHBOARD RENDER ERROR', 'state.normalPollSeconds=Number(data.normalPollSeconds??5)', 'state.positionExitRefreshSeconds=Number(data.positionExitRefreshSeconds??3)', 'lastExitError:p.last_exit_error||null', 'const portfolioExitError=(state.positions||[]).some(p=>!!p.lastExitError)', 'id="portfolioOrbitDeck"', 'id="portfolioDeckSlots"', 'function renderPortfolioOrbitDeck()', 'LOW_VOLUME permits up to 3 distinct tracked assets', 'POSITION_PORTFOLIO', 'EXECUTION_CADENCE', 'state.openPositionCount', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.8.0', 'const CHAT_REPORT_MAX_CHARS=14000;', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'state.positionBalanceRaw=data.positionBalanceRaw', 'entryMarketSnapshot:data.position.entry_market_snapshot', 'operative_target_bps', 'operative_exit_mode', 'time_taper_stage', 'time_taper_target_bps', 'EXIT_SCHEDULE', 'TRADE_ROWS_META', 'slice(-12)', 'ENTRY_MARKET=', 'CASHOUT_RESULT=', 'PORTFOLIO_USD total=', 'WALLET_USD_HOLDINGS=', 'TRADE_LEDGER count=', 'TRADE_ROWS_BEGIN', 'activeTarget', 'LOW-VOLUME FAST CYCLE:', 'NORMAL CYCLE:', 'Adaptive market signal', 'OPERATIVE EXIT RULE:', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/hunterx-dashboard.js
+      - name: Detect undefined dashboard JavaScript names
+        run: npx --yes eslint@8.57.1 --no-eslintrc --env browser,es2021 --parser-options '{"ecmaVersion":2022}' --rule 'no-undef:error' --global Web3 /tmp/hunterx-dashboard.js
           node - <<'NODE'
           const fs = require("fs");
           const vm = require("vm");
@@ -144,7 +148,7 @@ jobs:
             }
             vm.runInNewContext(testCode, context);
             const directReport = context.buildReport(state, profile, []);
-            assert(directReport.includes("HUNTER X CHAT REPORT v2.7.0"), "direct report header missing: " + directReport.slice(0, 160));
+            assert(directReport.includes("HUNTER X CHAT REPORT v2.8.0"), "direct report header missing: " + directReport.slice(0, 160));
             const previousHistory = state.history;
             const previousBestMetric = context.bestMetric;
             state.history = {};
@@ -165,7 +169,7 @@ jobs:
             context.bestMetric = previousBestMetric;
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v2.7.0"), "copied report missing header: " + report.slice(0, 180) + " | status=" + elements.footerStatus.textContent);
+            assert(report.includes("HUNTER X CHAT REPORT v2.8.0"), "copied report missing header: " + report.slice(0, 180) + " | status=" + elements.footerStatus.textContent);
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -236,7 +240,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v2.7.0"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v2.8.0"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -342,7 +346,7 @@ jobs:
           assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
           assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
           assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
-          assert h.AGENT_VERSION == "2.7.0"
+          assert h.AGENT_VERSION == "2.8.0"
           assert callable(getattr(h.Engine, "open_positions", None))
           assert callable(getattr(h.Engine, "add_tracked_position", None))
           assert callable(getattr(h.Engine, "remove_tracked_position", None))
@@ -831,7 +835,7 @@ jobs:
                   migrated.load_settings()
                   persisted = json.loads(h.SETTINGS_PATH.read_text(encoding="utf-8"))
                   assert migrated.slippage_bps == 4 and migrated.take_profit_bps == 10112
-                  assert persisted["schema_version"] == 7 and persisted["slippage_bps"] == 4
+                  assert persisted["schema_version"] == 8 and persisted["slippage_bps"] == 4
           finally:
               h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
           dashboard_source = open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
