@@ -1,6 +1,34 @@
-# HUNTER X 2.9.0 — OBSIDIAN LIQUID CORE
+# HUNTER X 2.9.0 — STARSHIP FLIGHT DECK
 
-**Status: 2.9.0 candidate on the existing draft PR #8.** The current branch revision is `2ebcd47729062fcbc49f04de16d3b17bb37610c6`. The latest complete green CI checkpoint before the final optional tab-focus guard was run #741 (all checks including Python lint, 88 tests, JavaScript syntax and ESLint no-undef). The new revision reruns the same suite with the guarded reconnect listener. Do not arm AUTO until that latest CI run is green and the local signer/dashboard both show 2.9.0.
+**Status: 2.9.0 candidate on draft PR #8.** Final PR-head CI run #756 passed all checks and **88 unit tests**. Runtime source revision: `9c5df3a683000053b69308c09314abe8611f7271`. The Windows launcher pins all four downloaded runtime files to that exact source revision, and the file hashes were verified against it.
+
+## 2.9.0 — full application redesign
+
+HUNTER X is now presented as one immersive flight console, not a page of stacked cards. The header, wallet equity, realized trade ledger, portfolio, live market field, price traces, intelligence, animated liquid vials, profit gauges, controls, pair details, pool map, activity, dedicated wallet, route readiness and signer profile all live inside the same scrollable cockpit hull.
+
+- Single beveled black-metal hull with smoked transparent glass, reflective chrome edges, neon cyan/lime/violet instrument lighting, 3D perspective tilt and pointer-responsive parallax.
+- The old separate Advanced drawer is removed. Market, wallet, route and signer systems are permanently part of the same instrument surface.
+- The former NEXUS-branded panel is now a tactical route projection. The five-asset live market plot and liquid-vial instruments are embedded directly in the flight deck.
+- The five animated vials continue to reflect current pool liquidity, five-minute volume and buy pressure. Canvas animation and CSS depth respect reduced-motion settings.
+- All existing interactive controls remain live: PCOCK/PNS/DEX/LEND/HEX selection and switches, target adjustment, slippage, Force Buy, Cash Out, autopilot, portfolio tracking and signer retry. No control has been replaced with a static mockup.
+- The entire dashboard is contained in one shell with a single internal scroll surface; there are no separate page-level dashboard cards.
+
+## Reliability carried into 2.9.0
+
+- The reported `p is not defined` runtime bug is corrected. CI now checks extracted dashboard JavaScript for undefined names with ESLint `no-undef`.
+- Browser and signer market feeds fail independently by symbol; a broken feed no longer discards successful market data. Failed assets retry on the next scan and render errors are distinguished from feed errors.
+- Local signer status retries with exponential backoff from 2 to 30 seconds, single-flight status requests, manual retry and a reconnect attempt when the tab becomes visible. A browser cannot start a stopped Windows process; launch the local terminal again if it was closed.
+- Settings schema 8 enables PCOCK, PNS, DEX, LEND and HEX once on first migration; user selections are persisted after that.
+
+## Verification
+
+[Final PR CI run #756](https://github.com/Shizbox/Shizbox/actions/runs/53267317027) passed Python compilation, pyflakes, **88 unit tests**, route-safety/$0.05 checks, JavaScript syntax, ESLint no-undef, optional market-tile DOM test and import/strategy/reserve smoke tests.
+
+Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
+
+PR #8 remains open as a draft and is not merged. AUTO remains OFF by default. No live transaction was sent by this UI change. Start 2.9.0, verify both agent and dashboard show 2.9.0, confirm the five enabled assets and feeds, and inspect wallet, positions, Cash Out and the new cockpit before arming.
+
+---
 
 ## What changed in 2.9.0
 
