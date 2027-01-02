@@ -416,6 +416,33 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
             })
 
+    def test_exit_cycle_does_not_change_selected_cashout_lot_while_managing_other_positions(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        a = {"target": "PCOCK", "entry_tx": "0xPCOCK", "entry_regime": "LOW_VOLUME"}
+        b = {"target": "PNS", "entry_tx": "0xPNS", "entry_regime": "LOW_VOLUME"}
+        selected = {"target": "DEX", "entry_tx": "0xDEX", "entry_regime": "LOW_VOLUME"}
+        engine.positions = [a, b, selected]
+        engine.position = selected
+        engine.armed = True
+        engine.busy = False
+        engine.busy_reason = None
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.last_trade_at = time.time()
+        engine.last_update = 0
+        engine.exit_status = None
+        calls = []
+        engine.chain_check = lambda: None
+        engine.pls = lambda: int(300000 * (10 ** 18))
+        engine.manage_exit = lambda position=None: calls.append(position)
+        Engine.cycle(engine)
+        self.assertEqual([p["target"] for p in calls], ["PCOCK", "PNS", "DEX"])
+        self.assertIs(engine.position, selected)
+        self.assertEqual(engine.position["entry_tx"], "0xDEX")
+        self.assertEqual(len(Engine.open_positions(engine)), 3)
+
     def test_multi_position_persistence_migrates_legacy_single_position(self):
         old_app_dir, old_position_path = agent_module.APP_DIR, agent_module.POSITION_PATH
         try:
