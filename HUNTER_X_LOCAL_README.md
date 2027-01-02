@@ -1,6 +1,34 @@
-# HUNTER X 2.4.0 — Global Asset Controls + Timestamped Execution Audit
+# HUNTER X 2.5.0 — Responsive Asset Controls + 25% Lower Profit Targets + 1% Stop-Loss
 
-**Status: HUNTER X 2.4.0 engineering release. GitHub Actions run #572 passed: Python compilation, all 65 unit tests, route-safety and five-cent selection, dashboard JavaScript syntax, clipboard success/fallback and oversized-report regression, optional market-tile DOM checks, and the strategy/reserve smoke test. Adds persistent global ON/OFF switches for PCOCK, PNS, DEX, LEND and HEX; timestamped market observations; clearer partial-USD coverage; richer trade route/gas audit; and Pulse Matrix freshness diagnostics. This validates software only—not live fills or profitability. AUTO remains OFF by default.**
+**Status: HUNTER X 2.5.0 engineering release candidate. Fixes global asset-switch click handling; lowers profit targets 25%; adds a 1.00% net-of-gas stop-loss independent of AUTO; measures PulseX transfer-tax output after exact position-sized approval; and counts approval gas separately in exit P/L. GitHub Actions run #598 is validating the current source and 70+ unit tests. AUTO remains OFF by default. No live fills or profitability are claimed.**
+
+## HUNTER X 2.5.0 · working asset switches, smaller profit targets and net stop-loss
+
+### Corrected global asset switches
+The five global trade-universe controls (PCOCK, PNS, DEX, LEND and HEX) now use explicit click listeners attached inside the dashboard's private JavaScript scope. The old inline `onclick` handlers could not resolve the IIFE-scoped toggle function, so clicks did nothing. The listeners update the persistent signer setting through the local API. OFF continues to mean monitoring ON / new buys OFF; tracked-position exit and Cash Out remain available. CI asserts all five listeners exist and the old inline handler is absent.
+
+### Profit schedule scaled 25% lower
+- Default configured ceiling: **+2.25%** (from +3.00%).
+- Adaptive floor / middle: **+1.13% / +1.88%**.
+- LOW_VOLUME exit targets: **+0.75% / +1.13%**.
+- Trailing activation: **+2.25% peak**, 0.75% giveback, +1.13% net lock.
+- Thirty-minute recovery floor: **+0.38%**.
+- Target controls now adjust in 0.01% increments and accept +0.38% through +11.25%.
+
+Saved user take-profit values from schema v4 and earlier are proportionally reduced by 25% during schema v5 migration. Legacy pre-v4 +0.50% / +1.00% ceilings retain the prior migration behavior first, then are scaled. Existing 0.04% slippage and all low-volume route/friction rejection gates remain intact.
+
+### One-percent net-of-gas stop-loss
+A tracked position is eligible for the stop-loss when the measured reverse-route proceeds, after configured slippage, entry gas and estimated exit/preparation gas, reach **-1.00% net**. The stop-loss check runs even with AUTO OFF. When triggered, the signer refreshes the route and checks the stop again before signing. The minimum received amount still enforces configured slippage.
+
+PulseX v1/v2 fee-on-transfer exits require a confirmed exact allowance for the saved position size before receiver output is measured. The local signer uses a position-sized approval (never unlimited), then simulates recipient output. Actual approval gas is saved separately in the position and included in realized net P/L. If the route or transfer-tax result cannot be verified, the bot will not invent a measured loss or sell using gross-only output; the position remains tracked for a verified route or manual Cash Out.
+
+A -1.00% threshold is a trigger, **not a guaranteed maximum realized loss**: the market can move between quote and confirmation, and a transaction can fail its slippage/minimum-output check. Exact approvals may require one or two on-chain approval transactions and gas when a route has no sufficient allowance. Turning an asset OFF never disables this guard on an already tracked position.
+
+### Reporting / execution audit
+The exit report now identifies stop-loss state and trigger reason, measured exit route, exact pool/fee legs, entry and exit gas, separate exit-approval preparation gas, and proceeds. Cash Out net P/L includes pre-existing exact-approval gas as well as entry and sell gas. The copied report continues to show partial USD mark coverage rather than presenting a partial USD sum as a complete ledger value.
+
+This is software risk control, not proof of profitable trading. The 117-bps PNS route remains blocked against the 100-bps LOW_VOLUME friction ceiling; that guard was deliberately not loosened. AUTO remains OFF by default.
+
 
 ## HUNTER X 2.4.0 · global asset controls and evidence-grade trade reporting
 
