@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.3.1 · NEXUS Cockpit</title>
+<title>HUNTER X 2.5.0 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -1862,7 +1862,7 @@ function renderAutoPanel(){
   if(market)setText("positionMarket",p.target+" / "+quoteAsset+" · "+(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):quoteAsset+" route"));
   if(sub){const held=x&&x.hold_seconds!==null&&x.hold_seconds!==undefined?Number(x.hold_seconds):(p.openedAt?Math.max(0,Math.floor((Date.now()-p.openedAt)/1000)):null);setText("positionSub","Tracked lot · "+(held===null?"hold time unknown":"held "+formatDuration(held)+" / "+formatDuration(state.maxHoldSeconds))+" · target "+targetPctText(activeTarget)+" "+(x&&x.time_taper_stage?String(x.time_taper_stage).replace(/_/g," "):"market base")+" · quote "+quoteAsset+" · signer "+(state.agentVersion||"connecting"));}
   if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":x&&x.stop_loss_triggered?"STOP LOSS TRIGGERED":!state.autoArmed?"1% STOP-LOSS ONLY · AUTO PROFIT EXIT OFF":x?(x.eligible?"EXIT READY":x.gas_conversion_ready===false?"GAS CONVERSION LOCK":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":x&&x.stop_loss_triggered?" bad":state.autoArmed&&x&&x.eligible?"":!x?" warn":"");}
-  const operativeBps=x?Number(x.operative_target_bps??(x.recovery_mode?10050:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:activeTarget)):activeTarget;
+  const operativeBps=x?Number(x.operative_target_bps??(x.recovery_mode?10038:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:activeTarget)):activeTarget;
   const operativeMode=x?(x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":"ADAPTIVE")):"ADAPTIVE";
   const taperStage=x&&x.time_taper_stage?String(x.time_taper_stage).replace(/_/g," "):"MARKET BASE";
   const taperBase=x&&x.time_taper_base_bps?Number(x.time_taper_base_bps):activeTarget;
@@ -1883,7 +1883,7 @@ function renderAutoPanel(){
   if(x)lines.push("Latest estimate: "+(netValue===null?"net quote unavailable":fmtQty(netValue,4)+" "+quoteAsset)+" · estimated net P/L "+(profit===null?"unavailable":fmtQty(profit,4)+" "+quoteAsset)+" ("+(pct===null?"n/a":pct.toFixed(3)+"%")+")");
   else lines.push("LIVE QUOTE: no successful full reverse-route Quoter valuation reported yet.");
   if(x)lines.push("Gas: entry "+String(x.entry_gas_quote||"unavailable")+" "+quoteAsset+" · exit estimate "+String(x.estimated_exit_gas_quote||"unavailable")+" "+quoteAsset+" · PLS gas reserve untouched.");
-  if(x&&x.peak_net_return_bps!==undefined&&x.peak_net_return_bps!==null)lines.push("Profit trail: net peak +"+(Number(x.peak_net_return_bps)/100).toFixed(2)+"% · 1.00% giveback trigger after +2.25% peak · "+(x.trailing_profit_triggered?"TRIGGERED":"watching")+" · +1.13% net lock floor.");
+  if(x&&x.peak_net_return_bps!==undefined&&x.peak_net_return_bps!==null)lines.push("Profit trail: net peak +"+(Number(x.peak_net_return_bps)/100).toFixed(2)+"% · 0.75% giveback trigger after +2.25% peak · "+(x.trailing_profit_triggered?"TRIGGERED":"watching")+" · +1.13% net lock floor.");
   if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
   if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · proceeds return to "+quoteAsset+".");
   if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
@@ -2129,7 +2129,7 @@ function renderAll(){
   setText("decisionTitle",m.signal==="SURGE"?"Acceleration detected":m.signal==="BUILD"?"Trend building":"Eligible market · observe");
   setText("decisionSub",m.target+" · "+(m.routeName||"direct PCOCK")+" · score "+score.toFixed(0)+"/100");
   setText("decisionMode",m.signal);setClass("decisionMode","tag"+(m.signal==="COOLING"?" bad":""));
-  setText("decisionExplain",(m.reason||"Signer route ranked by live volume, trend, buy pressure, depth and verified complete-route Quoter output.")+" Current regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+". Entry candidates already pass estimated two-leg friction and quote-denominated gas checks; low-volume targets are +0.50% to +1.00% net only when achieved after costs. Heuristic only, not a prediction.");
+  setText("decisionExplain",(m.reason||"Signer route ranked by live volume, trend, buy pressure, depth and verified complete-route Quoter output.")+" Current regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+". Entry candidates already pass estimated two-leg friction and quote-denominated gas checks; low-volume targets are +0.75% to +1.13% net only when achieved after costs. Heuristic only, not a prediction.");
  }else{
   setText("statLeader","—");setText("statLeaderSub","No candidate passed live route and activity checks");setText("statTarget","—");
   setText("readyCandidate","NO QUALIFIED ROUTE");setClass("readyCandidate","warntext");setText("readyMomentum","Collecting history");
@@ -2743,7 +2743,7 @@ function renderAutomationPlan(){
   const routeName=x&&x.route_name?x.route_name:(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):"saved verified route");
   lines.push("OPEN: "+p.target+" · "+qa+"-quoted position · entry route "+routeName+".");
   lines.push("Tracked quantity "+fmtQty(qty,4)+" "+p.target+" · actual spent "+fmtQty(cost,4)+" "+qa+" · exit floor "+fmtQty(floor,4)+" "+qa+".");
-  const operative=Number(x&&x.operative_target_bps!==undefined?x.operative_target_bps:(x&&x.recovery_mode?10050:x&&x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:active));
+  const operative=Number(x&&x.operative_target_bps!==undefined?x.operative_target_bps:(x&&x.recovery_mode?10038:x&&x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:active));
   const operativeMode=x&&(x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":"ADAPTIVE"))||"ADAPTIVE";
   lines.push("Adaptive market signal: "+targetPctText(active)+" · "+(x&&x.adaptive_target_reason||"waiting for fresh volume, momentum and pressure data."));
   lines.push("OPERATIVE EXIT RULE: "+operativeMode+" · "+targetPctText(operative)+" net of gas · "+(x&&x.exit_reason||"waiting for a fresh reverse quote")+".");
@@ -2812,8 +2812,10 @@ function buildChatReport(s,profile,browserMarkets){
    " entryPools="+clean((trade.entry_route&&trade.entry_route.pairs||[]).join(","),72)+
    " exit="+clean(exitRoute.join(">"),36)+" exitFees="+clean((trade.route&&trade.route.fees||[]).join(","),28)+
    " exitPools="+clean((trade.route&&trade.route.pairs||[]).join(","),72)+
+   " exitReason="+clean(trade.exit_reason,48)+" stopLoss="+!!trade.stop_loss_triggered+
    " entryGasPLS="+clean(trade.entry_gas_pls_raw,24)+" exitGasPLS="+clean(trade.exit_gas_pls_raw,24)+
-   " entryGasQuote="+clean(trade.entry_gas_quote_raw,24)+" entryTx="+clean(trade.entry_tx,22)+" exitTx="+clean(trade.tx,22);
+   " exitPrepGasPLS="+clean(trade.exit_prep_gas_pls_raw,24)+" entryGasQuote="+clean(trade.entry_gas_quote_raw,24)+
+   " exitPrepGasQuote="+clean(trade.exit_prep_gas_quote_raw,24)+" entryTx="+clean(trade.entry_tx,22)+" exitTx="+clean(trade.tx,22);
  }).join("\n");
  const walletUsdRows=walletMarks.holdings.filter(row=>row.amount>0).map(row=>
   "HOLDING_USD "+row.symbol+" qty="+num(row.amount,8)+" priceUSD="+(row.price===null?"unavailable":num(row.price,10))+
@@ -2841,7 +2843,7 @@ function buildChatReport(s,profile,browserMarkets){
  const entryAuditVersion=field(p,"entryAuditVersion","entry_audit_version")??field(t,"entryAuditVersion","entry_audit_version");
  const entryMarket=field(p,"entryMarketSnapshot","entry_market_snapshot")||field(t,"entryMarketSnapshot","entry_market_snapshot")||{};
  const entryRouteAudit=field(p,"entryRoute","entry_route")||field(t,"entryRoute","entry_route")||p&&p.route||{};
- const operativeTargetBps=Number(x.operative_target_bps??(x.recovery_mode?10050:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:x.active_take_profit_bps??s.activeTakeProfitBps));
+ const operativeTargetBps=Number(x.operative_target_bps??(x.recovery_mode?10038:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:x.active_take_profit_bps??s.activeTakeProfitBps));
  const operativeExitMode=x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":x.exit_reason?"ADAPTIVE":"NONE");
  const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
  const exitFees=Array.isArray(exitRoute.fees)?exitRoute.fees.join(","):"n/a";
