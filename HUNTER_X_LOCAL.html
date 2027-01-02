@@ -1423,13 +1423,15 @@ function renderCockpitControls(){
  const positionLimit=Math.max(1,Number(state.maxOpenPositions||1));
  const activePositions=Number(state.openPositionCount??(state.position?1:0));
  const selectedAlreadyTracked=(state.positions||[]).some(p=>p.target===selected);
- const portfolioCanAdd=activePositions<positionLimit&&!selectedAlreadyTracked;
+ const portfolioExitError=(state.positions||[]).some(p=>!!p.lastExitError);
+ const portfolioCanAdd=activePositions<positionLimit&&!selectedAlreadyTracked&&!portfolioExitError;
  const gates=state.agentVersion===HUNTER_X_BUILD_VERSION&&!!selected&&assetEnabled&&state.localMode&&!!state.address&&Number(state.chainId)===CHAIN&&state.routerVerified.ok&&
   Number(state.plsBalance)>=state.gasReserve&&Number(state.availableQuoteBalance)>0&&portfolioCanAdd&&!state.autoBusy&&!locked&&!state.positionBalanceMismatch&&marketPass;
  const force=$("forceBuyBtn");if(force)force.disabled=!gates;
  let hint;
  if(locked)hint="EXECUTION LOCKED · unresolved transaction "+String(state.pendingTxHash||"").slice(0,18)+"… must be reconciled before any new order.";
  else if(state.positionBalanceMismatch)hint="POSITION ACCOUNTING LOCK · reconcile the confirmed partial sale before a new entry or exit.";
+ else if(portfolioExitError)hint="NEW ENTRIES PAUSED · a tracked position has an unresolved exit-check error. Wait for a clean route and valuation check.";
  else if(state.position&&!portfolioCanAdd)hint="PORTFOLIO CAP "+activePositions+"\/"+positionLimit+" · "+(selectedAlreadyTracked?selected+" is already tracked. Choose another asset.":"Wait for a tracked lot to close before adding another.");
  else if(state.position)hint="PORTFOLIO ACTIVE "+activePositions+"\/"+positionLimit+" · each open asset is monitored separately; one signer serializes transactions.";
  else if(state.autoBusy&&!state.position&&!state.pendingTxHash&&!state.txOutcomeUncertain)hint="MARKET ROUTE SCAN IN PROGRESS · Force Buy and autopilot will unlock when the signer finishes checking pools and Quoter routes.";
