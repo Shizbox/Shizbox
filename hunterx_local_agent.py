@@ -2485,23 +2485,26 @@ class Engine:
  def manage_exit(self,emergency_stop=False):
   p=self.position;target=p["target"];amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
   quote_asset=p.get("quote_asset","PCOCK")
+  if not self.armed and not emergency_stop:return
   if self.balance(target)<amount:raise RuntimeError("Tracked target balance is below the saved position.")
-  exit_route,quote,route_name=self.best_exit_route(target,amount,p)
-  self.record_exit_check(target,quote,cost)
-  if not (self.exit_status or {}).get("eligible"):return
   self.operation_gas_cost_pls_raw=0
   self.exit_approval_gas_pls_raw=int(p.get("exit_prep_gas_pls_raw",0) or 0)
-  before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
-  approved_spender=self.current_exit_spender
-  self.approve_exact(target,amount,approved_spender)
+  exit_route,quote,route_name=self.best_exit_route(target,amount,p)
+  quote=self.measure_exit_quote(p,target,amount,exit_route,quote)
+  self.record_exit_check(target,quote,cost)
+  if not (self.exit_status or {}).get("eligible"):return
   if not self.armed and not emergency_stop:return
+  # Any new approvals are performed and persisted before wallet-delta baselines,
+  # so their gas is counted exactly once as preparation cost, not as sell gas.
+  approved_spender=self.current_exit_spender
+  self.ensure_exact_exit_allowance(p,target,amount,approved_spender)
   fresh_route,fresh,route_name=self.best_exit_route(target,amount,p)
-  if self.current_exit_spender.lower()!=approved_spender.lower():
-   self.approve_exact(target,amount,self.current_exit_spender)
-  self.exit_approval_gas_pls_raw+=int(self.operation_gas_cost_pls_raw)
-  if self.exit_approval_gas_pls_raw:
-   p["exit_prep_gas_pls_raw"]=str(self.exit_approval_gas_pls_raw)
-   self.save_position()
+  fresh_spender=self.current_exit_spender
+  if fresh_spender.lower()!=approved_spender.lower():
+   self.ensure_exact_exit_allowance(p,target,amount,fresh_spender)
+  fresh=self.measure_exit_quote(p,target,amount,fresh_route,fresh)
+  self.exit_approval_gas_pls_raw=int(p.get("exit_prep_gas_pls_raw",0) or 0)
+  self.operation_gas_cost_pls_raw=0
   _,threshold=self.record_exit_check(target,fresh,cost)
   latest_status=self.exit_status or {}
   if not latest_status.get("eligible"):return
@@ -2513,6 +2516,7 @@ class Engine:
   if min_out<=0:raise RuntimeError("Exit minimum output could not be calculated safely.")
   native_output=fresh_route.get("kind")=="umbra" and fresh_route["tokens"][-1]=="PLS"
   if (not self.armed and not emergency_stop) or self.cashout_requested:return
+  before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
   exit_reason=str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT"))
   tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+exit_reason)
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
@@ -2815,34 +2819,52 @@ class Engine:
   worker.start()
   return True
 
+ def ensure_exact_exit_allowance(self,position,target,amount,spender):
+  """Confirm a position-sized exit allowance and persist its real PLS gas cost."""
+  with self.lock:
+   current=self.position
+   if (not current or current.get("entry_tx")!=position.get("entry_tx") or
+       current.get("amount_raw")!=position.get("amount_raw")):
+    raise RuntimeError("Exit approval cancelled: the tracked position changed.")
+   if self.cashout_requested:
+    raise RuntimeError("Exit approval paused: a manual Cash Out is queued.")
+   prep_before=int(current.get("exit_prep_gas_pls_raw",0) or 0)
+  self.exit_approval_gas_pls_raw=prep_before
+  self.operation_gas_cost_pls_raw=0
+  self.approve_exact(target,amount,spender)
+  used=int(self.operation_gas_cost_pls_raw)
+  if used:
+   with self.lock:
+    current=self.position
+    if not current or current.get("entry_tx")!=position.get("entry_tx"):
+     raise RuntimeError("Exit approval confirmed but the tracked position changed; reconcile before another order.")
+    prep_before=int(current.get("exit_prep_gas_pls_raw",0) or 0)
+    current["exit_prep_gas_pls_raw"]=str(prep_before+used)
+    self.save_position()
+    self.exit_approval_gas_pls_raw=prep_before+used
+  allowance=int(self.token(target).functions.allowance(self.address,spender).call())
+  if allowance<amount:
+   raise RuntimeError("Exact exit allowance was not confirmed for the selected verified route.")
+  self.operation_gas_cost_pls_raw=0
+  return allowance
+ def measure_exit_quote(self,position,target,amount,route,quote):
+  """Return measured receiver output for PulseX tax routes; never trust gross-only quotes."""
+  if route.get("kind") in ("pulsex_v1","pulsex_v2"):
+   spender=self.exit_route_spender(route)
+   self.ensure_exact_exit_allowance(position,target,amount,spender)
+   return self.simulate_pulsex_tax_output(route,amount)
+  with self.lock:
+   current=self.position
+   if current and current.get("entry_tx")==position.get("entry_tx"):
+    self.exit_approval_gas_pls_raw=int(current.get("exit_prep_gas_pls_raw",0) or 0)
+  return int(quote)
+
  def _position_valuation_worker(self,position):
   target=position.get("target");amount=int(position.get("amount_raw",0))
   try:
    route,quote,route_name=self.best_exit_route(target,amount,position)
    quote_is_measured=True
-   if route.get("kind") in ("pulsex_v1","pulsex_v2"):
-    spender=self.exit_route_spender(route)
-    allowance=int(self.token(target).functions.allowance(self.address,spender).call())
-    if allowance<amount:
-     # Exact exit-only approval lets us measure receiver output after transfer tax.
-     # No unlimited allowance is issued; the position amount is the exact cap.
-     with self.lock:cashout_pending=bool(self.cashout_requested)
-     if not cashout_pending:
-      self.operation_gas_cost_pls_raw=0
-      self.approve_exact(target,amount,spender)
-      prep_gas=int(self.operation_gas_cost_pls_raw)
-      with self.lock:
-       current=self.position
-       if current and current.get("entry_tx")==position.get("entry_tx") and not self.cashout_requested:
-        prep_total=int(current.get("exit_prep_gas_pls_raw",0) or 0)+prep_gas
-        current["exit_prep_gas_pls_raw"]=str(prep_total)
-        self.exit_approval_gas_pls_raw=prep_total
-        self.save_position()
-      allowance=int(self.token(target).functions.allowance(self.address,spender).call())
-    if allowance>=amount:
-     quote=self.simulate_pulsex_tax_output(route,amount)
-     with self.lock:self.exit_approval_gas_pls_raw=int((self.position or {}).get("exit_prep_gas_pls_raw",0) or 0)
-    else:quote_is_measured=False
+   quote=self.measure_exit_quote(position,target,amount,route,quote)
    with self.lock:
     current=self.position
     same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
