@@ -1,42 +1,30 @@
-# HUNTER X 2.9.0 — STARSHIP FLIGHT DECK
+# HUNTER X 2.10.0 — Fixed Alien Flight Deck + Startup Dip Absorption
 
-**Status: 2.9.0 candidate on draft PR #8.** Final PR-head CI run #756 passed all checks and **88 unit tests**. Runtime source revision: `9c5df3a683000053b69308c09314abe8611f7271`. The Windows launcher pins all four downloaded runtime files to that exact source revision, and the file hashes were verified against it.
+**Status: 2.10.0 candidate on draft PR #8.** Validation is pending for this revision. Runtime files are pinned in the launcher to tested source commit `2ec2b9d811a6b454754805a7d79a6a0e0b7429b0` (Python agent and dashboard). PR #8 remains open and unmerged.
 
-## 2.9.0 — full application redesign
+## 2.10.0 — one fixed cockpit, no scrolling
 
-HUNTER X is now presented as one immersive flight console, not a page of stacked cards. The header, wallet equity, realized trade ledger, portfolio, live market field, price traces, intelligence, animated liquid vials, profit gauges, controls, pair details, pool map, activity, dedicated wallet, route readiness and signer profile all live inside the same scrollable cockpit hull.
+HUNTER X is now arranged as a single fixed desktop flight deck: the cockpit is edge-to-edge, stationary, and designed from the occupant's viewpoint. No pointer tilt, hover parallax, drifting/floating panel or desktop page scroll. The wallet summary, latest trade line, market instruments, 3D liquidity vials, price traces, intelligence, buy/exit controls, pool view, local wallet, route checks and strategy controls remain in the same viewport.
 
-- Single beveled black-metal hull with smoked transparent glass, reflective chrome edges, neon cyan/lime/violet instrument lighting, 3D perspective tilt and pointer-responsive parallax.
-- The old separate Advanced drawer is removed. Market, wallet, route and signer systems are permanently part of the same instrument surface.
-- The five-asset route projection replaces the former NEXUS panel; visible NEXUS branding is gone. The live market plot and liquid-vial instruments are embedded directly in the flight deck.
-- The five animated vials continue to reflect current pool liquidity, five-minute volume and buy pressure. Canvas animation and CSS depth respect reduced-motion settings.
-- All existing interactive controls remain live: PCOCK/PNS/DEX/LEND/HEX selection and switches, target adjustment, slippage, Force Buy, Cash Out, autopilot, portfolio tracking and signer retry. No control has been replaced with a static mockup.
-- The entire dashboard is contained in one shell with a single internal scroll surface; there are no separate page-level dashboard cards.
+- Continuous black-metal hull, reflective chrome seams, smoked glass and restrained neon instruments.
+- Five standing volumetric vials show relative pool depth, 5-minute volume and buy pressure through their liquid level, animated meniscus, bubbles and glow.
+- Market tiles expose 1-minute, 5-minute, 15-minute and 1-hour changes.
+- The 1-hour dip-absorption signal requires a decline of at least 4% over one hour, a 5-minute move no worse than -0.20%, buy pressure of at least 55%, at least 2 buys and 3 transactions. This is a ranking signal, not an unconditional buy.
+- The cockpit keeps the asset switches, adjustable target and slippage, Force Buy, Cash Out, stop-loss, autopilot and partial-sale reconciliation controls connected to the local signer.
 
-## Reliability carried into 2.9.0
+## Startup behavior
 
-- The reported `p is not defined` runtime bug is corrected. CI now checks extracted dashboard JavaScript for undefined names with ESLint `no-undef`.
-- Browser and signer market feeds fail independently by symbol; a broken feed no longer discards successful market data. Failed assets retry on the next scan and render errors are distinguished from feed errors.
-- Local signer status retries with exponential backoff from 2 to 30 seconds, single-flight status requests, manual retry and a reconnect attempt when the tab becomes visible. A browser cannot start a stopped Windows process; launch the local terminal again if it was closed.
-- Settings schema 8 enables PCOCK, PNS, DEX, LEND and HEX once on first migration; user selections are persisted after that.
+The previous `CALIBRATING` state set the entry allocation to 0%, which could leave a new session unable to trade while the 20-sample rolling regime baseline accumulated. During calibration, the entry is now capped at 30% of the configured deployment ceiling. NORMAL remains limited to one open position until the regime is classified. This does **not** arm autopilot: AUTO remains OFF until explicitly armed. It does not bypass liquidity, turnover, buy-flow (for dip signals), route verification, quote simulation, gas, slippage, net-cost or reserve checks.
 
-## Verification
+## Validation
 
-[Final PR-head CI run #757](https://github.com/Shizbox/Shizbox/actions/runs/53267427631) passed Python compilation, pyflakes, **88 unit tests**, route-safety/$0.05 checks, JavaScript syntax, ESLint no-undef, optional market-tile DOM test and import/strategy/reserve smoke tests.
+The revised source and tests are being checked by the PR workflow. CI confirms code and test behavior only; it cannot certify live RPC availability, execution fills or profitability.
 
 Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
 
-PR #8 remains open as a draft and is not merged. AUTO remains OFF by default. No live transaction was sent by this UI change. Start 2.9.0, verify both agent and dashboard show 2.9.0, confirm the five enabled assets and feeds, and inspect wallet, positions, Cash Out and the new cockpit before arming.
+PR #8: https://github.com/Shizbox/Shizbox/pull/8
 
 ---
-
-## Execution protections retained
-
-- LOW_VOLUME allows up to **three distinct tracked assets**; NORMAL remains capped at **one**.
-- Every open lot retains its own quote asset, actual cost basis, entry and exit gas, age, market regime, recovery latch, peak-profit trail and exit-check state. The dedicated EOA signer serializes transactions.
-- A single lot's failed exit check does not prevent other lots from being checked. Any unresolved lot exit error still blocks new entries and Force Buy.
-- The **90% aggregate exposure cap**, **250,000 PLS gas reserve**, **0.04% slippage**, route-quality/friction gates, exact approvals, route simulation and receipt/balance-delta confirmation remain intact.
-- AUTO is OFF by default. The redesigned interface does not change trading decisions or guarantee a fill or profit.
 
 # HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
