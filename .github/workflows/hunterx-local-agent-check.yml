@@ -187,7 +187,7 @@ jobs:
             assert(report.includes("ENTRY_MARKET=liberty-swap pool=0xentrypool"), "closed trade entry-market provenance must remain in the report");
             assert(report.includes("BUSY_REASON=ROUTE_SCAN"), "market scanning must be distinguished from a transaction");
             assert(report.includes("3260.9639"));
-            assert(report.includes("EXIT ceiling=+1.50% active=+1.50%"), "basis points must display as profit percent, not gross percentage");
+            assert(report.includes("EXIT ceiling=+2.25% active=+1.13%"), "reduced configured and adaptive targets must display as profit percent");
             assert(report.length <= 14000, "chat report must fit the configured paste limit");
             if (padding > 0) assert(report.length > 7200, "oversized regression fixture must exceed the old broken 7,200-character gate");
             const lengthMatch = report.match(/REPORT_CHARS=(\d+)\n=== END HUNTER X CHAT REPORT ===$/);
@@ -223,7 +223,7 @@ jobs:
             assert(auditedPositionReport.includes("entryTrigger=AUTOPILOT entryAutoArmed=true"), "entry trigger and armed state must be preserved");
             assert(auditedPositionReport.includes("entryGasQuoteRaw=333 entryGasBasis=ENTRY_TIME_QUOTE_CONVERSION"), "entry gas fields must be preserved");
             assert(auditedPositionReport.includes("balanceRaw=123456 shortfall=0"), "verified tracked-token wallet balance must be displayed");
-            assert(auditedPositionReport.includes("EXIT ceiling=+1.50% active=+1.50% operative=+0.50% mode=RECOVERY"), "operative recovery floor must be separate from adaptive market target");
+            assert(auditedPositionReport.includes("EXIT ceiling=+2.25% active=+1.13% operative=+0.38% mode=RECOVERY"), "reduced operative recovery floor must be separate from adaptive market target");
             assert(auditedPositionReport.includes("ENTRY_MARKET=pulsex pool=0xpool"), "entry market provenance must be reported");
             assert(!report.includes("DRIVER INTERFACE") && !report.includes("<html"),
               "the report must not contain webpage text or markup");
