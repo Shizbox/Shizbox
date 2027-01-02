@@ -1988,10 +1988,10 @@ class Engine:
   return LOW_VOLUME_MAX_OPEN_POSITIONS if str(mode).upper()=="LOW_VOLUME" else 1
  def add_tracked_position(self,position):
   current=self.open_positions()
-  if len(current)>=self.max_open_positions():
-   raise RuntimeError("Position cap reached for the active market regime.")
   if any(p.get("target")==position.get("target") for p in current):
    raise RuntimeError("A position for "+str(position.get("target"))+" is already tracked; duplicate-asset lots are blocked.")
+  if len(current)>=self.max_open_positions():
+   raise RuntimeError("Position cap reached for the active market regime.")
   self.positions=current+[position]
   self.position=position
   self.save_position()
