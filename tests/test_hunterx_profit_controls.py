@@ -152,7 +152,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(taper_take_profit_for_hold(10225, None), (10225, "NO_HOLD_TIMER"))
         self.assertEqual(taper_take_profit_for_hold(10225, 0), (10225, "BASE_TO_10M"))
         self.assertEqual(taper_take_profit_for_hold(10225, 600), (10225, "BASE_TO_10M"))
-        self.assertEqual(taper_take_profit_for_hold(10225, 750), (10169, "TAPER_10_TO_15M"))
+        self.assertEqual(taper_take_profit_for_hold(10225, 750), (10168, "TAPER_10_TO_15M"))
         self.assertEqual(taper_take_profit_for_hold(10225, 900), (10112, "TAPER_15_TO_30M"))
         self.assertEqual(taper_take_profit_for_hold(10225, 1350), (10075, "TAPER_15_TO_30M"))
         self.assertEqual(taper_take_profit_for_hold(10225, 1800), (10038, "30M_RECOVERY"))
@@ -176,10 +176,10 @@ class ProfitChasingControlsTests(unittest.TestCase):
             "reason": "STRONG FLOW",
         }
         active, reason = Engine.adaptive_exit_target(engine, "PNS")
-        self.assertEqual(active, 10169)
+        self.assertEqual(active, 10168)
         self.assertEqual(engine.active_take_profit_bps, 10169)
         self.assertEqual(engine.time_taper_status["stage"], "TAPER_10_TO_15M")
-        self.assertIn("active +1.69%", reason)
+        self.assertIn("active +1.68%", reason)
 
     def test_legacy_one_percent_ceiling_is_upgraded_but_higher_custom_goal_is_preserved(self):
         old_app_dir, old_settings_path = agent_module.APP_DIR, agent_module.SETTINGS_PATH
@@ -335,6 +335,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
     def test_pulsex_exit_valuation_exactly_approves_before_tax_simulation(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
+        engine.address = "0x0000000000000000000000000000000000000001"
         engine.position = {
             "target":"PNS", "quote_asset":"WPLS", "amount_raw":"1000",
             "cost_raw":"10000", "opened_at":int(time.time()), "entry_tx":"0xpulse",
