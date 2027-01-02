@@ -2140,7 +2140,7 @@ class Engine:
      if not any(p.get("entry_tx")==active_key for p in remaining):
       self.position=remaining[-1] if remaining else None
      if self.exit_status and self.exit_status.get("target")!=(self.position or {}).get("target"):
-      self.exit_status=None
+      self.exit_status=(self.position or {}).get("last_exit_status")
     if len(self.open_positions())<self.max_open_positions() and time.time()-self.last_trade_at>=self.current_poll_seconds():
      self.enter()
    elif time.time()-self.last_trade_at>=self.current_poll_seconds():
@@ -2572,8 +2572,9 @@ class Engine:
   recovery_profit_bps=policy["recovery_profit_bps"]
   if age is not None and age>=hold_max_seconds and net_after_exit_gas<economic_cost and position and not recovery_mode:
    with self.lock:
-    if self.position and self.position.get("target")==target:
-     self.position["hold_recovery_mode"]=True;self.save_position()
+    tracked=next((p for p in self.open_positions() if p.get("entry_tx")==position.get("entry_tx")),None)
+    if tracked is not None and tracked.get("amount_raw")==position.get("amount_raw"):
+     tracked["hold_recovery_mode"]=True;position["hold_recovery_mode"]=True;self.save_position()
      recovery_mode=True
      self.log("MAX HOLD "+str(hold_max_seconds//60)+" MIN reached underwater after estimated gas · "+
       ("breakeven" if recovery_profit_bps==10000 else "recovery floor +0.38%")+
