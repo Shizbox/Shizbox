@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.7.0 · NEXUS Cockpit</title>
+<title>HUNTER X 2.8.0 · OBSIDIAN LIQUID CORE</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -733,13 +733,67 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
  @keyframes portfolioSpin{to{transform:rotate(360deg)}}
  @media(max-width:680px){.portfolio-deck-slots{grid-template-columns:1fr}.portfolio-slot{min-height:64px}.portfolio-slot-orbit{right:24px}}
  @media(prefers-reduced-motion:reduce){.portfolio-slot.occupied .portfolio-slot-orbit{animation:none}}
+
+ /* HUNTER X 2.8 · OBSIDIAN LIQUID CORE */
+ :root{color-scheme:dark;--bg:#020406;--panel:#090d11;--panel2:#06090c;--line:#253139;--muted:#82949b;--text:#effbff;--lime:#d6ff61;--teal:#54f7e1;--amber:#ffca70;--violet:#9e8dff;--red:#ff697d}
+ body{background:radial-gradient(ellipse at 50% -18%,#17383b 0,transparent 34%),radial-gradient(ellipse at 0% 65%,#15122b 0,transparent 38%),radial-gradient(ellipse at 100% 78%,#0b302b 0,transparent 35%),#020406}
+ .app{max-width:1680px;padding:clamp(10px,1.8vw,28px)}
+ .hunter-core-module{position:relative;isolation:isolate;overflow:hidden;min-height:calc(100vh - 34px);border-radius:30px;border:1px solid #788b9055;background:linear-gradient(138deg,#20282d 0%,#080d11 13%,#030608 46%,#0b1318 74%,#11191c 100%);box-shadow:inset 0 1px 0 #f3ffff27,inset 0 -2px 0 #000,0 30px 100px #000d,0 0 70px #50f4df12}
+ .hunter-core-module:before{content:"";position:absolute;inset:0;z-index:-2;pointer-events:none;opacity:.32;background:repeating-linear-gradient(108deg,transparent 0 3px,#dfffff04 4px,transparent 5px 9px),radial-gradient(ellipse at 76% 8%,#56ffe51f,transparent 25%),radial-gradient(ellipse at 12% 88%,#9a83ff1c,transparent 28%)}
+ .hunter-core-module:after{content:"";position:absolute;z-index:-1;pointer-events:none;inset:0;border-radius:inherit;opacity:.7;background:linear-gradient(115deg,transparent 5%,#ffffff05 19%,transparent 31%,transparent 69%,#72ffe309 82%,transparent 91%);mix-blend-mode:screen}
+ .top{position:relative;margin:0;padding:18px clamp(16px,2.4vw,32px);border-bottom:1px solid #b6faff20;background:linear-gradient(95deg,#080e12dd,#10191dcc 56%,#060b0edd);backdrop-filter:blur(22px) saturate(160%)}
+ .logo{background:linear-gradient(145deg,#f0fff9,#a4ffe4 45%,#647a83);color:#071114;border:1px solid #e3fff9;box-shadow:0 0 24px #6dffe955,inset 0 1px 1px #fff}
+ .brand h1{font-size:clamp(20px,2vw,27px);letter-spacing:.07em;text-shadow:0 0 20px #75ffeb33}.eyebrow{color:#85ffeb}
+ .status,.btn.secondary{background:linear-gradient(145deg,#253139cc,#080d11ed);border:1px solid #80949a55;box-shadow:inset 0 1px 0 #ffffff20,0 5px 18px #0008;backdrop-filter:blur(18px)}
+ .btn{min-height:40px;border-radius:11px;transition:transform .18s,border-color .18s,box-shadow .18s}.btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 24px #64ffe633,inset 0 1px #fff4}
+ .btn.primary{background:linear-gradient(130deg,#e8ffc0,#c8fa62 50%,#80a94d);color:#09100a;border:1px solid #efffc9;box-shadow:0 6px 24px #b8ff5c26,inset 0 1px #fff}
+ .btn.cash{background:linear-gradient(135deg,#5d172a,#1d0a14);border:1px solid #ff668d99;box-shadow:0 0 20px #ff527e1b,inset 0 1px #ffffff14}
+ .shell{max-width:none;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+ .mission{padding:clamp(15px,2vw,26px) clamp(17px,2.4vw,34px);background:linear-gradient(90deg,#071014d9,#0c181cd1 60%,#070c10d9);backdrop-filter:blur(16px);border-bottom:1px solid #a7f6ee20}
+ .mission h2{font-size:clamp(16px,1.5vw,21px);letter-spacing:-.03em}.mission p{max-width:980px;font-size:11px}
+ .metal-ledger,.cockpit-hero,.stats,.advanced-drawer{margin:clamp(10px,1.35vw,19px);border:1px solid #8ea3a94a;border-radius:22px;background:linear-gradient(145deg,#192329d9 0%,#071015ed 30%,#090b12ed 70%,#111c1ed9);box-shadow:inset 0 1px 0 #ffffff18,inset 0 -1px 0 #000,0 18px 44px #0008;backdrop-filter:blur(22px) saturate(145%)}
+ .metal-ledger{overflow:hidden}.cockpit-hero{max-width:none;padding:clamp(12px,1.6vw,24px);border-color:#81ffe443;box-shadow:inset 0 1px #ffffff1c,0 22px 65px #000a,0 0 36px #4df7de0a}
+ .cockpit-hero>.secthead{padding:2px 4px 12px;margin:0}
+ .cockpit-hero .trade-console{border:1px solid #a8e8df58;border-radius:24px;background:radial-gradient(ellipse at 50% 9%,#174a47 0,transparent 33%),radial-gradient(ellipse at 95% 76%,#4a36772a,transparent 30%),linear-gradient(145deg,#151e24f2 0%,#050a0ef5 49%,#11191df5);box-shadow:inset 0 1px 0 #f0ffff30,inset 0 -1px 0 #000,0 22px 60px #000a,0 0 56px #35ffe01c}
+ .cockpit-hero .trade-console:before{opacity:.25;background-size:22px 22px;background-image:linear-gradient(#a2fff00a 1px,transparent 1px),linear-gradient(90deg,#a2fff00a 1px,transparent 1px)}
+ .cockpit-hero .trade-console:after{height:2px;box-shadow:0 0 26px #64ffe9;filter:blur(.3px)}
+ .signal-orbit{border-color:#8ffff08a;background:radial-gradient(circle,#112a2a,#060d11 72%);box-shadow:0 0 30px #4cf9e633,inset 0 0 22px #4cf9e620}
+ .nexus-stage,.pulse-matrix,.intel-board,.liquidity-vials-panel,.instrument-panel,.hero-core,.live-metric,.target-control,.asset-choice,.asset-trade-toggle,.cashout-stage-panel{border-color:#91b3b455!important;background:linear-gradient(145deg,#1a262ce6 0%,#071014ed 53%,#10131ce8)!important;box-shadow:inset 0 1px 0 #ffffff1b,inset 0 -1px 0 #000,0 12px 32px #0006}
+ .nexus-stage{border-radius:20px}.nexus-stage canvas{filter:saturate(135%) contrast(112%)}
+ .liquidity-vials-panel{position:relative;overflow:hidden;border:1px solid #89fff06b!important;border-radius:20px;background:radial-gradient(ellipse at 50% 0%,#267a7435,transparent 55%),linear-gradient(145deg,#1d292ded,#070e13f5 55%,#121324f0)!important;box-shadow:inset 0 1px 0 #fff3,0 0 40px #4bfae31a}
+ .liquidity-vials-panel:before{content:"";position:absolute;inset:-30% -20%;pointer-events:none;background:conic-gradient(from 0deg,transparent,#7dffe511,transparent,#ac87ff13,transparent);animation:obsidianAurora 20s linear infinite}
+ #liquidityCanvas{position:relative;z-index:1;min-height:190px;filter:drop-shadow(0 0 13px #4bffe51a)}
+ .liquid-legend{position:relative;z-index:1}.liquid-legend-card{background:linear-gradient(145deg,#ffffff10,#071014d9);border:1px solid #a9d6d22c;box-shadow:inset 0 1px 0 #ffffff16,0 5px 14px #0005;backdrop-filter:blur(14px)}
+ .hero-instrument-row{max-width:1320px}.instrument-panel{min-height:218px;border-radius:19px}
+ .main-dial{filter:drop-shadow(0 0 36px #57dcc532)}.main-dial svg{filter:drop-shadow(0 0 9px #64ffe855)}
+ .target-control{border-radius:15px}.target-step{background:linear-gradient(145deg,#36454b,#0c151a);border-color:#8fa8ad6b;box-shadow:inset 0 1px #fff3,0 6px 16px #0008}
+ .target-value{color:#e5ff87;text-shadow:0 0 16px #baff6244}
+ .asset-choice{background:linear-gradient(145deg,#1d292e,#070d12)!important;border:1px solid #728b924d!important;box-shadow:inset 0 1px #fff2,0 8px 22px #0006}
+ .asset-choice.selected{border-color:#83ffdf!important;box-shadow:inset 0 0 0 1px #6cffdb45,0 0 26px #60ffe52b}
+ .asset-trade-toggle{border:1px solid #8ab6b25c!important}.asset-trade-toggle.is-on{border-color:#bbf779a0!important;box-shadow:0 0 18px #c7ff661b,inset 0 0 13px #c7ff6610}
+ .force-buy-button{border:1px solid #9effda8a!important;background:linear-gradient(112deg,#192d2c,#071114 60%,#1e2922)!important;box-shadow:inset 0 1px #fff2,0 0 30px #61ffe31c,0 12px 28px #0008!important}
+ .force-buy-button:not(:disabled):hover{box-shadow:0 0 38px #75ffe35b,inset 0 1px #fff4!important}
+ .cashout-stage-panel{border-radius:15px!important}.stats{overflow:hidden;margin-top:16px}
+ .stats .stat{background:linear-gradient(150deg,#111b20,#080d11);border-color:#9bb4b31f}
+ .section{background:linear-gradient(145deg,#151f24ee,#060c10f2);border-color:#81979c40;box-shadow:inset 0 1px #fff1,0 9px 25px #0005}
+ .advanced-drawer{padding:13px 16px;margin-top:12px}.advanced-drawer>summary{font-size:10px;font-weight:950;letter-spacing:.14em;color:#a2dcd4;cursor:pointer;list-style:none}
+ .advanced-drawer>summary::-webkit-details-marker{display:none}.advanced-drawer[open]>summary{padding-bottom:10px;border-bottom:1px solid #91b4b333}.advanced-drawer .content{padding:13px 0 0}
+ .foot{margin:0 22px 14px;border-top:1px solid #a4c7c32a}
+ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #96ffe7;outline-offset:3px}
+ .version-gate{border:1px solid #ffb65f88;background:#24190fe8;box-shadow:0 0 25px #ffb65f1d}
+ .activityrow,.metal-trade-row,.ready{border-color:#ffffff15}.errorline{color:#ffd486}
+ @keyframes obsidianAurora{to{transform:rotate(360deg)}}
+ @media(max-width:760px){.hunter-core-module{border-radius:18px}.top{align-items:flex-start;flex-direction:column}.topright{width:100%}.topright .btn{flex:1}}
+ @media(max-width:560px){.app{padding:7px}.hunter-core-module{border-radius:15px}.metal-ledger,.cockpit-hero,.stats,.advanced-drawer{margin:9px;padding:10px}.topright .btn{flex:1 1 42%}}
+ @media(prefers-reduced-motion:reduce){.hunter-core-module:before,.liquidity-vials-panel:before{animation:none!important}.btn,.target-step{transition:none!important}}
 </style>
 </head>
 <body>
 <canvas id="ambientCanvas" aria-hidden="true"></canvas>
 <div class="app">
+ <div class="hunter-core-module" id="hunterCoreModule">
  <header class="top">
-  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FIVE-ASSET ADAPTIVE MARKET ENGINE</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>PCOCK + WPLS trade inventory · PCOCK / PNS / DEX / LEND / HEX rotation · PLS reserved for gas</p></div></div>
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FIVE-ASSET ADAPTIVE MARKET ENGINE</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>Five markets enabled by default · PLS / WPLS quote inventory · protected PLS gas reserve</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn" type="button" aria-label="Copy compact HUNTER X report for ChatGPT">Copy chat report</button>
@@ -1136,6 +1190,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
   <footer class="foot"><span><strong>HUNTER X LOCAL</strong> · PCOCK / PNS / DEX / LEND / HEX · native PLS + WPLS · multi-DEX routing</span><span id="footerStatus">Local signer · encrypted keystore stays on this PC</span></footer>
  </main>
 </div>
+</div>
 <script>
 (function(){
 "use strict";
@@ -1162,13 +1217,14 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10225,TP_STEP_BPS=1,TP_MIN_BPS=10038,TP_MAX_BPS=11125;
-const HUNTER_X_BUILD_VERSION="2.7.0";
+const HUNTER_X_BUILD_VERSION="2.8.0";
 const STOP_LOSS_MIN_BPS=100,STOP_LOSS_MAX_BPS=1000,STOP_LOSS_STEP_BPS=100;
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
 const state={
  running:true,marketBusy:false,walletBusy:false,provider:null,address:null,chainId:null,historyPersistCounter:0,profileHydrated:false,
+ signerMarketFeedErrors:{},browserMarketFeedErrors:{},uiRenderError:null,signerRetryCount:0,signerRetryTimer:null,signerRetryPromise:null,signerLastError:null,
  lastMarketAt:0,lastWalletAt:0,lastRpcOk:false,lastRpcError:null,lastMarketError:null,
  pairs:{PCOCK:[],PNS:[],DEX:[],LEND:[],HEX:[]},lendWatch:null,hexWatch:null,pcockWatch:null,wplsWatch:null,
  marketCandidates:[],marketScanAt:0,activeTakeProfitBps:DEFAULT_TAKE_PROFIT_BPS,adaptiveTargetReason:"Waiting for signer market scan.",
@@ -1179,7 +1235,7 @@ const state={
  tradeHistoryRecords:[],tradeHistoryTotalCount:0,tradeHistoryCountExact:true,tradeHistoryTrackingSince:null,tradeHistoryTotalsByQuote:{},
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
  routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
- busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
+ busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,marketFeedErrors:{},
  position:null,positions:[],openPositionCount:0,maxOpenPositions:1,normalPollSeconds:5,normalMarketScanIntervalSeconds:5,lowVolumePollSeconds:3,positionExitRefreshSeconds:3,adaptiveMarketCacheSeconds:5,lowVolumeMaxOpenPositions:3,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
@@ -2157,27 +2213,51 @@ async function verifyPool(p,target,quoteSymbol){
 async function pollMarkets(){
  if(state.marketBusy)return;state.marketBusy=true;
  try{
-  const assets=[...TRADE_TARGETS,"PCOCK","WPLS"],results=await Promise.all(assets.map(t=>fetchTimed(DEX_API+TOKENS[t].address).catch(()=>null)));
-  const raw=Object.fromEntries(assets.map((t,i)=>[t,results[i]])),now=Date.now();
-  const next=Object.fromEntries(TRADE_TARGETS.map(t=>[t,normalizePairRows(raw[t],t)]));
+  const assets=[...TRADE_TARGETS,"PCOCK","WPLS"];
+  const results=await Promise.all(assets.map(async symbol=>{
+   try{return await fetchTimed(DEX_API+TOKENS[symbol].address);}
+   catch(error){return {__feedError:String(error&&error.message||error).slice(0,140)};}
+  }));
+  const raw=Object.fromEntries(assets.map((symbol,i)=>[symbol,results[i]&&results[i].__feedError?null:results[i]]));
+  const now=Date.now();
+  state.browserMarketFeedErrors=Object.fromEntries(assets.filter((symbol,i)=>results[i]&&results[i].__feedError)
+   .map(symbol=>[symbol,results[assets.indexOf(symbol)].__feedError]));
+  const next=Object.fromEntries(TRADE_TARGETS.map(target=>[target,normalizePairRows(raw[target],target)]));
   state.wplsWatch=normalizeReferenceMarket(raw.WPLS,"WPLS");
-  state.lendWatch=normalizeReferenceMarket(raw.LEND,"LEND");state.hexWatch=normalizeReferenceMarket(raw.HEX,"HEX");state.pcockWatch=normalizeReferenceMarket(raw.PCOCK,"PCOCK");
-  for(const target of TRADE_TARGETS)next[target].forEach(p=>{
-   const key=String(p.pairAddress).toLowerCase(),hist=state.history[key]||(state.history[key]=[]);
-   if(Number(p.targetPriceUsd)>0){const last=hist[hist.length-1];if(!last||now-last.at>=9000)hist.push({at:now,price:Number(p.targetPriceUsd)});if(hist.length>900)hist.splice(0,hist.length-900);}
+  state.lendWatch=normalizeReferenceMarket(raw.LEND,"LEND");
+  state.hexWatch=normalizeReferenceMarket(raw.HEX,"HEX");
+  state.pcockWatch=normalizeReferenceMarket(raw.PCOCK,"PCOCK");
+  for(const target of TRADE_TARGETS)next[target].forEach(pair=>{
+   const key=String(pair.pairAddress).toLowerCase(),hist=state.history[key]||(state.history[key]=[]);
+   if(Number(pair.targetPriceUsd)>0){const last=hist[hist.length-1];if(!last||now-last.at>=9000)hist.push({at:now,price:Number(pair.targetPriceUsd)});if(hist.length>900)hist.splice(0,hist.length-900);}
   });
-  state.pairs=next;state.lastMarketAt=now;state.updatedAt=now;state.lastMarketError=null;renderAll();
+  state.pairs=next;state.lastMarketAt=now;state.updatedAt=now;state.lastMarketError=null;state.uiRenderError=null;
+  try{renderAll();}catch(renderError){
+   state.uiRenderError=String(renderError&&renderError.message||renderError).slice(0,160);
+   setText("marketError","MARKET DATA RECEIVED · DASHBOARD RENDER ERROR: "+state.uiRenderError);
+   setText("pairFeedState","DATA OK · DISPLAY ERROR");log("Dashboard render error (not a market-feed error) · "+state.uiRenderError,"bad");
+  }
   state.historyPersistCounter++;if(state.historyPersistCounter%5===0)persistMarketHistory();
-  const verifyList=[];TRADE_TARGETS.forEach(t=>next[t].slice(0,5).forEach(p=>verifyList.push({p,target:t,quote:p.quoteSymbol||"PCOCK"})));
-  (Array.isArray(raw.WPLS)?raw.WPLS:[]).filter(p=>String(p.chainId||"").toLowerCase()==="pulsechain"&&targetPair(p,"WPLS"))
-   .slice(0,5).forEach(p=>verifyList.push({p,target:"WPLS",quote:"PCOCK"}));
-  Promise.all(verifyList.map(x=>verifyPool(x.p,x.target,x.quote))).then(()=>{renderAll();if(state.autoArmed)runAutoCycle();}).catch(()=>{});
-  const totals=TRADE_TARGETS.map(t=>next[t].length),count=totals.reduce((a,b)=>a+b,0);
-  if(count)log("Market refresh · "+TRADE_TARGETS.map((t,i)=>t+" "+totals[i]).join(" · ")+" PCOCK/WPLS target pools · WPLS/PCOCK bridge feed refreshed.","info");
-  else log("No PCOCK/WPLS target pools indexed; local signer route board remains authoritative.","warn");
- }catch(e){
-  state.lastMarketError=String(e.message||e).slice(0,140);$("marketError").textContent="Market feed: "+state.lastMarketError;
-  setText("pairFeedState","FEED ERROR");setClass("liveDot","dot bad");setText("engineStatus","MARKET FEED ERROR");log("Market feed error · "+state.lastMarketError,"bad");
+  const verifyList=[];
+  TRADE_TARGETS.forEach(target=>next[target].slice(0,5).forEach(pair=>verifyList.push({p:pair,target,quote:pair.quoteSymbol||"PCOCK"})));
+  (Array.isArray(raw.WPLS)?raw.WPLS:[]).filter(pair=>String(pair.chainId||"").toLowerCase()==="pulsechain"&&targetPair(pair,"WPLS"))
+   .slice(0,5).forEach(pair=>verifyList.push({p:pair,target:"WPLS",quote:"PCOCK"}));
+  Promise.all(verifyList.map(row=>verifyPool(row.p,row.target,row.quote))).then(()=>{
+   try{renderAll();}catch(error){state.uiRenderError=String(error&&error.message||error).slice(0,160);setText("marketError","POOL CHECK COMPLETE · DASHBOARD RENDER ERROR: "+state.uiRenderError);}
+   if(state.autoArmed)runAutoCycle();
+  }).catch(error=>log("Pool verification batch error · "+String(error&&error.message||error).slice(0,120),"warn"));
+  const totals=TRADE_TARGETS.map(target=>next[target].length),count=totals.reduce((a,b)=>a+b,0),failures=Object.keys(state.browserMarketFeedErrors);
+  if(failures.length){
+   const summary=Object.entries(state.browserMarketFeedErrors).map(([symbol,error])=>symbol+": "+error).join(" · ");
+   setText("marketError","PARTIAL FEED · successful assets kept · "+summary.slice(0,220));
+   setText("pairFeedState","PARTIAL FEED · "+(assets.length-failures.length)+"/"+assets.length+" OK");
+   log("Partial browser market feed · "+summary,"warn");
+  }else if(count)log("Market refresh · "+TRADE_TARGETS.map((target,i)=>target+" "+totals[i]).join(" · ")+" routes/pools refreshed.","info");
+  else log("Market feed responded; no matching pools indexed. Local signer route board remains authoritative.","warn");
+ }catch(error){
+  state.lastMarketError=String(error&&error.message||error).slice(0,140);
+  setText("marketError","MARKET PROCESSING ERROR · "+state.lastMarketError);setText("pairFeedState","FEED PROCESSING ERROR");
+  setClass("liveDot","dot bad");setText("engineStatus","MARKET PROCESSING ERROR");log("Browser market processing error · "+state.lastMarketError,"bad");
  }finally{state.marketBusy=false;}
 }
 function bestMetric(target){
@@ -2251,7 +2331,12 @@ function renderAll(){
  setText("engineStatus",all.length||active?"COMPOUNDING INTELLIGENCE LIVE":"WAITING FOR MARKETS");setClass("liveDot",all.length||active?"dot live":"dot");
  setText("enginePhase","CONTINUOUS AUTONOMOUS FIVE-ASSET MARKET RANKING");
  renderAutonomyBoard();
- setText("pairFeedState","DexScreener · WPLS→PCOCK plus PCOCK and WPLS target routes · local Quoter");setText("marketError",state.lastMarketError||"");
+ const signerFeedErrors=state.signerMarketFeedErrors||{},browserFeedErrors=state.browserMarketFeedErrors||{};
+  const signerFeedSummary=Object.entries(signerFeedErrors).map(([asset,message])=>asset+": "+message).join(" · ");
+  const browserFeedSummary=Object.entries(browserFeedErrors).map(([asset,message])=>asset+": "+message).join(" · ");
+  const feedSummary=[signerFeedSummary&&("SIGNER "+signerFeedSummary),browserFeedSummary&&("BROWSER "+browserFeedSummary)].filter(Boolean).join(" · ");
+  setText("pairFeedState",feedSummary?"PARTIAL FEED · RETRYING FAILED SYMBOLS":"DEXSCREENER · LOCAL SIGNER · RETRY ENABLED");
+  setText("marketError",state.uiRenderError?"DASHBOARD RENDER ERROR · "+state.uiRenderError:feedSummary?"PARTIAL FEED · successful assets continue · "+feedSummary.slice(0,260):state.lastMarketError||"");
  renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();renderCockpitControls();drawPulseMatrix(Date.now());
 }
 const CHAT_REPORT_MAX_CHARS=14000;
@@ -2441,12 +2526,14 @@ function renderExecutionGates(verifiedCount,pairCount){
  renderAutoPanel();
 }
 async function localApi(path,method="GET",payload=null){
- const opts={method,cache:"no-store",headers:{"X-HunterX-Token":LOCAL_TOKEN}};
+ const opts={method,cache:"no-store",credentials:"same-origin",headers:{"X-HunterX-Token":LOCAL_TOKEN}};
  if(method==="POST"){opts.headers["Content-Type"]="application/json";opts.body=JSON.stringify(payload||{});}
- const r=await fetch(LOCAL_API+path,opts);
- const j=await r.json();
- if(!r.ok||j.ok===false)throw new Error(j.error||("Local agent HTTP "+r.status));
- return j;
+ let response;
+ try{response=await fetch(LOCAL_API+path,opts);}catch(error){throw new Error("Cannot reach local signer at 127.0.0.1:8765 · "+String(error&&error.message||error).slice(0,100));}
+ const raw=await response.text();let data;
+ try{data=JSON.parse(raw);}catch(_){throw new Error("Local signer returned non-JSON data (HTTP "+response.status+"). Confirm the matching HUNTER X terminal is running.");}
+ if(!response.ok||data.ok===false)throw new Error(data.error||("Local agent HTTP "+response.status));
+ return data;
 }
 async function toggleAssetEnabled(target){
  const name=String(target||"").toUpperCase();
@@ -2491,7 +2578,7 @@ function applyAgentStatus(data){
  state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
   state.marketScanActive=!!data.marketScanActive;state.marketScanStartedAt=Number(data.marketScanStartedAt||0)*1000;
   state.marketScanCompletedAt=Number(data.marketScanCompletedAt||0)*1000;state.marketScanDurationMs=Number(data.marketScanDurationMs||0);state.marketFeedDurationMs=Number(data.marketFeedDurationMs||0);
-  state.marketScanError=data.marketScanError||null;
+  state.marketScanError=data.marketScanError||null;state.signerMarketFeedErrors=data.marketFeedErrors||{};
  state.position=data.position?{owner:data.position.wallet,target:data.position.target,quoteAsset:data.position.quote_asset||"PCOCK",amountRaw:String(data.position.amount_raw),
   costQuoteRaw:String(data.position.cost_raw),costPcockRaw:String(data.position.cost_raw),baselineTargetBalanceRaw:String(data.position.baseline_target_balance_raw??"n/a"),pairAddress:data.position.pair_address||data.position.pair,
   fee:Number(data.position.fee),route:data.position.route||null,entryTx:data.position.entry_tx||null,
@@ -2553,10 +2640,30 @@ function applyAgentStatus(data){
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
  renderAll();
 }
-async function refreshLocalAgent(){
- try{const result=await localApi("/status");applyAgentStatus(result);return result;}
- catch(e){state.localMode=false;state.provider=null;setText("walletError","Local signer not running · "+String(e.message||e).slice(0,130));
-  setText("walletState","LOCAL AGENT OFFLINE");setText("connectBtn","Retry local signer");renderAutoPanel();return null;}
+function scheduleSignerRetry(){
+ if(state.signerRetryTimer||document.hidden)return;
+ const seconds=Math.min(30,2*Math.pow(2,Math.min(4,state.signerRetryCount)));
+ state.signerRetryCount=Math.min(8,state.signerRetryCount+1);
+ state.signerRetryTimer=setTimeout(()=>{state.signerRetryTimer=null;refreshLocalAgent(false);},seconds*1000);
+ setText("walletState","SIGNER OFFLINE · RETRY IN "+seconds+"s");
+ setText("connectBtn","Retry signer now");
+ setText("walletError","Local signer connection unavailable. Retrying automatically in "+seconds+"s. If its terminal was closed, start START_HUNTER_X_LOCAL.bat; this page cannot launch the process.");
+}
+async function refreshLocalAgent(manual=true){
+ if(manual){state.signerRetryCount=0;if(state.signerRetryTimer){clearTimeout(state.signerRetryTimer);state.signerRetryTimer=null;}}
+ if(state.signerRetryPromise)return state.signerRetryPromise;
+ state.signerRetryPromise=(async()=>{
+  try{
+   const result=await localApi("/status");
+   if(state.signerRetryTimer){clearTimeout(state.signerRetryTimer);state.signerRetryTimer=null;}
+   state.signerRetryCount=0;state.signerLastError=null;state.localMode=true;applyAgentStatus(result);return result;
+  }catch(error){
+   const message=String(error&&error.message||error).slice(0,180);
+   state.signerLastError=message;state.localMode=false;state.provider=null;setText("walletState","LOCAL SIGNER OFFLINE");
+   setText("connectBtn","Retry signer now");renderAutoPanel();scheduleSignerRetry();return null;
+  }finally{state.signerRetryPromise=null;}
+ })();
+ return state.signerRetryPromise;
 }
 async function localAgentAction(path){
  try{const result=await localApi(path,"POST");if(result.status)applyAgentStatus(result.status);await refreshLocalAgent();
@@ -3296,14 +3403,14 @@ async function boot(){
   log("PulseChain public RPC verified · chain 369.","good");
  }catch(e){state.lastRpcError=String(e.message||e);log("Public RPC unavailable · "+state.lastRpcError,"bad");}
 
- refreshLocalAgent();setInterval(refreshLocalAgent,7000);
+ refreshLocalAgent(true);setInterval(()=>{if(!state.signerRetryPromise)refreshLocalAgent(false);},7000);
  setInterval(()=>{
   if(state.updatedAt){const age=Math.max(0,Math.round((Date.now()-state.updatedAt)/1000));setText("statFeedAge","Updated "+age+"s ago");}
  },1000);
  setText("engineStatus","CONTINUOUS OBSERVATION");
  setClass("liveDot","dot live");
 }
-$("connectBtn").addEventListener("click",refreshLocalAgent);
+$("connectBtn").addEventListener("click",()=>refreshLocalAgent(true));
 $("copyTraderAddressBtn").addEventListener("click",async()=>{if(!state.address){setText("walletError","Local signer has not loaded an address yet.");return;}try{await navigator.clipboard.writeText(state.address);setText("footerStatus","Dedicated trading wallet address copied.");}catch(e){setText("walletError","Clipboard unavailable · select the full address shown above and copy it.");}});
 $("refreshWalletBtn").addEventListener("click",refreshWallet);
 $("gasReserve").addEventListener("change",saveGasReserve);
