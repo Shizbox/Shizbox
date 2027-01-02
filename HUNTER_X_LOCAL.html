@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.5.1 · NEXUS Cockpit</title>
+<title>HUNTER X 2.6.0 · NEXUS Cockpit</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -891,7 +891,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
     <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +2.25%</span></div>
     <div class="control-matrix">
      <div class="target-control">
-      <div class="target-copy"><label>TAKE-PROFIT TARGET · NET WPLS</label><small>+2.25% default · all profit thresholds reduced by 25% · taper to +0.38% by 30m · net of gas.</small></div>
+      <div class="target-copy"><label>TAKE-PROFIT TARGET · NET WPLS</label><small>+2.25% default · normal 30m taper / low-volume 6m fast cycle · net of gas.</small></div>
       <div class="target-buttons">
        <button class="target-step" id="tpMinus" type="button" aria-label="Reduce take-profit target">−</button>
        <strong class="target-value" id="takeProfitValue">+2.25%</strong>
@@ -1125,7 +1125,7 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10225,TP_STEP_BPS=1,TP_MIN_BPS=10038,TP_MAX_BPS=11125;
-const HUNTER_X_BUILD_VERSION="2.5.1";
+const HUNTER_X_BUILD_VERSION="2.6.0";
 const STOP_LOSS_MIN_BPS=100,STOP_LOSS_MAX_BPS=1000,STOP_LOSS_STEP_BPS=100;
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
@@ -1844,16 +1844,16 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.5.1 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.6.0 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
- setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
+ setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× FAST ROTATION":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
  setText("regimeReason",String(reg.reason||"Learning live market conditions.")+" · "+Number(reg.sampleCount||0)+" samples");
  setText("regimeConfidence",Number(reg.confidence||0).toFixed(0)+"%");
  const lowEntry=Number(reg.lowVolumeEntryPct||18),ticket=Number(state.lowVolumeTicket||reg.lowVolumeTicket||1);
  setText("regimeTicket",mode==="LOW_VOLUME"?lowEntry+"%":mode==="NORMAL"?state.currentEntryPct+"%":"—");
  setText("regimeCycles",String(Number(state.lowVolumeRoundTrips||0))+" / 5");
- setText("allocationBadge",mode==="LOW_VOLUME"?"18% MICRO TICKET":(state.currentEntryPct||90)+"% · 90% CAP");
+ setText("allocationBadge",mode==="LOW_VOLUME"?"30% FAST TICKET":(state.currentEntryPct||90)+"% · 90% CAP");
  for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
  if(status){status.textContent=!backendVersionOk&&state.localMode?"BACKEND VERSION MISMATCH":state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
@@ -2157,7 +2157,7 @@ function renderAll(){
   setText("decisionTitle",m.signal==="SURGE"?"Acceleration detected":m.signal==="BUILD"?"Trend building":"Eligible market · observe");
   setText("decisionSub",m.target+" · "+(m.routeName||"direct PCOCK")+" · score "+score.toFixed(0)+"/100");
   setText("decisionMode",m.signal);setClass("decisionMode","tag"+(m.signal==="COOLING"?" bad":""));
-  setText("decisionExplain",(m.reason||"Signer route ranked by live volume, trend, buy pressure, depth and verified complete-route Quoter output.")+" Current regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+". Entry candidates already pass estimated two-leg friction and quote-denominated gas checks; low-volume targets are +0.75% to +1.13% net only when achieved after costs. Heuristic only, not a prediction.");
+  setText("decisionExplain",(m.reason||"Signer route ranked by live volume, trend, buy pressure, depth and verified complete-route Quoter output.")+" Current regime: "+String((state.marketRegime||{}).mode||"CALIBRATING")+". Entry candidates already pass estimated two-leg friction and quote-denominated gas checks; low-volume targets are +0.50% to +0.75% net only when achieved after costs. Heuristic only, not a prediction.");
  }else{
   setText("statLeader","—");setText("statLeaderSub","No candidate passed live route and activity checks");setText("statTarget","—");
   setText("readyCandidate","NO QUALIFIED ROUTE");setClass("readyCandidate","warntext");setText("readyMomentum","Collecting history");
@@ -2797,7 +2797,11 @@ function renderAutomationPlan(){
   lines.push("OPERATIVE EXIT RULE: "+operativeMode+" · "+targetPctText(operative)+" net of gas · "+(x&&x.exit_reason||"waiting for a fresh reverse quote")+".");
   lines.push("Gas accounting: entry PLS gas is recorded from receipts and converted into "+qa+"; estimated exit gas is included in the exit threshold. Quote conversion unavailable means no automatic profit exit.");
   if(x&&x.route_name)lines.push("Verified reverse route: "+x.route_name+" · proceeds return to "+qa+".");
-  lines.push("Time taper: reduced market-adjusted base through 10m; linear taper to 50% of base at 15m; linear taper to +0.38% net floor by 30m. Optional stop-loss is OFF by default; when manually armed it uses the selected 1%–10% net threshold independently of AUTO.");
+  const fastPosition=String(p.entryRegime||p.entry_regime||mode).toUpperCase()==="LOW_VOLUME";
+  lines.push((fastPosition
+   ?"LOW-VOLUME FAST CYCLE: base target for 2m, taper 2m–3m, taper toward +0.38% by 6m; after 6m an underwater position seeks net breakeven. No forced loss sale. "
+   :"NORMAL CYCLE: base target for 10m, taper 10m–15m, taper toward +0.38% by 30m; after 30m an underwater position seeks +0.38% net recovery. No forced loss sale. ")+
+   "Optional stop-loss is OFF by default; when manually armed it uses the selected 1%–10% net threshold independently of AUTO.");
   if(!state.autoArmed)lines.push("AUTOPILOT OFF: this position is receiving read-only quotes only. No automatic sale or new entry can occur until the user arms the signer; manual Cash Out remains available.");
  }else if(winner){
   const m=winner.m,qa=m.quoteAsset||QUOTE_ASSET_FOR_TARGET(m.target);
@@ -2806,13 +2810,17 @@ function renderAutomationPlan(){
   lines.push("5m volume "+fmtMoney(m.volume5m,2)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · score "+winner.score.toFixed(3)+".");
   lines.push("Current market regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" observations.");
   lines.push("Indicative ticket: "+fmtQty(available*pct/100,4)+" "+qa+" ("+pct+"% of that quote inventory). One position at a time; combined deployment can never exceed the saved 90% aggregate cap.");
-  lines.push(mode==="LOW_VOLUME"?"Low-volume cycle: sequential 18% tickets, smaller +0.75% to +1.13% exit targets only after gas conversion and reverse-route checks. Five completed cycles are a cadence objective, not a guarantee.":"Normal flow uses the configured entry size and adaptive normal-market profit target.");
+  lines.push(mode==="LOW_VOLUME"?"LOW-VOLUME FAST CYCLE: sequential 30% tickets, +0.50% to +0.75% targets, taper to +0.38% by 6m, then net-breakeven recovery if underwater. Five completed cycles remain a cadence objective, not a guarantee.":"Normal flow uses the configured entry size and adaptive normal-market profit target.");
  }else{
   lines.push("No entry yet: waiting for a fresh, auto-eligible, canonical Liberty V3 route with adequate liquidity, live activity, positive buy flow, and quote-denominated gas estimates.");
   lines.push("Regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" rolling samples.");
   lines.push("Tradeable lanes: PCOCK, PNS, DEX, LEND and HEX all use WPLS. Native PLS above the 250,000 reserve is wrapped only for the exact required ticket; exit proceeds return to WPLS.");
  }
- lines.push("Exit schedule: +2.25% configured default · 10m base / 15m half-target / 30m +0.38% floor · optional manual stop-loss OFF by default (1%–10% net) · estimated gas and slippage included.");
+ const useFastCycle=(p?String(p.entryRegime||p.entry_regime||mode).toUpperCase()==="LOW_VOLUME":mode==="LOW_VOLUME");
+ lines.push(useFastCycle
+  ?"Exit schedule: LOW_VOLUME 2m base / 3m half-target / 6m +0.38% taper then net breakeven recovery · 30% ticket · 3-second polling."
+  :"Exit schedule: NORMAL 10m base / 15m half-target / 30m +0.38% recovery · 15-second polling.");
+ lines.push("Configured profit ceiling +2.25% · optional manual stop-loss OFF by default (1%–10% net) · estimated gas and slippage included.");
  lines.push("Execution safety: 250,000 PLS reserve protected · slippage "+slippagePctText(state.slippageBps)+" · full route Quoter before approval and a fresh quote before signing.");
  lines.push("The 90% cap is aggregate, not per lane. Low-volume trades are sequential, never five simultaneous deployments. More activity does not guarantee profit; no trade is the correct response when net edge or route safety is unverified.");
  setText("strategyPreview",lines.join("\n"));
@@ -2891,8 +2899,8 @@ function buildChatReport(s,profile,browserMarkets){
  const entryAuditVersion=field(p,"entryAuditVersion","entry_audit_version")??field(t,"entryAuditVersion","entry_audit_version");
  const entryMarket=field(p,"entryMarketSnapshot","entry_market_snapshot")||field(t,"entryMarketSnapshot","entry_market_snapshot")||{};
  const entryRouteAudit=field(p,"entryRoute","entry_route")||field(t,"entryRoute","entry_route")||p&&p.route||{};
- const operativeTargetBps=Number(x.operative_target_bps??(x.recovery_mode?10038:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:x.active_take_profit_bps??s.activeTakeProfitBps));
- const operativeExitMode=x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":x.exit_reason?"ADAPTIVE":"NONE");
+ const operativeTargetBps=Number(x.operative_target_bps??(x.recovery_mode?(String(entryRegime).toUpperCase()==="LOW_VOLUME"?10000:10038):String(x.exit_reason||"").includes("BREAKEVEN_AFTER_GAS")?10000:x.active_take_profit_bps??s.activeTakeProfitBps));
+ const operativeExitMode=x.operative_exit_mode||(x.recovery_mode?"RECOVERY":String(x.exit_reason||"").includes("BREAKEVEN_AFTER_GAS")?"BREAKEVEN":x.exit_reason?"ADAPTIVE":"NONE");
  const exitRoute=x.route||{},exitTokens=Array.isArray(exitRoute.tokens)?exitRoute.tokens.join(">"):"n/a";
  const exitFees=Array.isArray(exitRoute.fees)?exitRoute.fees.join(","):"n/a";
  const exitPools=Array.isArray(exitRoute.pairs)?exitRoute.pairs.join(","):"n/a";
@@ -2952,7 +2960,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.5.1 ===",
+  "=== HUNTER X CHAT REPORT v2.6.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
@@ -2986,7 +2994,13 @@ function buildChatReport(s,profile,browserMarkets){
    " timerTarget="+percentBps(x.time_taper_target_bps??x.active_take_profit_bps)+
    " holdSec="+clean(x.hold_seconds,10)+" reason="+clean(s.adaptiveTargetReason,130),
   "STOP_LOSS enabled="+(s.stopLossEnabled===true)+" threshold=-"+num((s.stopLossBps??100)/100,2)+"% net-of-gas manualOnly=true AUTO-independent=true triggered="+!!x.stop_loss_triggered+" guard="+!!s.stopLossGuardActive,
-  "EXIT_SCHEDULE base=+2.25% through 10m | 10-15m linear taper to half | 15-30m linear taper to +0.38% net floor | 30m breakeven/recovery | optional manual stop-loss OFF by default; adjustable 1%-10% net",
+  "EXIT_SCHEDULE="+(p?(String(entryRegime).toUpperCase()==="LOW_VOLUME"
+   ?"LOW_VOLUME 2m base | 2-3m taper | 3-6m taper to +0.38% | 6m breakeven recovery"
+   :"NORMAL 10m base | 10-15m taper | 15-30m taper to +0.38% | 30m +0.38% recovery")
+   :(String(s.marketRegime&&s.marketRegime.mode||"NORMAL").toUpperCase()==="LOW_VOLUME"
+    ?"LOW_VOLUME 2m base | 2-3m taper | 3-6m taper to +0.38% | 6m breakeven recovery"
+    :"NORMAL 10m base | 10-15m taper | 15-30m taper to +0.38% | 30m +0.38% recovery"))+
+   " | manual stop-loss OFF by default; adjustable 1%-10% net",
   "REGIME mode="+clean(s.marketRegime&&s.marketRegime.mode,20)+" confidence="+num(s.marketRegime&&s.marketRegime.confidence,1)+
    "% samples="+clean(s.marketRegime&&s.marketRegime.sampleCount,8)+" entryPct="+num(s.currentEntryPct,0)+
    "% lowVolumeTickets="+clean(s.lowVolumeRoundTrips,8)+" nextTicket="+clean(s.lowVolumeTicket,4)+
