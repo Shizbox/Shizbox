@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.5.0"
+AGENT_VERSION="2.5.1"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -83,7 +83,10 @@ TRAIL_START_PROFIT_BPS=225
 TRAIL_GIVEBACK_BPS=75
 TRAIL_LOCK_PROFIT_BPS=113
 STOP_LOSS_BPS=100
-STOP_LOSS_ENABLED=True
+STOP_LOSS_MIN_BPS=100
+STOP_LOSS_MAX_BPS=1000
+STOP_LOSS_STEP_BPS=100
+STOP_LOSS_ENABLED=False
 ADAPTIVE_MARKET_CACHE_SECONDS=15
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
@@ -94,7 +97,7 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=5
+SETTINGS_SCHEMA_VERSION=6
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 TP_TAPER_START_SECONDS=600
@@ -262,9 +265,9 @@ def build_entry_audit(market,regime,pct,inventory_raw,trigger,autopilot_armed):
   "entry_trigger":str(trigger),"entry_autopilot_armed":bool(autopilot_armed),
   "entry_market_snapshot":snapshot}
 
-def operative_exit_target_bps(exit_reason,adaptive_target_bps,recovery_mode=False):
+def operative_exit_target_bps(exit_reason,adaptive_target_bps,recovery_mode=False,stop_loss_bps=STOP_LOSS_BPS):
  if str(exit_reason or "").startswith("STOP_LOSS_"):
-  return 10000-STOP_LOSS_BPS
+  return 10000-int(stop_loss_bps)
  if recovery_mode or str(exit_reason or "").startswith("RECOVERY_"):
   return RECOVERY_PROFIT_BPS
  if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS":
@@ -481,6 +484,8 @@ class Engine:
   self.rejection_log_at={}
   self.load_position()
   self.take_profit_bps=TP_BPS
+  self.stop_loss_enabled=STOP_LOSS_ENABLED
+  self.stop_loss_bps=STOP_LOSS_BPS
   self.slippage_bps=SLIPPAGE_BPS
   self.entry_pct=ENTRY_PCT
   self.max_deployment_pct=ENTRY_PCT
@@ -773,7 +778,8 @@ class Engine:
   data={"schema_version":SETTINGS_SCHEMA_VERSION,"take_profit_bps":self.take_profit_bps,
    "slippage_bps":self.slippage_bps,"entry_pct":self.entry_pct,"max_deployment_pct":self.max_deployment_pct,
    "min_liquidity_usd":str(self.min_liquidity_usd),"min_5m_turnover_pct":str(self.min_5m_turnover_pct),
-   "min_score":str(self.min_score),"enabled_assets":dict(self.enabled_assets)}
+   "min_score":str(self.min_score),"enabled_assets":dict(self.enabled_assets),
+   "stop_loss_enabled":bool(self.stop_loss_enabled),"stop_loss_bps":int(self.stop_loss_bps)}
   tmp=SETTINGS_PATH.with_suffix(".tmp")
   tmp.write_text(json.dumps(data,indent=2),encoding="utf-8")
   tmp.replace(SETTINGS_PATH)
@@ -786,6 +792,13 @@ class Engine:
    except (TypeError,ValueError): schema=0
    migrated=False;tp_migrated=False
    self.enabled_assets=normalize_enabled_assets(data.get("enabled_assets"))
+   saved_stop_enabled=data.get("stop_loss_enabled",False)
+   self.stop_loss_enabled=saved_stop_enabled if isinstance(saved_stop_enabled,bool) else STOP_LOSS_ENABLED
+   saved_stop_bps=data.get("stop_loss_bps",STOP_LOSS_BPS)
+   if (isinstance(saved_stop_bps,int) and not isinstance(saved_stop_bps,bool) and
+    STOP_LOSS_MIN_BPS<=saved_stop_bps<=STOP_LOSS_MAX_BPS and
+    (saved_stop_bps-STOP_LOSS_MIN_BPS)%STOP_LOSS_STEP_BPS==0):
+    self.stop_loss_bps=saved_stop_bps
    if schema<SETTINGS_SCHEMA_VERSION:migrated=True
    value=data.get("take_profit_bps")
    if isinstance(value,int) and not isinstance(value,bool) and 10000<value<=11500:
@@ -865,6 +878,30 @@ class Engine:
   old_pct=format(Decimal(previous)/Decimal(100),".2f")
   self.log("Maximum slippage adjusted from {}% to {}% · saved locally; applies to subsequent quotes and transactions.".format(old_pct,pct),"good")
   return value
+ def set_stop_loss_settings(self,enabled,threshold_bps):
+  if not isinstance(enabled,bool):
+   raise RuntimeError("Stop-loss enabled state must be true or false.")
+  if (isinstance(threshold_bps,bool) or not isinstance(threshold_bps,int) or
+   threshold_bps<STOP_LOSS_MIN_BPS or threshold_bps>STOP_LOSS_MAX_BPS or
+   (threshold_bps-STOP_LOSS_MIN_BPS)%STOP_LOSS_STEP_BPS!=0):
+   raise RuntimeError("Stop-loss threshold must be from 1% to 10% in 1% steps.")
+  with self.lock:
+   if getattr(self,"tx_outcome_uncertain",False) or getattr(self,"pending_tx_hash",None):
+    raise RuntimeError("Stop-loss settings are locked until the pending transaction is reconciled.")
+   previous=(bool(getattr(self,"stop_loss_enabled",STOP_LOSS_ENABLED)),
+    int(getattr(self,"stop_loss_bps",STOP_LOSS_BPS)))
+   self.stop_loss_enabled=enabled
+   self.stop_loss_bps=threshold_bps
+   try:self.persist_settings()
+   except Exception:
+    self.stop_loss_enabled,self.stop_loss_bps=previous
+    raise
+  pct=format(Decimal(threshold_bps)/Decimal(100),".2f")
+  self.log("Manual stop-loss guard "+("ARMED" if enabled else "OFF")+
+   " · threshold -{}% net of gas · saved locally; AUTO setting is unchanged.".format(pct),
+   "warn" if enabled else "good")
+  return {"enabled":enabled,"thresholdBps":threshold_bps}
+
  def set_profile(self,payload):
   if not isinstance(payload,dict): raise RuntimeError("Profile must be a JSON object.")
   entry=payload.get("entryPct"); deployment=payload.get("maxExposurePct")
@@ -2404,11 +2441,14 @@ class Engine:
   time_taper=getattr(self,"time_taper_status",{}) or {}
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode)
-  stop_loss_floor=economic_cost*(10000-STOP_LOSS_BPS)//10000 if economic_cost>0 else 0
-  stop_loss_triggered=bool(STOP_LOSS_ENABLED and gas_ready and economic_cost>0 and
+  with self.lock:
+   stop_loss_enabled=bool(getattr(self,"stop_loss_enabled",STOP_LOSS_ENABLED))
+   stop_loss_bps=int(getattr(self,"stop_loss_bps",STOP_LOSS_BPS))
+  stop_loss_floor=economic_cost*(10000-stop_loss_bps)//10000 if economic_cost>0 else 0
+  stop_loss_triggered=bool(stop_loss_enabled and gas_ready and economic_cost>0 and
    net_after_exit_gas<=stop_loss_floor)
   if stop_loss_triggered:
-   exit_reason="STOP_LOSS_1PCT_NET_OF_GAS"
+   exit_reason="STOP_LOSS_{}PCT_NET_OF_GAS".format(stop_loss_bps//100)
    threshold=stop_loss_floor
   trailing_triggered=False;peak_net=0;peak_return_bps=0;trailing_floor=economic_cost*(10000+TRAIL_LOCK_PROFIT_BPS)//10000
   if gas_ready and economic_cost>0 and position:
@@ -2434,7 +2474,7 @@ class Engine:
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote":units(slip_net,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote_raw":str(slip_net),
-   "stop_loss_enabled":bool(STOP_LOSS_ENABLED),"stop_loss_bps":STOP_LOSS_BPS,
+   "stop_loss_enabled":stop_loss_enabled,"stop_loss_bps":stop_loss_bps,
    "stop_loss_floor_quote":units(stop_loss_floor,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
    "stop_loss_floor_quote_raw":str(stop_loss_floor) if gas_ready else "0",
    "stop_loss_triggered":stop_loss_triggered,
@@ -2454,7 +2494,7 @@ class Engine:
    "time_taper_base_bps":time_taper.get("base_target_bps",active_target),
    "time_taper_target_bps":time_taper.get("target_bps",active_target),
    "time_taper_stage":time_taper.get("stage","NO_HOLD_TIMER"),
-   "operative_target_bps":operative_exit_target_bps(exit_reason,active_target,recovery_mode),
+   "operative_target_bps":operative_exit_target_bps(exit_reason,active_target,recovery_mode,stop_loss_bps),
    "operative_exit_mode":("STOP_LOSS" if exit_reason.startswith("STOP_LOSS_") else "RECOVERY" if recovery_mode else "BREAKEVEN" if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS" else "ADAPTIVE"),
    "adaptive_target_reason":adaptive_reason,
    "peak_net_after_gas_quote":units(peak_net,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
@@ -2538,7 +2578,8 @@ class Engine:
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
    "realized_net_profit_pct":(format((Decimal(net_profit)/Decimal(int(cost)+int(entry_gas_quote or 0)+int(prep_gas_quote or 0))-Decimal(1))*100,".3f")
     if net_profit is not None and int(cost)+int(entry_gas_quote or 0)>0 else "unavailable"),
-   "exit_reason":exit_reason,"stop_loss_bps":STOP_LOSS_BPS,"stop_loss_triggered":exit_reason.startswith("STOP_LOSS_"),
+   "exit_reason":exit_reason,"stop_loss_bps":int(getattr(self,"stop_loss_bps",STOP_LOSS_BPS)),
+   "stop_loss_triggered":exit_reason.startswith("STOP_LOSS_"),
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),
    "exit_prep_gas_pls_raw":str(p.get("exit_prep_gas_pls_raw","0")),
    "exit_prep_gas_quote_raw":str(prep_gas_quote or 0),"route":fresh_route,
@@ -2901,7 +2942,9 @@ class Engine:
       self.valuation_error=(None if quote_is_measured else
        "PulseX v1/v2 sell output is gross-only until exact approval and transfer-tax simulation; estimated net P/L is intentionally withheld.")
     if stop_loss_due:
-     self.log("STOP LOSS TRIGGERED · net-of-gas quote reached -1.00%; rechecking a fresh executable route with current slippage and token-tax safeguards.","warn")
+     stop_bps=int(getattr(self,"stop_loss_bps",STOP_LOSS_BPS))
+     stop_pct=format(Decimal(stop_bps)/Decimal(100),".2f")
+     self.log("STOP LOSS TRIGGERED · net-of-gas quote reached -{}%; rechecking a fresh executable route with current slippage and token-tax safeguards.".format(stop_pct),"warn")
      self.manage_exit(emergency_stop=True)
   except Exception as exc:
    with self.lock:
@@ -2992,8 +3035,8 @@ class Engine:
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
     "positionAutoExitActive":bool(self.armed and self.position),
-    "positionReadOnlyValuation":bool(self.position and not self.armed),
-    "stopLossGuardActive":bool(self.position and STOP_LOSS_ENABLED),
+    "positionReadOnlyValuation":bool(self.position and not self.armed and not self.stop_loss_enabled),
+    "stopLossGuardActive":bool(self.position and self.stop_loss_enabled),
     "cashoutRequested":self.cashout_requested,"cashoutRequestedEntryTx":self.cashout_requested_entry_tx,
     "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
     "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
@@ -3009,7 +3052,8 @@ class Engine:
     "exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":self.current_entry_pct(),"profile":self.profile_snapshot(),
     "takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
-    "stopLossEnabled":bool(STOP_LOSS_ENABLED),"stopLossBps":STOP_LOSS_BPS,
+    "stopLossEnabled":bool(self.stop_loss_enabled),"stopLossBps":int(self.stop_loss_bps),
+    "stopLossMinBps":STOP_LOSS_MIN_BPS,"stopLossMaxBps":STOP_LOSS_MAX_BPS,"stopLossStepBps":STOP_LOSS_STEP_BPS,
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,
     "slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,
     "txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
@@ -3089,6 +3133,9 @@ def main():
      enabled_assets=engine.set_asset_enabled(payload.get("target"),payload.get("enabled"))
      self.json(200,{"ok":True,"enabledAssets":enabled_assets,"status":engine.snapshot()})
     elif self.path=="/api/slippage": engine.set_slippage_bps(payload.get("slippageBps")); self.json(200,{"ok":True,"status":engine.snapshot()})
+    elif self.path=="/api/stop-loss":
+     engine.set_stop_loss_settings(payload.get("enabled"),payload.get("thresholdBps"))
+     self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/force-buy": engine.force_buy(payload.get("target")); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/reconcile-partial-sale":
      reconciliation=engine.reconcile_partial_sale()
