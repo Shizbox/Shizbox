@@ -456,6 +456,23 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual([p["target"] for p in Engine.open_positions(engine)], ["PNS", "DEX"])
         self.assertFalse(engine.busy)
 
+    def test_force_buy_is_blocked_while_any_portfolio_lot_has_exit_error(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        failing = {"target": "PNS", "entry_tx": "0xpns", "amount_raw": "100",
+                   "cost_raw": "1000", "last_exit_error": "reverse quote unavailable"}
+        engine.position = failing
+        engine.positions = [failing]
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.asset_enabled = lambda _target: True
+        engine.cashout_requested = False
+        engine.tx_outcome_uncertain = False
+        engine.pending_tx_hash = None
+        engine.busy = False
+
+        with self.assertRaisesRegex(RuntimeError, "unresolved exit-check error"):
+            Engine.force_buy(engine, "DEX")
+
     def test_exit_cycle_does_not_change_selected_cashout_lot_while_managing_other_positions(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
