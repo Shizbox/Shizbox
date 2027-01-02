@@ -2336,7 +2336,8 @@ class Engine:
   except (TypeError,ValueError,OverflowError):hold_seconds=None
   cached=self.adaptive_market_cache
   position_regime=(position.get("entry_regime") if position.get("target")==target else None)
-  policy=exit_timing_policy(position_regime or self.market_regime.get("mode","NORMAL"))
+  active_regime=(position_regime or getattr(self,"market_regime",{}).get("mode","NORMAL"))
+  policy=exit_timing_policy(active_regime)
   if cached.get("target")==target and now-float(cached.get("at",0))<ADAPTIVE_MARKET_CACHE_SECONDS:
    base=int(cached.get("base_bps",cached.get("bps",self.take_profit_bps)))
    active,stage=taper_take_profit_for_hold(base,hold_seconds,
@@ -2380,7 +2381,7 @@ class Engine:
    score=volume_strength*0.55+trend_strength*0.30+max(0.0,min(1.0,pressure))*0.15
    rising=(r1>0 and r5>0) or (r5>0 and r15>0)
    some_up=r1>0 or r5>0 or r15>0
-   if self.market_regime.get("mode")=="LOW_VOLUME":
+   if active_regime=="LOW_VOLUME":
     bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.68 and rising and pressure>=0.55 else LOW_VOLUME_TARGET_WEAK_BPS
     band="LOW-VOLUME FLOW CHASE · +0.75%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE · +0.50%"
    elif score>=0.68 and rising and pressure>=0.52:
@@ -2464,7 +2465,7 @@ class Engine:
   recovery_mode=bool(position.get("hold_recovery_mode"))
   try:age=max(0,int(time.time()-float(opened_at))) if opened_at is not None else None
   except (TypeError,ValueError,OverflowError):age=None
-  entry_regime=(position.get("entry_regime") or self.market_regime.get("mode","NORMAL"))
+  entry_regime=(position.get("entry_regime") or getattr(self,"market_regime",{}).get("mode","NORMAL"))
   policy=exit_timing_policy(entry_regime)
   hold_max_seconds=policy["hold_max_seconds"]
   recovery_profit_bps=policy["recovery_profit_bps"]
@@ -3117,7 +3118,12 @@ class Engine:
     "tradeHistoryRecords":list(getattr(self,"trade_history",[]))[-50:],
     "gasPricePremiumBps":GAS_PRICE_PREMIUM_BPS,"maxHoldSeconds":exit_timing_policy(
      (self.position or {}).get("entry_regime") or self.market_regime.get("mode","NORMAL"))["hold_max_seconds"],
-    "recoveryProfitBps":RECOVERY_PROFIT_BPS,"tradeableAssets":list(TRADE_TARGETS),"enabledAssets":dict(self.enabled_assets),
+    "recoveryProfitBps":exit_timing_policy(
+     (self.position or {}).get("entry_regime") or self.market_regime.get("mode","NORMAL"))["recovery_profit_bps"],
+    "lowVolumeHoldMaxSeconds":LOW_VOLUME_HOLD_MAX_SECONDS,
+    "lowVolumeTaperStartSeconds":LOW_VOLUME_TP_TAPER_START_SECONDS,
+    "lowVolumeTaperHalfSeconds":LOW_VOLUME_TP_TAPER_HALF_SECONDS,
+    "tradeableAssets":list(TRADE_TARGETS),"enabledAssets":dict(self.enabled_assets),
     "marketModelVersion":"3.0","marketHistorySeconds":LOW_VOLUME_HISTORY_SECONDS,
     "marketRegime":dict(self.market_regime),"regimePairHistoryPools":len(self.regime_pair_history),
     "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
