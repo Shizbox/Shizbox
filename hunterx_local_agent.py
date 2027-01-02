@@ -103,7 +103,7 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=7
+SETTINGS_SCHEMA_VERSION=8
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 TP_TAPER_START_SECONDS=600
@@ -503,6 +503,7 @@ class Engine:
   self.market_scan_duration_ms=0
   self.market_feed_duration_ms=0
   self.market_scan_error=None
+  self.market_feed_errors={}
   self.market_scan_thread=None
   self.active_take_profit_bps=TP_BPS
   self.adaptive_target_reason="Waiting for live market metrics."
@@ -825,10 +826,10 @@ class Engine:
    except (TypeError,ValueError): schema=0
    migrated=False;tp_migrated=False
    self.enabled_assets=normalize_enabled_assets(data.get("enabled_assets"))
-   if schema<7:
-    # The user explicitly wanted the high-activity PCOCK lane available for
-    # faster rotations. Keep other saved OFF selections intact.
-    self.enabled_assets["PCOCK"]=True
+   if schema<8:
+    # First schema-8 migration enables every market lane once. Later saved
+    # schema-8 choices are respected so the user can narrow the universe.
+    self.enabled_assets=normalize_enabled_assets()
     migrated=True
    saved_stop_enabled=data.get("stop_loss_enabled",False)
    self.stop_loss_enabled=saved_stop_enabled if isinstance(saved_stop_enabled,bool) else STOP_LOSS_ENABLED
@@ -1550,21 +1551,34 @@ class Engine:
      self.busy_reason=None
     self.last_update=time.time()
  def fetch_market_feeds(self,targets):
-  """Fetch the WPLS bridge feed and configured target feeds concurrently.
+  """Fetch each WPLS/target feed independently; one failure must not erase good feeds.
 
-  Each worker owns its requests.Session so concurrent HTTP reads never share
-  mutable session state. The number of workers is bounded to six feeds.
+  Workers own their requests.Session. Failed or timed-out symbols return an empty
+  row list plus a symbol-specific diagnostic, and are retried on the next scan.
   """
-  symbols=["WPLS",*list(targets)]
+  symbols=list(dict.fromkeys(["WPLS",*list(targets)]))
   started=time.monotonic()
   def fetch_one(symbol):
    with requests.Session() as session:
     return self.pair_rows(symbol,session=session)
-  with ThreadPoolExecutor(max_workers=min(6,len(symbols))) as pool:
+  results={};errors={}
+  with ThreadPoolExecutor(max_workers=max(1,min(6,len(symbols)))) as pool:
    futures={symbol:pool.submit(fetch_one,symbol) for symbol in symbols}
-   results={symbol:futures[symbol].result(timeout=12) for symbol in symbols}
+   for symbol,future in futures.items():
+    try:
+     rows=future.result(timeout=12)
+     results[symbol]=rows if isinstance(rows,list) else []
+     if not isinstance(rows,list):
+      errors[symbol]="Market API returned a non-list payload."
+    except Exception as exc:
+     results[symbol]=[]
+     errors[symbol]=(str(exc) or type(exc).__name__)[:180]
   self.market_feed_duration_ms=max(0,int((time.monotonic()-started)*1000))
-  return results["WPLS"],{symbol:results[symbol] for symbol in targets}
+  self.market_feed_errors=errors
+  if errors:
+   summary=" · ".join(symbol+": "+message for symbol,message in errors.items())
+   self.log("PARTIAL MARKET FEED · kept successful symbols; retrying failed feeds next scan · "+summary[:150],"warn")
+  return results.get("WPLS",[]),{symbol:results.get(symbol,[]) for symbol in targets}
  def update_wallet_usd_prices(self,bridge_feed,target_feed):
   now=time.time()
   updated=dict(getattr(self,"wallet_usd_prices",{}))
@@ -3235,7 +3249,7 @@ class Engine:
     "pulsexV2Verified":self.pulsex_v2_ok,"pulsexV2Error":self.pulsex_v2_error,
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
-    "marketScanError":self.market_scan_error,"marketFeedDurationMs":self.market_feed_duration_ms,
+    "marketScanError":self.market_scan_error,"marketFeedErrors":dict(self.market_feed_errors),"marketFeedDurationMs":self.market_feed_duration_ms,
     "position":self.position,"positions":self.open_positions(),"openPositionCount":len(self.open_positions()),
     "maxOpenPositions":self.max_open_positions(),"lastTrade":self.last_trade,"lastError":self.last_error,
     "updatedAt":self.last_update,"events":self.events[:10],"agentVersion":AGENT_VERSION,
