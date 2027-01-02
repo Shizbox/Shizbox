@@ -22,6 +22,10 @@ from hunterx_local_agent import (
     LOW_VOLUME_TP_TAPER_HALF_SECONDS,
     LOW_VOLUME_HOLD_MAX_SECONDS,
     LOW_VOLUME_RECOVERY_PROFIT_BPS,
+    LOW_VOLUME_MAX_OPEN_POSITIONS,
+    POSITION_EXIT_REFRESH_SECONDS,
+    ADAPTIVE_MARKET_CACHE_SECONDS,
+    POLL_SECONDS,
     exit_timing_policy,
     calculate_exit_floor,
     TP_ADAPTIVE_FLOOR_BPS,
@@ -138,7 +142,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
 
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.6.0")
+        self.assertEqual(AGENT_VERSION, "2.7.0")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
@@ -362,16 +366,118 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.market_regime = {"mode": "CALIBRATING"}
         self.assertEqual(Engine.current_entry_pct(engine), 0)
 
-    def test_low_volume_poll_interval_is_three_seconds_and_normal_remains_fifteen(self):
+    def test_low_volume_poll_interval_is_three_seconds_and_normal_is_five(self):
         engine = Engine.__new__(Engine)
         engine.position = None
         engine.market_regime = {"mode": "LOW_VOLUME"}
         self.assertEqual(Engine.current_poll_seconds(engine), 3)
         engine.market_regime = {"mode": "NORMAL"}
-        self.assertEqual(Engine.current_poll_seconds(engine), 15)
+        self.assertEqual(Engine.current_poll_seconds(engine), 5)
         engine.position = {"entry_regime": "LOW_VOLUME"}
         engine.market_regime = {"mode": "NORMAL"}
         self.assertEqual(Engine.current_poll_seconds(engine), 3)
+
+    def test_fast_operating_intervals_are_explicit(self):
+        self.assertEqual(POLL_SECONDS, 5)
+        self.assertEqual(POSITION_EXIT_REFRESH_SECONDS, 3)
+        self.assertEqual(ADAPTIVE_MARKET_CACHE_SECONDS, 5)
+        self.assertEqual(LOW_VOLUME_MAX_OPEN_POSITIONS, 3)
+
+    def test_low_volume_supports_three_distinct_position_ledgers_but_normal_caps_one(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = None
+        engine.positions = []
+        engine.market_regime = {"mode": "LOW_VOLUME"}
+        engine.save_position = lambda: None
+        for target in ("PCOCK", "PNS", "DEX"):
+            Engine.add_tracked_position(engine, {
+                "wallet": "0xwallet", "target": target, "entry_tx": "0x" + target,
+                "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
+            })
+        self.assertEqual([p["target"] for p in Engine.open_positions(engine)], ["PCOCK", "PNS", "DEX"])
+        self.assertEqual(engine.position["target"], "DEX")
+        with self.assertRaisesRegex(RuntimeError, "limit is full"):
+            Engine.add_tracked_position(engine, {
+                "wallet": "0xwallet", "target": "LEND", "entry_tx": "0xLEND",
+                "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
+            })
+        with self.assertRaisesRegex(RuntimeError, "already tracked"):
+            Engine.add_tracked_position(engine, {
+                "wallet": "0xwallet", "target": "DEX", "entry_tx": "0xDEX2",
+                "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
+            })
+        engine.market_regime = {"mode": "NORMAL"}
+        self.assertEqual(Engine.max_open_positions(engine), 1)
+        # Existing positions remain represented when regime changes; no new position is allowed.
+        with self.assertRaisesRegex(RuntimeError, "limit is full"):
+            Engine.add_tracked_position(engine, {
+                "wallet": "0xwallet", "target": "LEND", "entry_tx": "0xLEND",
+                "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
+            })
+
+    def test_multi_position_persistence_migrates_legacy_single_position(self):
+        old_app_dir, old_position_path = agent_module.APP_DIR, agent_module.POSITION_PATH
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                agent_module.APP_DIR = Path(temp_dir)
+                agent_module.POSITION_PATH = Path(temp_dir) / "position.json"
+                wallet = "0x0000000000000000000000000000000000000001"
+                legacy = {
+                    "wallet": wallet, "target": "PNS", "quote_asset": "WPLS",
+                    "entry_tx": "0xlegacy", "amount_raw": "100", "cost_raw": "900"
+                }
+                agent_module.POSITION_PATH.write_text(json.dumps(legacy), encoding="utf-8")
+                engine = Engine.__new__(Engine)
+                engine.address = wallet
+                engine.position = None
+                engine.positions = []
+                engine.log = lambda *_args: None
+                Engine.load_position(engine)
+                self.assertEqual(len(Engine.open_positions(engine)), 1)
+                self.assertEqual(engine.position["entry_tx"], "0xlegacy")
+                Engine.save_position(engine)
+                stored = json.loads(agent_module.POSITION_PATH.read_text(encoding="utf-8"))
+                self.assertEqual(stored["schema"], 2)
+                self.assertEqual(len(stored["positions"]), 1)
+                self.assertEqual(stored["positions"][0]["target"], "PNS")
+        finally:
+            agent_module.APP_DIR, agent_module.POSITION_PATH = old_app_dir, old_position_path
+
+    def test_three_position_portfolio_round_trips_and_removes_only_closed_lot(self):
+        old_app_dir, old_position_path = agent_module.APP_DIR, agent_module.POSITION_PATH
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                agent_module.APP_DIR = Path(temp_dir)
+                agent_module.POSITION_PATH = Path(temp_dir) / "position.json"
+                wallet = "0x0000000000000000000000000000000000000001"
+                engine = Engine.__new__(Engine)
+                engine.address = wallet
+                engine.position = None
+                engine.positions = []
+                engine.market_regime = {"mode": "LOW_VOLUME"}
+                engine.log = lambda *_args: None
+                for target in ("PCOCK", "PNS", "DEX"):
+                    Engine.add_tracked_position(engine, {
+                        "wallet": wallet, "target": target, "quote_asset": "WPLS",
+                        "entry_tx": "0x" + target, "amount_raw": "100", "cost_raw": "900"
+                    })
+                stored = json.loads(agent_module.POSITION_PATH.read_text(encoding="utf-8"))
+                self.assertEqual(len(stored["positions"]), 3)
+                restored = Engine.__new__(Engine)
+                restored.address = wallet
+                restored.position = None
+                restored.positions = []
+                restored.log = lambda *_args: None
+                Engine.load_position(restored)
+                self.assertEqual([p["target"] for p in Engine.open_positions(restored)], ["PCOCK", "PNS", "DEX"])
+                Engine.remove_tracked_position(restored, restored.position)
+                self.assertEqual([p["target"] for p in Engine.open_positions(restored)], ["PCOCK", "PNS"])
+                self.assertEqual(restored.position["target"], "PNS")
+                saved = json.loads(agent_module.POSITION_PATH.read_text(encoding="utf-8"))
+                self.assertEqual([p["target"] for p in saved["positions"]], ["PCOCK", "PNS"])
+        finally:
+            agent_module.APP_DIR, agent_module.POSITION_PATH = old_app_dir, old_position_path
 
     def test_position_balance_snapshot_ignores_position_closed_during_rpc_read(self):
         engine = bare_engine()
