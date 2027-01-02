@@ -3011,7 +3011,8 @@ function renderAutomationPlan(){
   lines.push("Regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" rolling samples.");
   lines.push("Tradeable lanes: PCOCK, PNS, DEX, LEND and HEX all use WPLS. Native PLS above the 250,000 reserve is wrapped only for the exact required ticket; exit proceeds return to WPLS.");
  }
- const useFastCycle=(p?String(p.entryRegime||p.entry_regime||mode).toUpperCase()==="LOW_VOLUME":mode==="LOW_VOLUME");
+ const trackedPosition=state.position;
+ const useFastCycle=(trackedPosition?String(trackedPosition.entryRegime||trackedPosition.entry_regime||mode).toUpperCase()==="LOW_VOLUME":mode==="LOW_VOLUME");
  lines.push(useFastCycle
   ?"Exit schedule: LOW_VOLUME 2m base / 3m half-target / 6m +0.38% taper then net breakeven recovery · 30% ticket · 3-second polling."
   :"Exit schedule: NORMAL 10m base / 15m half-target / 30m +0.38% recovery · 5-second polling · 3-second valuation refresh.");
