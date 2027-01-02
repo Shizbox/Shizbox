@@ -467,11 +467,14 @@ jobs:
           regime.entry_pct = 90
           regime.max_deployment_pct = 90
           regime.market_regime = {"mode":"CALIBRATING"}
-          assert regime.current_entry_pct() == 0
+          assert regime.current_entry_pct() == 90
           regime.market_regime = {"mode":"NORMAL"}
           assert regime.current_entry_pct() == 90
           regime.market_regime = {"mode":"LOW_VOLUME"}
           assert regime.current_entry_pct() == 30
+          regime.force_start_allocation = True
+          assert regime.current_entry_pct() == 90
+          assert regime.max_open_positions() == 1
           assert h.LOW_VOLUME_SWITCH_STREAK == 3
           assert h.LOW_VOLUME_MIN_SAMPLES == 20
           assert h.LOW_VOLUME_HISTORY_SECONDS == 21600
