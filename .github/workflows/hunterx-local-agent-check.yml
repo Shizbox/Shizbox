@@ -817,8 +817,8 @@ jobs:
           assert "AUTOPILOT IS THE DEFAULT" in dashboard_source
           assert 'const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;' in dashboard_source
           assert 'onclick="toggleAssetEnabled(' not in dashboard_source
-          for asset in ("PCOCK","PNS","DEX","LEND","HEX"):
-              assert f'$("assetToggle{asset}").addEventListener("click",()=>toggleAssetEnabled("{asset}"))' in dashboard_source
+          assert 'TRADE_TARGETS.forEach(target=>{' in dashboard_source
+          assert 'assetToggle.addEventListener("click",()=>toggleAssetEnabled(target))' in dashboard_source
           assert 'id="stopLossStatus"' in dashboard_source
           assert 'STOP LOSS TRIGGERED' in dashboard_source
           assert open("HUNTER_X_LOCAL.html", encoding="utf-8").read().count('id="snapshotBtn"') == 1
