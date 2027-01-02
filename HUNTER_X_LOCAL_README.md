@@ -1,8 +1,8 @@
-# HUNTER X 2.8.0 — OBSIDIAN LIQUID CORE
+# HUNTER X 2.9.0 — OBSIDIAN LIQUID CORE
 
-**Status: 2.8.0 candidate on the existing draft PR #8.** The current branch revision is `2ebcd47729062fcbc49f04de16d3b17bb37610c6`. The latest complete green CI checkpoint before the final optional tab-focus guard was run #741 (all checks including Python lint, 88 tests, JavaScript syntax and ESLint no-undef). The new revision reruns the same suite with the guarded reconnect listener. Do not arm AUTO until that latest CI run is green and the local signer/dashboard both show 2.8.0.
+**Status: 2.9.0 candidate on the existing draft PR #8.** The current branch revision is `2ebcd47729062fcbc49f04de16d3b17bb37610c6`. The latest complete green CI checkpoint before the final optional tab-focus guard was run #741 (all checks including Python lint, 88 tests, JavaScript syntax and ESLint no-undef). The new revision reruns the same suite with the guarded reconnect listener. Do not arm AUTO until that latest CI run is green and the local signer/dashboard both show 2.9.0.
 
-## What changed in 2.8.0
+## What changed in 2.9.0
 
 - **Fixed the reported `p is not defined` error.** `renderAutonomyBoard()` referenced an undeclared local `p` when choosing the LOW_VOLUME/NORMAL cycle schedule. It now reads the active tracked position from `state.position`. CI runs ESLint `no-undef` against the extracted dashboard JavaScript so another undefined reference is caught.
 - **Market feed recovery:** browser and signer feed requests are handled per symbol. A failed PCOCK/PNS/DEX/LEND/HEX/WPLS request is recorded by symbol; successful symbols remain available and the failed symbol is retried on the next scan. Dashboard-render exceptions are reported separately from network/feed failures.
@@ -21,7 +21,7 @@ The latest green complete checkpoint is [PR CI run #741](https://github.com/Shiz
 
 Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
 
-PR #8 remains a draft. Start 2.8.0 with AUTO OFF and confirm agent/dashboard version agreement, all five asset switches, live feeds, signer retry, copied report, and portfolio/Cash Out UI before explicitly arming.
+PR #8 remains a draft. Start 2.9.0 with AUTO OFF and confirm agent/dashboard version agreement, all five asset switches, live feeds, signer retry, copied report, and portfolio/Cash Out UI before explicitly arming.
 
 ---
 
