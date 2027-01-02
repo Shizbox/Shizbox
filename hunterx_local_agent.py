@@ -9,7 +9,6 @@ from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
 from urllib.parse import urlsplit
 import requests
 from eth_abi import encode, decode
@@ -1826,7 +1825,7 @@ class Engine:
    self.log(label+" confirmed · "+txh.hex()+" · gas "+str(gas_used)+" PLS wei="+str(gas_used*effective_price),"good")
    self.tx_outcome_uncertain=False; self.pending_tx_hash=None
    return txh.hex()
-  except Exception as exc:
+  except Exception:
    if self.tx_outcome_uncertain:
     self.log("TRANSACTION STATUS UNCERTAIN · "+str(self.pending_tx_hash)+" · inspect this hash before re-arming; do not submit a replacement.","bad")
    raise
@@ -1949,7 +1948,6 @@ class Engine:
    current=list(getattr(self,"trade_history",[]))
    current.append({"wallet":self.address,"recorded_at":now,"trade":trade})
    current=current[-50:]
-   totals=self.summarize_trade_history(current)
    # Keep all-time aggregates independent from the rolling 50-row detail window.
    previous=getattr(self,"trade_history_totals_by_quote",{})
    previous_item=dict(previous.get(quote,{ "count":0,"gross":"0","net":"0","usdNet":"0","usdPricedCount":0}))
