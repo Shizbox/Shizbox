@@ -2122,18 +2122,33 @@ class Engine:
    self.chain_check()
    if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)):raise RuntimeError("PLS reserve floor reached.")
    positions=self.open_positions()
+   cycle_exit_error=False
    if positions:
-    # Every lot is monitored with its own route, age, gas basis and receipt identity.
-    # Transactions remain serialized through the single local signer.
+    # Every lot is monitored with its own route, cost basis, age and receipt identity.
+    # Transactions are serialized; one bad lot must not starve unrelated positions.
+    # A degraded cycle never opens fresh exposure.
     for position in list(positions):
      with self.lock:
       live=self.open_positions()
       key=position.get("entry_tx") or position.get("target")
       tracked=next((p for p in live if (p.get("entry_tx") or p.get("target"))==key),None)
      if tracked is None:continue
-     # The exit cursor is a local argument; do not change the dashboard/Cash Out selection.
-     self.manage_exit(position=tracked)
-     if self.cashout_requested:return
+     try:
+      self.manage_exit(position=tracked)
+     except Exception as exc:
+      message=(str(exc) or type(exc).__name__)[:220]
+      cycle_exit_error=True
+      with self.lock:
+       still_tracked=next((p for p in self.open_positions() if p.get("entry_tx")==key),None)
+       if still_tracked is not None:
+        still_tracked["last_exit_error"]=message
+        if self.position and self.position.get("entry_tx")==key:
+         self.valuation_error=message
+        self.save_position()
+      self.log("POSITION EXIT CHECK FAILED · "+str(tracked.get("target"))+" · "+message+
+       " · lot retained; checking remaining tracked positions.","warn")
+      if self.cashout_requested or self.tx_outcome_uncertain:return
+     if self.cashout_requested or self.tx_outcome_uncertain:return
     with self.lock:
      remaining=self.open_positions()
      active_key=(getattr(self,"position",None) or {}).get("entry_tx")
@@ -2141,7 +2156,8 @@ class Engine:
       self.position=remaining[-1] if remaining else None
      if self.exit_status and self.exit_status.get("target")!=(self.position or {}).get("target"):
       self.exit_status=(self.position or {}).get("last_exit_status")
-    if len(self.open_positions())<self.max_open_positions() and time.time()-self.last_trade_at>=self.current_poll_seconds():
+    if (not cycle_exit_error and len(self.open_positions())<self.max_open_positions() and
+        time.time()-self.last_trade_at>=self.current_poll_seconds()):
      self.enter()
    elif time.time()-self.last_trade_at>=self.current_poll_seconds():
     self.enter()
@@ -2657,6 +2673,7 @@ class Engine:
     "required_pcock":status["required_quote"],
     "estimated_profit_pcock":status["estimated_profit_quote"]})
   position["last_exit_status"]=status
+  position.pop("last_exit_error",None)
   with self.lock:
    selected=getattr(self,"position",None)
    if selected and selected.get("entry_tx")==position.get("entry_tx"):
