@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/16ba19900800110591a0b6d918379740ff1636e5/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/16ba19900800110591a0b6d918379740ff1636e5/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/16ba19900800110591a0b6d918379740ff1636e5/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/16ba19900800110591a0b6d918379740ff1636e5/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/8e17f6633123cf64eb67946cf2a6e8f16b5d0604/requirements_hunterx.txt"
 echo.
 echo ==========================================
 echo       HUNTER X 2.7.0 - NEXUS COCKPIT / DUAL-GENERATION TAX-AWARE CASH OUT
