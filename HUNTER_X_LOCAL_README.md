@@ -1,6 +1,6 @@
 # HUNTER X 2.6.0 — Five-Times-Faster Low-Volume Rotation + Manual Stop-Loss
 
-**Status: HUNTER X 2.6.0 engineering patch. CI verification is in progress; use the launcher only after the new 2.6.0 workflow passes. This software change does not guarantee profitability or a $1,000 return. AUTO remains OFF by default, and the manual stop-loss also defaults OFF.**
+**Status: HUNTER X 2.6.0 engineering release. GitHub Actions run #666 passed: Python compilation, all 75 unit tests, route safety / $0.05 route selection, full dashboard JavaScript syntax, optional market-tile tolerance, and signer/strategy/reserve smoke test. Copy-report / clipboard fallback regression checks also passed. Software tests do not establish profitability or a $1,000 return. AUTO remains OFF by default, and the manual stop-loss also defaults OFF.**
 
 ## HUNTER X 2.6.0 · faster capital rotation and manual stop-loss
 
