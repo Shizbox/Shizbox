@@ -143,7 +143,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(LOW_VOLUME_TARGET_WEAK_BPS, 10075)  # +0.75%
         self.assertEqual(LOW_VOLUME_TARGET_STRONG_BPS, 10113)  # +1.13%
         self.assertEqual(TRAIL_START_PROFIT_BPS, 225)
-        self.assertEqual(TRAIL_GIVEBACK_BPS, 100)
+        self.assertEqual(TRAIL_GIVEBACK_BPS, 75)
         self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 113)
         self.assertEqual(STOP_LOSS_BPS, 100)
         self.assertTrue(STOP_LOSS_ENABLED)
@@ -332,6 +332,54 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertFalse(engine.exit_status["eligible"])
         self.assertEqual(engine.exit_status["stop_loss_floor_quote"], "unavailable")
 
+    def test_pulsex_exit_valuation_exactly_approves_before_tax_simulation(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {
+            "target":"PNS", "quote_asset":"WPLS", "amount_raw":"1000",
+            "cost_raw":"10000", "opened_at":int(time.time()), "entry_tx":"0xpulse",
+        }
+        engine.cashout_requested = False
+        engine.position_valuation_active = True
+        engine.position_valuation_last_started = time.time()
+        engine.busy = True
+        engine.busy_reason = "POSITION_EXIT_QUOTE"
+        engine.last_update = time.time()
+        engine.exit_approval_gas_pls_raw = 0
+        engine.operation_gas_cost_pls_raw = 0
+        route = {"kind":"pulsex_v2", "tokens":["PNS","WPLS"], "fees":[], "pairs":["0xpool"]}
+        engine.best_exit_route = lambda *_args: (route, 9000, "PulseX v2 tax-aware")
+        engine.exit_route_spender = lambda _route: "0x0000000000000000000000000000000000000002"
+        allowance = {"value":0}
+        engine.token = lambda _target: SimpleNamespace(functions=SimpleNamespace(
+            allowance=lambda *_args: SimpleNamespace(call=lambda: allowance["value"])
+        ))
+        approvals = []
+        def exact_approve(target, amount, spender):
+            approvals.append((target, amount, spender))
+            allowance["value"] = amount
+            engine.operation_gas_cost_pls_raw = 123
+        engine.approve_exact = exact_approve
+        simulations = []
+        engine.simulate_pulsex_tax_output = lambda candidate, amount: (
+            simulations.append((candidate, amount)) or 8800
+        )
+        engine.record_exit_check = lambda *_args, **_kwargs: setattr(
+            engine, "exit_status", {"stop_loss_triggered":True}
+        )
+        engine.save_position = lambda: None
+        engine.manage_exit = lambda emergency_stop=False: setattr(engine, "emergency_stop_called", emergency_stop)
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine._position_valuation_worker(engine, dict(engine.position))
+
+        self.assertEqual(approvals, [("PNS", 1000, engine.exit_route_spender(route))])
+        self.assertEqual(simulations, [(route, 1000)])
+        self.assertEqual(engine.position["exit_prep_gas_pls_raw"], "123")
+        self.assertTrue(engine.emergency_stop_called)
+        self.assertFalse(engine.busy)
+        self.assertFalse(engine.position_valuation_active)
+
     def test_stop_loss_dispatches_when_auto_is_off(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
@@ -439,7 +487,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(active, TP_BPS)
         self.assertIn("STRONG FLOW", reason)
 
-    def test_three_percent_peak_trailing_lock_triggers_after_one_percent_giveback(self):
+    def test_reduced_trailing_lock_triggers_after_point_seven_five_percent_giveback(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
         engine.position = {
@@ -462,7 +510,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.approval_gas_estimate = lambda *_args: 0
         engine.convert_pls_raw_to_quote = lambda *_args: 0
         engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
-        engine.adaptive_exit_target = lambda _target: (10150, "test adaptive target")
+        engine.adaptive_exit_target = lambda _target: (TP_ADAPTIVE_FLOOR_BPS, "test adaptive target")
         engine.decimals_for = lambda _symbol: 0
         engine.log = lambda *_args, **_kwargs: None
 
@@ -472,9 +520,9 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(engine.exit_status["eligible"])
         self.assertEqual(
             engine.exit_status["exit_reason"],
-            "TRAILING_PROFIT_LOCK_AFTER_3PCT_PEAK",
+            "TRAILING_PROFIT_LOCK_AFTER_2_25PCT_PEAK",
         )
-        self.assertEqual(engine.exit_status["required_quote"], "1015")
+        self.assertEqual(engine.exit_status["required_quote"], "1011")
 
     def test_cashout_queues_behind_autopilot_read_cycle_and_stops_new_cycles(self):
         engine = bare_engine()
