@@ -3151,6 +3151,9 @@ function buildChatReport(s,profile,browserMarkets){
    "venues="+clean(s.graphTelemetry.venues,100)+" pools="+clean(s.graphTelemetry.pools,16)+
    " cycles="+clean(s.graphTelemetry.cycles,16)+" simulated="+clean(s.graphTelemetry.simulated,16):
    "LIBERTY_V3_ONLY");
+ const signerFeeds=s.signerMarketFeedErrors&&typeof s.signerMarketFeedErrors==="object"?s.signerMarketFeedErrors:{};
+ const browserFeeds=s.browserMarketFeedErrors&&typeof s.browserMarketFeedErrors==="object"?s.browserMarketFeedErrors:{};
+ const feedErrorText=rows=>clean(Object.entries(rows).map(([symbol,error])=>symbol+":"+error).join(" | "),420);
  const noTrade=s.noTradeReasons&&typeof s.noTradeReasons==="object"?
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
@@ -3163,6 +3166,9 @@ function buildChatReport(s,profile,browserMarkets){
    " | AUTO="+(s.autoArmed?"ON":"OFF")+" | BUSY="+(s.autoBusy?"YES":"NO")+
    " | BUSY_REASON="+(s.autoBusy?(s.busyReason||(s.pendingTxHash||s.txOutcomeUncertain?"TX":s.position?"POSITION_EXIT":"ENGINE_BUSY")):"NONE")+
    " | CASHOUT_QUEUED="+!!s.cashoutRequested+" | CASHOUT_STATUS="+clean(s.cashoutStatus,16)+" | CASHOUT_STAGE="+clean(s.cashoutStage,28)+" | CASHOUT_ERROR="+clean(s.cashoutError,120),
+  "MARKET_FEEDS signerFailed="+Object.keys(signerFeeds).length+" browserFailed="+Object.keys(browserFeeds).length+
+   " signerErrors="+feedErrorText(signerFeeds)+" browserErrors="+feedErrorText(browserFeeds),
+  "SIGNER_RETRY state="+(s.localMode?"ONLINE":"OFFLINE")+" retryCount="+clean(s.signerRetryCount,8)+" lastError="+clean(s.signerLastError,130),
   "RPC="+safeRpcHost(s.rpcUrl)+" | RPC_TELEMETRY="+rpcTelemetry+
    " | WSS="+(s.wssTelemetry?clean(s.wssTelemetry,80):"NOT_INSTRUMENTED"),
   "SESSION start="+stamp(s.startedAt||s.agentStartedAt)+" updated="+stamp(s.updatedAt)+
