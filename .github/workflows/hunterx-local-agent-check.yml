@@ -310,7 +310,7 @@ jobs:
           assert h.SLIPPAGE_MIN_BPS == 4
           assert h.SLIPPAGE_MAX_BPS == 500
           assert h.SLIPPAGE_STEP_BPS == 1
-          assert h.SETTINGS_SCHEMA_VERSION == 6
+          assert h.SETTINGS_SCHEMA_VERSION == 7
           assert h.GAS_PRICE_PREMIUM_BPS == 1000
           assert h.HOLD_MAX_SECONDS == 1800
           assert h.RECOVERY_PROFIT_BPS == 10038
@@ -322,6 +322,8 @@ jobs:
           assert h.LOW_VOLUME_TP_TAPER_START_SECONDS == 120
           assert h.LOW_VOLUME_TP_TAPER_HALF_SECONDS == 180
           assert h.LOW_VOLUME_HOLD_MAX_SECONDS == 360
+          assert h.LOW_VOLUME_POLL_SECONDS == 3
+          assert h.POLL_SECONDS == 15
           assert h.LOW_VOLUME_RECOVERY_PROFIT_BPS == 10000
           assert h.exit_timing_policy("NORMAL")["hold_max_seconds"] == 1800
           assert h.exit_timing_policy("LOW_VOLUME")["hold_max_seconds"] == 360
@@ -467,6 +469,8 @@ jobs:
           assert h.LOW_VOLUME_TP_TAPER_START_SECONDS == 120
           assert h.LOW_VOLUME_TP_TAPER_HALF_SECONDS == 180
           assert h.LOW_VOLUME_HOLD_MAX_SECONDS == 360
+          assert h.LOW_VOLUME_POLL_SECONDS == 3
+          assert h.POLL_SECONDS == 15
           assert h.LOW_VOLUME_RECOVERY_PROFIT_BPS == 10000
           assert h.exit_timing_policy("NORMAL")["hold_max_seconds"] == 1800
           assert h.exit_timing_policy("LOW_VOLUME")["hold_max_seconds"] == 360
@@ -821,7 +825,7 @@ jobs:
                   migrated.load_settings()
                   persisted = json.loads(h.SETTINGS_PATH.read_text(encoding="utf-8"))
                   assert migrated.slippage_bps == 4 and migrated.take_profit_bps == 10112
-                  assert persisted["schema_version"] == 6 and persisted["slippage_bps"] == 4
+                  assert persisted["schema_version"] == 7 and persisted["slippage_bps"] == 4
           finally:
               h.APP_DIR, h.SETTINGS_PATH = old_app_dir, old_settings_path
           dashboard_source = open("HUNTER_X_LOCAL.html", encoding="utf-8").read()
