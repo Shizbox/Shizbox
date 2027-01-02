@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.4.0"
+AGENT_VERSION="2.5.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -77,11 +77,15 @@ LOW_VOLUME_TARGET_WEAK_BPS=10100
 LOW_VOLUME_TARGET_STRONG_BPS=10150
 LOW_VOLUME_MAX_FLAT_ROUNDTRIP_LOSS_BPS=100
 NORMAL_MAX_FLAT_ROUNDTRIP_LOSS_BPS=250
-TP_ADAPTIVE_FLOOR_BPS=10150
-TP_ADAPTIVE_MID_BPS=10250
-TRAIL_START_PROFIT_BPS=300
+TP_ADAPTIVE_FLOOR_BPS=10113
+TP_ADAPTIVE_MID_BPS=10188
+LOW_VOLUME_TARGET_WEAK_BPS=10075
+LOW_VOLUME_TARGET_STRONG_BPS=10113
+TRAIL_START_PROFIT_BPS=225
 TRAIL_GIVEBACK_BPS=100
-TRAIL_LOCK_PROFIT_BPS=150
+TRAIL_LOCK_PROFIT_BPS=113
+STOP_LOSS_BPS=100
+STOP_LOSS_ENABLED=True
 ADAPTIVE_MARKET_CACHE_SECONDS=15
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
@@ -92,16 +96,16 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=4
+SETTINGS_SCHEMA_VERSION=5
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 TP_TAPER_START_SECONDS=600
 TP_TAPER_HALF_SECONDS=900
-RECOVERY_PROFIT_BPS=10050
-TP_BPS=10300
-TP_MIN_BPS=10050
-TP_MAX_BPS=11500
-TP_STEP_BPS=50
+RECOVERY_PROFIT_BPS=10038
+TP_BPS=10225
+TP_MIN_BPS=10038
+TP_MAX_BPS=11125
+TP_STEP_BPS=1
 MIN_LIQ=Decimal("1500")
 MIN_TURNOVER_PCT=Decimal("0.05")
 MIN_SCORE=Decimal("40")
@@ -261,6 +265,8 @@ def build_entry_audit(market,regime,pct,inventory_raw,trigger,autopilot_armed):
   "entry_market_snapshot":snapshot}
 
 def operative_exit_target_bps(exit_reason,adaptive_target_bps,recovery_mode=False):
+ if str(exit_reason or "").startswith("STOP_LOSS_"):
+  return 10000-STOP_LOSS_BPS
  if recovery_mode or str(exit_reason or "").startswith("RECOVERY_"):
   return RECOVERY_PROFIT_BPS
  if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS":
@@ -783,16 +789,21 @@ class Engine:
    migrated=False;tp_migrated=False
    self.enabled_assets=normalize_enabled_assets(data.get("enabled_assets"))
    if schema<SETTINGS_SCHEMA_VERSION:migrated=True
-   value=data.get("take_profit_bps",TP_BPS)
-   if isinstance(value,int) and not isinstance(value,bool) and TP_MIN_BPS<=value<=TP_MAX_BPS and (value-10000)%TP_STEP_BPS==0:
-    # The user explicitly requested a more aggressive profit ceiling. Upgrade
-    # legacy +0.50%/+1.00% ceilings to +3.00%; keep higher custom ceilings.
-    if schema<SETTINGS_SCHEMA_VERSION and value<=10100:
-     self.take_profit_bps=TP_BPS;tp_migrated=True;migrated=True
-    else:self.take_profit_bps=value
+   value=data.get("take_profit_bps")
+   if isinstance(value,int) and not isinstance(value,bool) and 10000<value<=11500:
+    effective=value
+    # Older pre-v4 small targets were upgraded to +3.00% by the previous
+    # policy. Preserve that migration, then apply the new 25% reduction.
+    if schema<4 and value<=10100:effective=10300
+    if schema<SETTINGS_SCHEMA_VERSION:
+     scaled=10000+int(round((effective-10000)*0.75))
+     self.take_profit_bps=max(TP_MIN_BPS,min(TP_MAX_BPS,scaled))
+     tp_migrated=(self.take_profit_bps!=value);migrated=True
+    elif TP_MIN_BPS<=value<=TP_MAX_BPS:
+     self.take_profit_bps=value
    slip=data.get("slippage_bps",SLIPPAGE_BPS)
    if isinstance(slip,int) and not isinstance(slip,bool) and SLIPPAGE_MIN_BPS<=slip<=SLIPPAGE_MAX_BPS:
-    if schema<SETTINGS_SCHEMA_VERSION and slip==9:self.slippage_bps=SLIPPAGE_BPS;migrated=True
+    if schema<4 and slip==9:self.slippage_bps=SLIPPAGE_BPS;migrated=True
     else:self.slippage_bps=slip
    entry=data.get("entry_pct",ENTRY_PCT)
    if isinstance(entry,int) and not isinstance(entry,bool) and 1<=entry<=90:self.entry_pct=entry
@@ -812,15 +823,15 @@ class Engine:
    except Exception:pass
    if migrated:
     self.persist_settings()
-    if tp_migrated:self.log("Legacy take-profit ceiling raised to +3.00% per the aggressive profit-chasing update; higher custom ceilings retained.","warn")
-    if slip==9:self.log("Legacy slippage setting migrated to the requested 0.04%; saved settings upgraded safely.","warn")
+    if tp_migrated:self.log("Saved take-profit target scaled 25% lower for HUNTER X 2.5.0; previous custom percentage was reduced proportionally.","warn")
+    if slip==9 and schema<4:self.log("Legacy slippage setting migrated to the requested 0.04%; saved settings upgraded safely.","warn")
   except Exception as exc:
    self.log("Saved settings could not be read; using default trade controls: "+str(exc)[:100],"warn")
  def set_take_profit_bps(self,value):
   if isinstance(value,bool) or not isinstance(value,int):
    raise RuntimeError("Take-profit target must be an integer basis-point value.")
   if value<TP_MIN_BPS or value>TP_MAX_BPS or (value-10000)%TP_STEP_BPS!=0:
-   raise RuntimeError("Take-profit target must be between +0.50% and +15.00% in 0.50% steps.")
+   raise RuntimeError("Take-profit target must be between +0.38% and +11.25% in 0.01% steps.")
   with self.lock:
    if self.tx_outcome_uncertain:
     raise RuntimeError("Target change blocked until the pending transaction is reconciled.")
@@ -2395,6 +2406,10 @@ class Engine:
   time_taper=getattr(self,"time_taper_status",{}) or {}
   threshold,exit_reason,hold_seconds=calculate_exit_floor(
    economic_cost,net_after_exit_gas,opened_at,time.time(),active_target,recovery_mode)
+  stop_loss_floor=economic_cost*(10000-STOP_LOSS_BPS)//10000 if economic_cost>0 else 0
+  stop_loss_triggered=bool(STOP_LOSS_ENABLED and gas_ready and economic_cost>0 and
+   net_after_exit_gas<=stop_loss_floor)
+  if stop_loss_triggered:exit_reason="STOP_LOSS_1PCT_NET_OF_GAS"
   trailing_triggered=False;peak_net=0;peak_return_bps=0;trailing_floor=economic_cost*(10000+TRAIL_LOCK_PROFIT_BPS)//10000
   if gas_ready and economic_cost>0 and position:
    previous_peak=max(economic_cost,int(position.get("peak_net_quote_raw") or economic_cost))
@@ -2407,17 +2422,22 @@ class Engine:
       self.position["peak_net_quote_at"]=int(time.time())
       self.save_position()
    pullback_floor=peak_net*(10000-TRAIL_GIVEBACK_BPS)//10000
-   trailing_triggered=(peak_return_bps>=TRAIL_START_PROFIT_BPS and
+   trailing_triggered=(not stop_loss_triggered and peak_return_bps>=TRAIL_START_PROFIT_BPS and
     net_after_exit_gas<=pullback_floor and net_after_exit_gas>=trailing_floor)
    if trailing_triggered:
     threshold=trailing_floor
     exit_reason="TRAILING_PROFIT_LOCK_AFTER_3PCT_PEAK"
   pct=(Decimal(net_after_exit_gas)/Decimal(economic_cost)-Decimal(1))*Decimal(100) if gas_ready and economic_cost>0 else Decimal(0)
-  eligible=bool(gas_ready and (net_after_exit_gas>=threshold or trailing_triggered))
+  eligible=bool(gas_ready and (net_after_exit_gas>=threshold or trailing_triggered or stop_loss_triggered))
   profit=net_after_exit_gas-economic_cost if gas_ready else None
   self.exit_status={"target":target,"quote_asset":quote_asset,
    "quoted_quote":units(quote,self.decimals_for(quote_asset)),
    "slippage_adjusted_quote":units(slip_net,self.decimals_for(quote_asset)),
+   "slippage_adjusted_quote_raw":str(slip_net),
+   "stop_loss_enabled":bool(STOP_LOSS_ENABLED),"stop_loss_bps":STOP_LOSS_BPS,
+   "stop_loss_floor_quote":units(stop_loss_floor,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
+   "stop_loss_floor_quote_raw":str(stop_loss_floor) if gas_ready else "0",
+   "stop_loss_triggered":stop_loss_triggered,
    "estimated_exit_gas_quote":units(int(exit_gas["quote_raw"]),self.decimals_for(quote_asset)) if exit_gas else "unavailable",
    "estimated_exit_gas_quote_raw":str(int(exit_gas["quote_raw"])) if exit_gas else "0",
    "exit_prep_gas_quote":units(int(prep_gas_quote),self.decimals_for(quote_asset)) if prep_gas_quote is not None else "unavailable",
@@ -2435,12 +2455,12 @@ class Engine:
    "time_taper_target_bps":time_taper.get("target_bps",active_target),
    "time_taper_stage":time_taper.get("stage","NO_HOLD_TIMER"),
    "operative_target_bps":operative_exit_target_bps(exit_reason,active_target,recovery_mode),
-   "operative_exit_mode":("RECOVERY" if recovery_mode else "BREAKEVEN" if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS" else "ADAPTIVE"),
+   "operative_exit_mode":("STOP_LOSS" if exit_reason.startswith("STOP_LOSS_") else "RECOVERY" if recovery_mode else "BREAKEVEN" if exit_reason=="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS" else "ADAPTIVE"),
    "adaptive_target_reason":adaptive_reason,
    "peak_net_after_gas_quote":units(peak_net,self.decimals_for(quote_asset)) if gas_ready else "unavailable",
    "peak_net_return_bps":peak_return_bps if gas_ready else None,
    "trailing_profit_triggered":trailing_triggered,
-   "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,
+   "trailing_lock_profit_bps":TRAIL_LOCK_PROFIT_BPS,"trailing_start_profit_bps":TRAIL_START_PROFIT_BPS,
    "quote_type":("PulseX v1/v2 fee-on-transfer output proven by read-only Router02 eth_call; slippage-adjusted and gas-subtracted" if quote_is_measured and (self.position or {}).get("exit_quote_kind") in ("pulsex_v1","pulsex_v2") else "slippage_adjusted_quoter_estimate_less_estimated_exit_gas; entry gas included in cost" if quote_is_measured else "gross route estimate only; fee-on-transfer output not yet measured; no estimated P/L shown"),
    "route_gas_estimate_units":int(self.current_exit_gas_estimate),"approval_gas_estimate_units":int(approval_gas)}
   if quote_asset=="PCOCK":
@@ -2462,7 +2482,7 @@ class Engine:
     "% · "+adaptive_reason[:90]+" · "+state_msg,
     "good" if eligible else "info")
   return net_after_exit_gas,threshold
- def manage_exit(self):
+ def manage_exit(self,emergency_stop=False):
   p=self.position;target=p["target"];amount=int(p["amount_raw"]);cost=int(p["cost_raw"])
   quote_asset=p.get("quote_asset","PCOCK")
   if self.balance(target)<amount:raise RuntimeError("Tracked target balance is below the saved position.")
@@ -2473,20 +2493,24 @@ class Engine:
   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
   approved_spender=self.current_exit_spender
   self.approve_exact(target,amount,approved_spender)
-  if not self.armed:return
+  if not self.armed and not emergency_stop:return
   fresh_route,fresh,route_name=self.best_exit_route(target,amount,p)
   if self.current_exit_spender.lower()!=approved_spender.lower():
    self.approve_exact(target,amount,self.current_exit_spender)
   self.exit_approval_gas_pls_raw=int(self.operation_gas_cost_pls_raw)
   _,threshold=self.record_exit_check(target,fresh,cost)
-  if not (self.exit_status or {}).get("eligible"):return
-  exit_gas_quote=int(self.exit_status.get("estimated_exit_gas_quote_raw",0) or 0)
-  prep_gas_quote=int(self.exit_status.get("exit_prep_gas_quote_raw",0) or 0)
-  min_out=int(threshold)+exit_gas_quote+prep_gas_quote
+  latest_status=self.exit_status or {}
+  if not latest_status.get("eligible"):return
+  if emergency_stop and not latest_status.get("stop_loss_triggered"):return
+  exit_gas_quote=int(latest_status.get("estimated_exit_gas_quote_raw",0) or 0)
+  prep_gas_quote=int(latest_status.get("exit_prep_gas_quote_raw",0) or 0)
+  min_out=(int(latest_status.get("slippage_adjusted_quote_raw",0) or 0)
+   if latest_status.get("stop_loss_triggered") else int(threshold)+exit_gas_quote+prep_gas_quote)
   if min_out<=0:raise RuntimeError("Exit minimum output could not be calculated safely.")
   native_output=fresh_route.get("kind")=="umbra" and fresh_route["tokens"][-1]=="PLS"
-  if not self.armed or self.cashout_requested:return
-  tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT")))
+  if (not self.armed and not emergency_stop) or self.cashout_requested:return
+  exit_reason=str((self.exit_status or {}).get("exit_reason","STANDARD_TAKE_PROFIT"))
+  tx=self.swap_route(fresh_route,amount,min_out,"SELL full "+target+" via "+route_name+" · "+exit_reason)
   actual_exit_gas_pls=int(self.operation_gas_cost_pls_raw)
   received=(self.pls()-before_pls+actual_exit_gas_pls if native_output
    else self.balance(quote_asset)-before_quote_token)
@@ -2503,6 +2527,9 @@ class Engine:
    "received_quote":units(received,self.decimals_for(quote_asset)),
    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
+   "realized_net_profit_pct":(format((Decimal(net_profit)/Decimal(int(cost)+int(entry_gas_quote or 0))-Decimal(1))*100,".3f")
+    if net_profit is not None and int(cost)+int(entry_gas_quote or 0)>0 else "unavailable"),
+   "exit_reason":exit_reason,"stop_loss_bps":STOP_LOSS_BPS,"stop_loss_triggered":exit_reason.startswith("STOP_LOSS_"),
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route,
    **trade_entry_audit_fields(p)}
   self.record_completed_trade(self.last_trade)
@@ -2805,11 +2832,16 @@ class Engine:
      current=self.position
      same_position=bool(current and current.get("entry_tx")==position.get("entry_tx") and
       current.get("amount_raw")==position.get("amount_raw") and current.get("cost_raw")==position.get("cost_raw"))
+     stop_loss_due=bool(same_position and not self.cashout_requested and
+      (self.exit_status or {}).get("stop_loss_triggered"))
      if same_position and not self.cashout_requested:
       if self.exit_status:
        self.exit_status["route"]=route;self.exit_status["route_name"]=route_name
       self.valuation_error=(None if quote_is_measured else
        "PulseX v1/v2 sell output is gross-only until exact approval and transfer-tax simulation; estimated net P/L is intentionally withheld.")
+    if stop_loss_due:
+     self.log("STOP LOSS TRIGGERED · net-of-gas quote reached -1.00%; rechecking a fresh executable route with current slippage and token-tax safeguards.","warn")
+     self.manage_exit(emergency_stop=True)
   except Exception as exc:
    with self.lock:
     if self.position and self.position.get("entry_tx")==position.get("entry_tx"):
@@ -2900,6 +2932,7 @@ class Engine:
     "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
     "positionAutoExitActive":bool(self.armed and self.position),
     "positionReadOnlyValuation":bool(self.position and not self.armed),
+    "stopLossGuardActive":bool(self.position and STOP_LOSS_ENABLED),
     "cashoutRequested":self.cashout_requested,"cashoutRequestedEntryTx":self.cashout_requested_entry_tx,
     "cashoutStatus":self.cashout_status,"cashoutStage":self.cashout_stage,
     "cashoutError":self.cashout_error,"cashoutUpdatedAt":self.cashout_updated_at,
@@ -2915,6 +2948,7 @@ class Engine:
     "exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
     "allocationPct":self.current_entry_pct(),"profile":self.profile_snapshot(),
     "takeProfitBps":self.take_profit_bps,"takeProfitMinBps":TP_MIN_BPS,"takeProfitMaxBps":TP_MAX_BPS,
+    "stopLossEnabled":bool(STOP_LOSS_ENABLED),"stopLossBps":STOP_LOSS_BPS,
     "slippageBps":self.slippage_bps,"slippageMinBps":SLIPPAGE_MIN_BPS,
     "slippageMaxBps":SLIPPAGE_MAX_BPS,"slippageStepBps":SLIPPAGE_STEP_BPS,
     "txOutcomeUncertain":self.tx_outcome_uncertain,"valuationError":self.valuation_error,
