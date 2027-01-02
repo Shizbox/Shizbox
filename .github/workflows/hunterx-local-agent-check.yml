@@ -43,7 +43,7 @@ jobs:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
           for required in ('id="livePnl"', 'id="pnlGaugeArc"', 'id="marketGaugeArc"', 'id="tpMinus"', 'id="tpPlus"', 'id="slippageRange"', 'id="slippageMinus"', 'id="slippagePlus"', 'id="forceBuyBtn"', 'id="selectPcock"', 'id="selectPns"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="regimePanel"', 'id="regimeMode"', 'id="trancheOne"', 'id="selectDex"', 'id="selectLend"', 'id="selectHex"', 'id="cashOutBtn"', 'id="reconcilePartialSaleBtn"', 'id="pcockReference"', 'id="wplsReference"', 'id="snapshotFallback"', 'id="intelRows"',
-            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'id="pulseMatrixCanvas"', 'id="assetTogglePCOCK"', 'id="assetTogglePNS"', 'id="assetToggleDEX"', 'id="assetToggleLEND"', 'id="assetToggleHEX"', 'function renderAssetToggles()', 'function toggleAssetEnabled(target)', 'TRADE_TARGETS.forEach(target=>{', 'assetToggle.addEventListener("click",()=>toggleAssetEnabled(target))', 'id="stopLossStatus"', 'id="stopLossEnabled"', 'id="stopLossRange"', 'localApi("/stop-loss","POST"', 'id="pulseMatrixLegend"', 'function buildPulseMatrixSeries(now=Date.now())', 'function drawPulseMatrix(now)', 'stopLossBps', 'stopLossEnabled', 'stop_loss_triggered', 'ASSET_FILTER enabled=', 'PULSE_MATRIX=', 'usdCoverage=', 'observationSource', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'id="metalLedger"', 'id="portfolioTotalUsd"', 'id="portfolioHoldingRows"', 'id="tradeLedgerRows"', 'id="tradeLedgerCanvas"', 'function walletUsdMarks(s=state)', 'function renderPortfolioLedger()', 'function drawTradeLedgerGraph(now=0)', 'HUNTER_X_BUILD_VERSION="2.6.0"', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.6.0', 'const CHAT_REPORT_MAX_CHARS=14000;', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'state.positionBalanceRaw=data.positionBalanceRaw', 'entryMarketSnapshot:data.position.entry_market_snapshot', 'operative_target_bps', 'operative_exit_mode', 'time_taper_stage', 'time_taper_target_bps', 'EXIT_SCHEDULE', 'TRADE_ROWS_META', 'slice(-12)', 'ENTRY_MARKET=', 'CASHOUT_RESULT=', 'PORTFOLIO_USD total=', 'WALLET_USD_HOLDINGS=', 'TRADE_LEDGER count=', 'TRADE_ROWS_BEGIN', 'activeTarget', 'LOW-VOLUME FAST CYCLE:', 'NORMAL CYCLE:', 'Adaptive market signal', 'OPERATIVE EXIT RULE:', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
+            'id="liquidityCanvas"', 'id="liquidityLegend"', 'function renderLiquidityVials()', 'id="pulseMatrixCanvas"', 'id="assetTogglePCOCK"', 'id="assetTogglePNS"', 'id="assetToggleDEX"', 'id="assetToggleLEND"', 'id="assetToggleHEX"', 'function renderAssetToggles()', 'function toggleAssetEnabled(target)', 'TRADE_TARGETS.forEach(target=>{', 'assetToggle.addEventListener("click",()=>toggleAssetEnabled(target))', 'id="stopLossStatus"', 'id="stopLossEnabled"', 'id="stopLossRange"', 'localApi("/stop-loss","POST"', 'id="pulseMatrixLegend"', 'function buildPulseMatrixSeries(now=Date.now())', 'function drawPulseMatrix(now)', 'stopLossBps', 'stopLossEnabled', 'stop_loss_triggered', 'ASSET_FILTER enabled=', 'PULSE_MATRIX=', 'usdCoverage=', 'observationSource', 'advanced-drawer', 'feedMs=', 'id="ambientCanvas"', 'id="nexusCanvas"', 'function initNexusExperience()', 'function drawNexusFrame(now)', 'function animateNexus(now)', 'id="versionGate"', 'id="metalLedger"', 'id="portfolioTotalUsd"', 'id="portfolioHoldingRows"', 'id="tradeLedgerRows"', 'id="tradeLedgerCanvas"', 'function walletUsdMarks(s=state)', 'function renderPortfolioLedger()', 'function drawTradeLedgerGraph(now=0)', 'HUNTER_X_BUILD_VERSION="2.7.0"', 'PULSEX_V1=', 'state.pulsexV1Verified=!!data.pulsexV1Verified', 'id="cashoutStagePanel"', 'function renderCashoutStage()', 'cashoutRequestedEntryTx', 'POSITION_CHANGED', 'cashoutStatus=data.cashoutStatus', 'cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"]', 'function initAmbientCanvas()', 'cashoutRequested:false', 'cashoutQueueAllowed', 'CASH OUT QUEUED', 'state.cashoutRequested', 'function cashOutPosition()', 'function renderAutonomyBoard()', 'selectedBuyTarget:null', 'NO ASSET PRESELECTED', 'function buildChatReport(s,profile,browserMarkets)', 'HUNTER X CHAT REPORT v2.7.0', 'const CHAT_REPORT_MAX_CHARS=14000;', 'navigator.clipboard.writeText(report)', 'COPY BLOCKED', 'paste directly into ChatGPT', 'SCANNING MARKET ROUTES', 'MARKET ROUTE SCAN IN PROGRESS', 'BUSY_REASON=', 'state.autoArmed||state.autoBusy||state.positionBalanceMismatch', '$("snapshotBtn").onclick=copySnapshot;', 'localApi("/profile","POST"', 'SIGNER ONLINE · NO ENTRY ROUTE', 'SLIPPAGE_STEP_BPS=1;', 'no additional units of this target token were purchased', 'TRADE_TARGETS=["PCOCK","PNS","DEX","LEND","HEX"]', 'function bestRouteCandidate(target)', 'state.marketScanAt=Number(data.marketScanAt||0)*1000', 'function reconcilePartialSale()', 'navigator.clipboard', 'state.positionBalanceMismatch', 'state.positionBalanceRaw=data.positionBalanceRaw', 'entryMarketSnapshot:data.position.entry_market_snapshot', 'operative_target_bps', 'operative_exit_mode', 'time_taper_stage', 'time_taper_target_bps', 'EXIT_SCHEDULE', 'TRADE_ROWS_META', 'slice(-12)', 'ENTRY_MARKET=', 'CASHOUT_RESULT=', 'PORTFOLIO_USD total=', 'WALLET_USD_HOLDINGS=', 'TRADE_LEDGER count=', 'TRADE_ROWS_BEGIN', 'activeTarget', 'LOW-VOLUME FAST CYCLE:', 'NORMAL CYCLE:', 'Adaptive market signal', 'OPERATIVE EXIT RULE:', '/take-profit', '/slippage', '/force-buy', '/cashout', '/reconcile-partial-sale'):
               if required not in html:
                   raise SystemExit(f"Missing dashboard feature: {required}")
           Path("/tmp/hunterx-dashboard.js").write_text(script, encoding="utf-8")
@@ -144,7 +144,7 @@ jobs:
             }
             vm.runInNewContext(testCode, context);
             const directReport = context.buildReport(state, profile, []);
-            assert(directReport.includes("HUNTER X CHAT REPORT v2.6.0"), "direct report header missing: " + directReport.slice(0, 160));
+            assert(directReport.includes("HUNTER X CHAT REPORT v2.7.0"), "direct report header missing: " + directReport.slice(0, 160));
             const previousHistory = state.history;
             const previousBestMetric = context.bestMetric;
             state.history = {};
@@ -165,7 +165,7 @@ jobs:
             context.bestMetric = previousBestMetric;
             await context.copyReport({ preventDefault() {}, stopPropagation() {} });
             const report = elements.snapshotFallback.value;
-            assert(report.includes("HUNTER X CHAT REPORT v2.6.0"), "copied report missing header: " + report.slice(0, 180) + " | status=" + elements.footerStatus.textContent);
+            assert(report.includes("HUNTER X CHAT REPORT v2.7.0"), "copied report missing header: " + report.slice(0, 180) + " | status=" + elements.footerStatus.textContent);
             assert(report.includes("RPC=https://pulsechain-rpc.publicnode.com"), "RPC host must be retained");
             assert(!report.includes("DO_NOT_REPORT"), "RPC API credentials must not leak into the chat report");
             assert(report.includes("reason=Waiting for live market metrics."), "adaptive-target text must retain lowercase r/n/t");
@@ -236,7 +236,7 @@ jobs:
               assert.strictEqual(clipboard, "");
               assert.strictEqual(fallbackCopyCalls, 1);
             } else {
-              assert(clipboard.includes("HUNTER X CHAT REPORT v2.6.0"));
+              assert(clipboard.includes("HUNTER X CHAT REPORT v2.7.0"));
               assert.strictEqual(elements.snapshotFallbackWrap.style.display, "none");
               assert(elements.footerStatus.textContent.includes("CHAT REPORT COPIED"));
               assert.strictEqual(fallbackCopyCalls, 0);
@@ -323,7 +323,10 @@ jobs:
           assert h.LOW_VOLUME_TP_TAPER_HALF_SECONDS == 180
           assert h.LOW_VOLUME_HOLD_MAX_SECONDS == 360
           assert h.LOW_VOLUME_POLL_SECONDS == 3
-          assert h.POLL_SECONDS == 15
+          assert h.POLL_SECONDS == 5
+          assert h.POSITION_EXIT_REFRESH_SECONDS == 3
+          assert h.MARKET_SCAN_MIN_INTERVAL_SECONDS == 5
+          assert h.LOW_VOLUME_MAX_OPEN_POSITIONS == 3
           assert h.LOW_VOLUME_RECOVERY_PROFIT_BPS == 10000
           assert h.exit_timing_policy("NORMAL")["hold_max_seconds"] == 1800
           assert h.exit_timing_policy("LOW_VOLUME")["hold_max_seconds"] == 360
@@ -339,7 +342,10 @@ jobs:
           assert callable(getattr(h.Engine, "verify_pulsex_v2_deployment", None))
           assert callable(getattr(h.Engine, "simulate_pulsex_v2_output", None))
           assert callable(getattr(h.Engine, "start_position_valuation_if_due", None))
-          assert h.AGENT_VERSION == "2.6.0"
+          assert h.AGENT_VERSION == "2.7.0"
+          assert callable(getattr(h.Engine, "open_positions", None))
+          assert callable(getattr(h.Engine, "add_tracked_position", None))
+          assert callable(getattr(h.Engine, "remove_tracked_position", None))
           assert callable(getattr(h.Engine, "set_stop_loss_settings", None))
           assert h.TRADE_TARGETS == ("PCOCK", "PNS", "DEX", "LEND", "HEX")
           assert all(h.quote_asset_for_target(target) == "WPLS" for target in h.TRADE_TARGETS)
@@ -470,7 +476,7 @@ jobs:
           assert h.LOW_VOLUME_TP_TAPER_HALF_SECONDS == 180
           assert h.LOW_VOLUME_HOLD_MAX_SECONDS == 360
           assert h.LOW_VOLUME_POLL_SECONDS == 3
-          assert h.POLL_SECONDS == 15
+          assert h.POLL_SECONDS == 5
           assert h.LOW_VOLUME_RECOVERY_PROFIT_BPS == 10000
           assert h.exit_timing_policy("NORMAL")["hold_max_seconds"] == 1800
           assert h.exit_timing_policy("LOW_VOLUME")["hold_max_seconds"] == 360
@@ -610,7 +616,7 @@ jobs:
           assert h.TOKENS["WPLS"].lower() == "0xa1077a294dde1b09bb078844df40758a5d0f9a27"
           assert h.TP_ADAPTIVE_FLOOR_BPS == 10113
           assert h.TP_ADAPTIVE_MID_BPS == 10188
-          assert h.ADAPTIVE_MARKET_CACHE_SECONDS == 15
+          assert h.ADAPTIVE_MARKET_CACHE_SECONDS == 5
           assert "WPLS" not in h.TRADE_TARGETS
           assert all(h.quote_asset_for_target(target)=="WPLS" for target in h.TRADE_TARGETS)
           assert callable(getattr(h.Engine, "best_exit_route", None))
