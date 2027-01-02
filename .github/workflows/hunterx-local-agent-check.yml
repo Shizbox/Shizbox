@@ -852,7 +852,7 @@ jobs:
           assert 'class="asset-choice selected" id="selectDex"' not in dashboard_source
           assert 'function renderAutonomyBoard()' in dashboard_source
           assert 'id="intelRows"' in dashboard_source
-          assert "AUTOPILOT IS THE DEFAULT" in dashboard_source
+          assert "FORCE START NORMAL MODE" in dashboard_source
           assert 'const target=TRADE_TARGETS.includes(state.selectedBuyTarget)?state.selectedBuyTarget:null;' in dashboard_source
           assert 'onclick="toggleAssetEnabled(' not in dashboard_source
           assert 'TRADE_TARGETS.forEach(target=>{' in dashboard_source
@@ -860,5 +860,5 @@ jobs:
           assert 'id="stopLossStatus"' in dashboard_source
           assert 'STOP LOSS TRIGGERED' in dashboard_source
           assert open("HUNTER_X_LOCAL.html", encoding="utf-8").read().count('id="snapshotBtn"') == 1
-          print("HUNTER X 2.0.1 autonomous ranking, no-default token selection, existing-inventory entry, persistent market history, clipboard, profile, routing and exit guards PASS")
+          print("HUNTER X 2.12.0 Alien Flight Deck, explicit NORMAL override, adaptive loop upgrade, no-default token selection, liquidity telemetry, clipboard, routing and exit guards PASS")
           PY
