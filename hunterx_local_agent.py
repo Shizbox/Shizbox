@@ -2536,7 +2536,7 @@ class Engine:
    "received_quote":units(received,self.decimals_for(quote_asset)),
    "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
    "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
-   "realized_net_profit_pct":(format((Decimal(net_profit)/Decimal(int(cost)+int(entry_gas_quote or 0))-Decimal(1))*100,".3f")
+   "realized_net_profit_pct":(format((Decimal(net_profit)/Decimal(int(cost)+int(entry_gas_quote or 0)+int(prep_gas_quote or 0))-Decimal(1))*100,".3f")
     if net_profit is not None and int(cost)+int(entry_gas_quote or 0)>0 else "unavailable"),
    "exit_reason":exit_reason,"stop_loss_bps":STOP_LOSS_BPS,"stop_loss_triggered":exit_reason.startswith("STOP_LOSS_"),
    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),
