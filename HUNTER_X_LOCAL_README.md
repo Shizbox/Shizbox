@@ -1,8 +1,13 @@
 # HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
-**Status: 2.7.0 engineering draft on `hunterx-2.7.0-three-position-engine`. CI validation is in progress; do not install or arm this branch until the launcher is pinned to the validated source and a local AUTO-OFF observation confirms the report, position ledger, exit management and active-lot Cash Out. AUTO remains OFF by default. No live trade was sent by these code changes.**
+**Status: 2.7.0 draft; GitHub Actions run #678 PASSED all checks and all 79 unit tests.** The launcher pins its four runtime files to tested source commit `16ba19900800110591a0b6d918379740ff1636e5`. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
 
 ## HUNTER X 2.7.0 — faster decision loop and tracked portfolio
+
+CI run: https://github.com/Shizbox/Shizbox/actions/runs/53261136642
+
+Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.7.0-three-position-engine/START_HUNTER_X_LOCAL.bat)
+
 
 - NORMAL polling moves from 15 seconds to **5 seconds**; market-board scan minimum is **5 seconds**, position valuation refresh is **3 seconds**, and adaptive exit-market cache is **5 seconds**. LOW_VOLUME keeps **3-second** polling.
 - LOW_VOLUME can hold **up to three distinct target assets concurrently**. Duplicate target lots are blocked so wallet-balance deltas remain attributable to a single position per token. NORMAL remains capped at one open position.
