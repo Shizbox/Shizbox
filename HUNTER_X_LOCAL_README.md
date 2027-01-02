@@ -15,7 +15,7 @@ The five global trade-universe controls (PCOCK, PNS, DEX, LEND and HEX) now use 
 - Thirty-minute recovery floor: **+0.38%**.
 - Target controls now adjust in 0.01% increments and accept +0.38% through +11.25%.
 
-Saved user take-profit values from schema v4 and earlier are proportionally reduced by 25% in schema v5. The schema v6 stop-loss update preserves existing schema-v5 take-profit values without scaling them a second time. Legacy pre-v4 +0.50% / +1.00% ceilings retain the prior migration behavior first, then are scaled. Existing 0.04% slippage and all low-volume route/friction rejection gates remain intact.
+Saved user take-profit values from schema v4 and earlier are proportionally reduced by 25% in schema v5. The schema v6 stop-loss update preserved existing schema-v5 take-profit values without scaling them a second time; schema v7 adds the fast-rotation PCOCK-lane restore while preserving other saved asset OFF selections. Legacy pre-v4 +0.50% / +1.00% ceilings retain the prior migration behavior first, then are scaled. Existing 0.04% slippage and all low-volume route/friction rejection gates remain intact.
 
 ### Optional manual net-of-gas stop-loss · OFF by default
 The stop-loss is now **disabled by default**, including when a 2.5.0 schema-v5 settings file is migrated. It cannot trigger an automatic loss exit unless the user explicitly arms the **MANUALLY ARM STOP-LOSS** control in the cockpit. This setting is independent of AUTO: when the user has manually armed the guard, the signer can execute the configured stop-loss even with AUTO profit exits off.
