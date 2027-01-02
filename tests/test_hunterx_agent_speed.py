@@ -214,7 +214,7 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
 
     def test_exit_policy_reports_the_rule_that_actually_controls_the_floor(self):
         self.assertEqual(operative_exit_target_bps(
-            "RECOVERY_PLUS_0_50_AFTER_30M_NET_OF_GAS", 10150, True), 10050)
+            "RECOVERY_PLUS_0_38_AFTER_30M_NET_OF_GAS", 10113, True), 10038)
         self.assertEqual(operative_exit_target_bps(
             "MAX_HOLD_30M_BREAKEVEN_AFTER_GAS", 10150, False), 10000)
         self.assertEqual(operative_exit_target_bps(
