@@ -7,10 +7,10 @@ set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/2ebcd47729062fcb
 set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/2ebcd47729062fcbc49f04de16d3b17bb37610c6/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 2.8.0 - OBSIDIAN LIQUID CORE / TAX-AWARE CASH OUT
+echo       HUNTER X 2.9.0 - OBSIDIAN LIQUID CORE / TAX-AWARE CASH OUT
 echo ==========================================
 echo.
-echo This installs the HUNTER X 2.8.0 local trading process.
+echo This installs the HUNTER X 2.9.0 local trading process.
 echo NEXUS cockpit: animated interactive five-node orbital market field plus a 25-minute normalized five-asset Pulse Matrix using local pool history; nodes only stage manual selection.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
 echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges native-PLS routes across PulseX, 9mm and other supported DEX liquidity.
@@ -24,11 +24,11 @@ echo Optional stop-loss is OFF by default. Manually arm it in the cockpit and ch
 echo A manually armed stop is a trigger, not a guaranteed maximum realized loss; stale/unverified routes are not force-sold.
 echo No token is preselected; autopilot ranks only enabled targets. LOW_VOLUME supports up to three distinct open assets; NORMAL supports one. Every lot keeps independent cost, route, gas, recovery, timing, adaptive market cache and exit accounting; the local signer serializes transactions. One lot route failure does not starve others, but any unresolved exit error blocks new entries until a clean check. Cash Out sells only the currently active lot. The 90% exposure ceiling remains aggregate.
 echo Existing target-token balances do not block new tracked entries.
-echo Evidence-rich HUNTER X 2.8.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
+echo Evidence-rich HUNTER X 2.9.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it targets the active tracked lot only and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification. Other tracked lots remain saved and managed.
 echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
-echo Dashboard and signer must both report version 2.8.0 before Arm, Force Buy or Cash Out can be enabled.
+echo Dashboard and signer must both report version 2.9.0 before Arm, Force Buy or Cash Out can be enabled.
 echo Your wallet key and keystore password are entered only in this terminal's hidden prompts.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.
