@@ -38,7 +38,7 @@ jobs:
           import re
           from pathlib import Path
           html = Path("HUNTER_X_LOCAL.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>([\s\S]*?)</script>", html)
+          scripts = re.findall(r"<script[^>]*>(.*?)</script\s*>", html, flags=re.I | re.S)
           if not scripts:
               raise SystemExit("No inline dashboard script found")
           script = "\\n".join(scripts)
