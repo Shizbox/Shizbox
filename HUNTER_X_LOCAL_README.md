@@ -1,6 +1,6 @@
 # HUNTER X 2.10.0 — Fixed Alien Flight Deck + Startup Dip Absorption
 
-**Status: 2.10.0 candidate on draft PR #8.** Validation is pending for this revision. Runtime files are pinned in the launcher to tested source commit `774159ec22c06c7a69a444f757f0400545b31884` (Python agent and dashboard). PR #8 remains open and unmerged.
+**Status: 2.10.0 candidate on draft PR #8.** Validation is pending for this revision. Runtime files are pinned in the launcher to tested source commit `296ed618a40c0770211f8ba347b6399dd97b9807` (Python agent and dashboard). PR #8 remains open and unmerged.
 
 ## 2.10.0 — one fixed cockpit, no scrolling
 
