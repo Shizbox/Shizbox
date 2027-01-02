@@ -2686,6 +2686,17 @@ class Engine:
    self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
    stage="EXACT_TOKEN_APPROVAL";self._cashout_stage(stage,"Checking or approving the exact tracked token amount.")
    self.approve_exact(target,amount,spender)
+   # Exact approval gas is preparation cost, not sell gas. Persist it separately,
+   # then reset the transaction counter before the wallet-delta baseline.
+   prep_gas_pls=int(p.get("exit_prep_gas_pls_raw",0) or 0)+int(self.operation_gas_cost_pls_raw)
+   p["exit_prep_gas_pls_raw"]=str(prep_gas_pls)
+   with self.lock:
+    current=self.position
+    if current and current.get("entry_tx")==p.get("entry_tx"):
+     current["exit_prep_gas_pls_raw"]=str(prep_gas_pls)
+     self.save_position()
+   self.exit_approval_gas_pls_raw=prep_gas_pls
+   self.operation_gas_cost_pls_raw=0
    if exit_route.get("kind") in ("pulsex_v1","pulsex_v2"):
     version="v1" if exit_route.get("kind")=="pulsex_v1" else "v2"
     stage="TRANSFER_TAX_SIMULATION";self._cashout_stage(stage,"Measuring actual PulseX "+version+" recipient output with read-only transaction simulations.")
@@ -2709,19 +2720,21 @@ class Engine:
     else self.balance(quote_asset)-before_quote_token)
    sold=before_target-self.balance(target)
    actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
+   prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,prep_gas_pls)
    entry_gas_quote=self.ensure_entry_gas_basis(p)
    if received<min_out or sold<amount:
     raise RuntimeError("Sell transaction confirmed but quote output/full token quantity could not be verified. Position retained for reconciliation; do not retry blindly.")
    gross_profit=received-cost
-   net_profit=(gross_profit-int(actual_exit_gas_quote)-int(entry_gas_quote)
-    if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
+   net_profit=(gross_profit-int(actual_exit_gas_quote)-int(prep_gas_quote or 0)-int(entry_gas_quote)
+    if actual_exit_gas_quote is not None and prep_gas_quote is not None and entry_gas_quote is not None else None)
    self.last_trade={"side":"CASH_OUT","target":target,"quote_asset":quote_asset,"tx":tx,
     "sold_amount":units(amount,self.decimals_for(target)),"spent_quote":units(cost,self.decimals_for(quote_asset)),
     "settlement_asset":"PLS" if native_output else quote_asset,
     "received_quote":units(received,self.decimals_for(quote_asset)),
     "realized_quote_profit":units(gross_profit,self.decimals_for(quote_asset)),
     "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
-    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":exit_route,
+    "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),
+    "exit_prep_gas_pls_raw":str(prep_gas_pls),"exit_prep_gas_quote_raw":str(prep_gas_quote or 0),"route":exit_route,
     **trade_entry_audit_fields(p)}
    self.record_completed_trade(self.last_trade)
    if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime()
@@ -2730,7 +2743,7 @@ class Engine:
     self.exit_status={"target":target,"quote_asset":quote_asset,
      "quoted_quote":units(fresh_quote,self.decimals_for(quote_asset)),
      "slippage_adjusted_quote":units(min_out,self.decimals_for(quote_asset)),
-     "net_after_gas_quote":units(max(0,received-int(actual_exit_gas_quote or 0)),self.decimals_for(quote_asset)) if actual_exit_gas_quote is not None else "unavailable",
+     "net_after_gas_quote":units(max(0,received-int(actual_exit_gas_quote or 0)-int(prep_gas_quote or 0)-int(entry_gas_quote or 0)),self.decimals_for(quote_asset)) if actual_exit_gas_quote is not None and prep_gas_quote is not None and entry_gas_quote is not None else "unavailable",
      "required_quote":"n/a",
      "estimated_profit_quote":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
      "estimated_net_pct":format((Decimal(net_profit)/Decimal(cost+int(entry_gas_quote or 0))*100),".3f") if net_profit is not None else "unavailable",
@@ -2738,6 +2751,7 @@ class Engine:
      "realized_net_quote_profit":units(net_profit,self.decimals_for(quote_asset)) if net_profit is not None else "unavailable",
      "entry_gas_quote":units(int(entry_gas_quote),self.decimals_for(quote_asset)) if entry_gas_quote is not None else "unavailable",
      "actual_exit_gas_quote":units(int(actual_exit_gas_quote),self.decimals_for(quote_asset)) if actual_exit_gas_quote is not None else "unavailable",
+     "exit_prep_gas_quote":units(int(prep_gas_quote),self.decimals_for(quote_asset)) if prep_gas_quote is not None else "unavailable",
      "gas_conversion_ready":net_profit is not None,"eligible":True,"manual":True,
      "exit_reason":"MANUAL_CASH_OUT_CONFIRMED",
      "settlement_asset":"PLS" if native_output else quote_asset,"updatedAt":time.time(),
