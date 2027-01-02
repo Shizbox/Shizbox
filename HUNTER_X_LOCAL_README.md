@@ -1,24 +1,33 @@
-# HUNTER X 2.10.0 — Fixed Alien Flight Deck + Startup Dip Absorption
+# HUNTER X 2.11.0 — Persistent Force Start · 90% Autopilot
 
-**Status: 2.10.0 candidate on draft PR #8.** Validation is pending for this revision. Runtime files are pinned in the launcher to tested source commit `296ed618a40c0770211f8ba347b6399dd97b9807` (Python agent and dashboard). PR #8 remains open and unmerged.
+**Status: 2.11.0 candidate on draft PR #8.** Runtime files are pinned to `8e81874d09104f45cd40433922e083e67e4a76d1`; signer and dashboard are both version 2.11.0. PR #8 remains open and unmerged.
 
-## 2.10.0 — one fixed cockpit, no scrolling
+## One-screen Alien Flight Deck
 
-HUNTER X is now arranged as a single fixed desktop flight deck: the cockpit is edge-to-edge, stationary, and designed from the occupant's viewpoint. No pointer tilt, hover parallax, drifting/floating panel or desktop page scroll. The wallet summary, latest trade line, market instruments, 3D liquidity vials, price traces, intelligence, buy/exit controls, pool view, local wallet, route checks and strategy controls remain in the same viewport.
+- Fixed full-screen black-metal console with reflective chrome seams, smoked glass and neon instrument lighting.
+- No pointer tilt, drifting/floating panel or desktop scrolling.
+- Five standing 3D liquid vials show live relative pool depth, 5-minute volume and buy pressure through liquid levels, meniscus, bubbles and glow.
+- Market tiles and copied report show 1-minute, 5-minute, 15-minute and 1-hour price changes.
+- The cockpit keeps market intelligence, portfolio, wallet, route readiness, strategy, adjustable target and slippage, Force Buy, Cash Out, stop-loss, autopilot and reconciliation in the same viewport.
 
-- Continuous black-metal hull, reflective chrome seams, smoked glass and restrained neon instruments.
-- Five standing volumetric vials show relative pool depth, 5-minute volume and buy pressure through their liquid level, animated meniscus, bubbles and glow.
-- Market tiles expose 1-minute, 5-minute, 15-minute and 1-hour changes.
-- The 1-hour dip-absorption signal requires a decline of at least 4% over one hour, a 5-minute move no worse than -0.20%, buy pressure of at least 55%, at least 2 buys and 3 transactions. This is a ranking signal, not an unconditional buy.
-- The cockpit keeps the asset switches, adjustable target and slippage, Force Buy, Cash Out, stop-loss, autopilot and partial-sale reconciliation controls connected to the local signer.
+## Force Start Autopilot — persistent 90% entries
 
-## Startup behavior
+The previous 30% startup probe is removed. The main control is now **FORCE START AUTOPILOT · 90%**.
 
-The previous `CALIBRATING` state set the entry allocation to 0%, which could leave a new session unable to trade while the 20-sample rolling regime baseline accumulated. During calibration, the entry is now capped at 30% of the configured deployment ceiling. NORMAL remains limited to one open position until the regime is classified. This does **not** arm autopilot: AUTO remains OFF until explicitly armed. It does not bypass liquidity, turnover, buy-flow (for dip signals), route verification, quote simulation, gas, slippage, net-cost or reserve checks.
+- Clicking it starts autopilot immediately after the local signer verifies chain 369, a supported router and the protected 250,000 PLS gas reserve. It also revalidates any already-saved position.
+- It does **not** wait for a market candidate during preflight. If no eligible market exists yet, the armed loop keeps scanning and retries on its normal cadence.
+- While Force Start is armed, every qualified entry uses the configured **90% of currently available quote inventory**, irrespective of CALIBRATING / NORMAL / LOW_VOLUME classification.
+- Force Start deliberately tracks **one full-size position at a time**. After an exit is confirmed, the loop continues searching and can enter the next qualified trade at 90%. The force allocation remains active until Stop or a safety halt; it is not a one-time startup buy.
+- The 90% deployment ceiling, 250,000 PLS gas reserve, 0.04% slippage, buy-flow / liquidity / turnover requirements, verified route competition, round-trip gas/net-cost simulation, exact approvals, output simulation and receipt/balance-delta confirmation remain active.
+- Force Start bypasses only the pre-start requirement for an already-visible candidate. It does not bypass transaction reconciliation, unsafe routes, wallet/chain checks or execution gates. AUTO remains OFF until the user presses Force Start.
+
+## Market movement signal
+
+The 1-hour dip-absorption signal requires at least a 4% decline over one hour, a 5-minute move no worse than -0.20%, buy pressure of at least 55%, at least 2 buys and 3 transactions. It is a ranking signal, not a blind buy. It is evaluated alongside liquidity, turnover, route and net-cost checks.
 
 ## Validation
 
-The revised source and tests are being checked by the PR workflow. CI confirms code and test behavior only; it cannot certify live RPC availability, execution fills or profitability.
+Tests for persistent 90% Force Start, one-position cycling and candidate-free preflight are included. The updated CI run is in progress; CI can test code but cannot certify live RPC availability, execution fills or profitability.
 
 Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
 
