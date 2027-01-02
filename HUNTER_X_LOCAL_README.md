@@ -1,6 +1,6 @@
 # HUNTER X 2.11.0 — Persistent Force Start · 90% Autopilot
 
-**Status: 2.11.0 candidate on draft PR #8.** Runtime files are pinned to `8e81874d09104f45cd40433922e083e67e4a76d1`; signer and dashboard are both version 2.11.0. PR #8 remains open and unmerged.
+**Status: 2.11.0 candidate on draft PR #8.** Runtime files are pinned to `76fbcd18a1333937ba64a5c7f012b6b12a76e21c`; signer and dashboard are both version 2.11.0. PR #8 remains open and unmerged.
 
 ## One-screen Alien Flight Deck
 
