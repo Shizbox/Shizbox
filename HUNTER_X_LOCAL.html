@@ -705,6 +705,34 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
 .stop-loss-threshold strong{min-width:48px;color:#ffd0a7;text-align:right;font:900 12px ui-monospace,Consolas,monospace}
 @media(max-width:680px){.stop-loss-controls{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.stop-loss-strip.triggered{animation:none}}
+ 
+ /* HUNTER X 2.7 · three-lot portfolio orbit array */
+ .portfolio-orbit-deck{position:relative;isolation:isolate;overflow:hidden;margin:10px 0 14px;padding:12px 13px 10px;border:1px solid #31534f;border-radius:14px;background:radial-gradient(ellipse at 90% 10%,#c8f47712,transparent 30%),linear-gradient(115deg,#09181b,#101d20 54%,#0b1718);box-shadow:inset 0 1px 0 #c6fff20b,0 9px 24px #0004}
+ .portfolio-orbit-deck:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.18;background-image:linear-gradient(#80e5d018 1px,transparent 1px),linear-gradient(90deg,#80e5d018 1px,transparent 1px);background-size:18px 18px;mask-image:linear-gradient(90deg,#000,transparent 90%)}
+ .portfolio-deck-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:9px}
+ .portfolio-deck-head span{display:block;color:#75bfb0;font-size:6px;font-weight:950;letter-spacing:.2em}
+ .portfolio-deck-head strong{display:block;color:#e6fff4;font-size:9px;letter-spacing:.13em;margin-top:3px}
+ .portfolio-deck-head>b{padding:6px 8px;border:1px solid #415d4c;border-radius:7px;background:#12221c;color:#c9f477;font-size:7px;letter-spacing:.1em;white-space:nowrap;font-variant-numeric:tabular-nums}
+ .portfolio-deck-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ .portfolio-slot{position:relative;isolation:isolate;overflow:hidden;display:flex;min-width:0;min-height:76px;flex-direction:column;justify-content:center;gap:4px;padding:9px 11px;border:1px solid #243c3a;border-radius:10px;background:linear-gradient(120deg,#0a1417,#0d1b1c 72%,#111b1a);box-shadow:inset 0 1px 0 #d8fff00a}
+ .portfolio-slot:after{content:"";position:absolute;z-index:-1;top:-50%;right:-12%;width:92px;height:92px;border:1px dashed #4d887c46;border-radius:50%;pointer-events:none}
+ .portfolio-slot-index{color:#668b83;font-size:6px;font-weight:950;letter-spacing:.16em}
+ .portfolio-slot strong{color:#c1d6cc;font-size:14px;letter-spacing:.04em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .portfolio-slot small{color:#718f86;font-size:7px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .portfolio-slot-orbit{position:absolute;right:18px;top:50%;width:24px;height:24px;margin-top:-12px;border:1px solid #52736b70;border-radius:50%;opacity:.75}
+ .portfolio-slot-orbit:before{content:"";position:absolute;left:9px;top:-3px;width:5px;height:5px;border-radius:50%;background:#729b8d;box-shadow:0 0 7px #72e0c5}
+ .portfolio-slot.occupied{border-color:#477b69;background:linear-gradient(115deg,#132a24,#0c1b1b 62%,#18251a);box-shadow:inset 0 0 0 1px #a8e4b00b,0 0 16px #63d7aa12}
+ .portfolio-slot.occupied .portfolio-slot-index{color:#a7dfb1}
+ .portfolio-slot.occupied strong{color:#e5ffdb;text-shadow:0 0 14px #91e6a522}
+ .portfolio-slot.occupied .portfolio-slot-orbit{border-color:#9bdc985c;animation:portfolioSpin 12s linear infinite}
+ .portfolio-slot.occupied .portfolio-slot-orbit:before{background:#c8f477;box-shadow:0 0 9px #c8f477}
+ .portfolio-slot.ready{border-color:#3a6259}
+ .portfolio-slot.ready strong{color:#8ce4c7}
+ .portfolio-slot.locked{opacity:.58;border-style:dashed}
+ .portfolio-deck-foot{margin-top:8px;color:#66877d;font-size:6px;font-weight:900;letter-spacing:.12em;text-align:right}
+ @keyframes portfolioSpin{to{transform:rotate(360deg)}}
+ @media(max-width:680px){.portfolio-deck-slots{grid-template-columns:1fr}.portfolio-slot{min-height:64px}.portfolio-slot-orbit{right:24px}}
+ @media(prefers-reduced-motion:reduce){.portfolio-slot.occupied .portfolio-slot-orbit{animation:none}}
 </style>
 </head>
 <body>
@@ -771,6 +799,15 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
      <div class="console-title"><div class="eyebrow">PULSECHAIN · AUTONOMOUS ROTATION TELEMETRY</div><b id="positionMarket">NO ACTIVE POSITION</b><small id="positionSub">No token is preselected · ranking PNS, DEX, LEND and HEX from live verified routes.</small></div>
      <span class="console-state warn" id="positionSignal">SCANNING</span>
     </div>
+     <section class="portfolio-orbit-deck" id="portfolioOrbitDeck" aria-label="Three-slot active position portfolio">
+      <div class="portfolio-deck-head"><div><span>HUNTER X / PORTFOLIO ORBITAL ARRAY</span><strong>TRACKED POSITION MATRIX</strong></div><b id="portfolioDeckCount">0 TRACKED · 1 NEW-ENTRY CAP</b></div>
+      <div class="portfolio-deck-slots" id="portfolioDeckSlots">
+       <article class="portfolio-slot ready"><span class="portfolio-slot-index">01 / SLOT ONE</span><strong>READY SLOT</strong><small>Awaiting a verified market edge</small><i class="portfolio-slot-orbit" aria-hidden="true"></i></article>
+       <article class="portfolio-slot locked"><span class="portfolio-slot-index">02 / SLOT TWO</span><strong>CAP LOCK</strong><small>Available in LOW_VOLUME mode</small><i class="portfolio-slot-orbit" aria-hidden="true"></i></article>
+       <article class="portfolio-slot locked"><span class="portfolio-slot-index">03 / SLOT THREE</span><strong>CAP LOCK</strong><small>Available in LOW_VOLUME mode</small><i class="portfolio-slot-orbit" aria-hidden="true"></i></article>
+      </div>
+      <div class="portfolio-deck-foot" id="portfolioDeckFoot">NORMAL · ONE TRACKED POSITION · SERIAL SIGNING</div>
+     </section>
     <section class="nexus-stage" id="nexusStage" aria-label="Interactive HUNTER X orbital market cockpit">
      <canvas id="nexusCanvas" role="img" aria-label="Animated five-asset orbital market network. Select a token node to stage manual entry; this does not submit a trade."></canvas>
      <div class="nexus-topline"><span><i class="nexus-pulse"></i> NEXUS / LIVE MARKET FIELD</span><span id="nexusVersion">LOCAL ENGINE · CONNECTING</span></div>
@@ -1940,7 +1977,44 @@ function renderAutoPanel(){
  if(state.exitStatus&&state.exitStatus.manual)lines.push("LAST MANUAL CASH OUT · "+state.exitStatus.target+" · "+state.exitStatus.quote_asset+" proceeds.");
  if(state.pendingTxHash||state.txOutcomeUncertain)lines.push("TRANSACTION STATUS UNCERTAIN · "+String(state.pendingTxHash||"pending hash unavailable")+" · reconcile before any new order");
  if(state.positionError)lines.push("ENGINE ERROR: "+state.positionError);
- panel.textContent=lines.join("\n");renderTargetMarketCue();
+ panel.textContent=lines.join("\n");renderTargetMarketCue();renderPortfolioOrbitDeck();
+}
+function renderPortfolioOrbitDeck(){
+  const deck=$("portfolioDeckSlots");if(!deck)return;
+  const positions=Array.isArray(state.positions)?state.positions.slice(0,3):[];
+  const count=Number(state.openPositionCount??positions.length);
+  const cap=Math.max(1,Number(state.maxOpenPositions||1));
+  const mode=String((state.marketRegime||{}).mode||"CALIBRATING").toUpperCase();
+  setText("portfolioDeckCount",count+" TRACKED · "+cap+" NEW-ENTRY CAP");
+  deck.replaceChildren();
+  for(let i=0;i<3;i++){
+   const p=positions[i]||null,slot=document.createElement("article");
+   slot.className="portfolio-slot "+(p?"occupied":i<cap?"ready":"locked");
+   const index=document.createElement("span");index.className="portfolio-slot-index";
+   index.textContent="0"+(i+1)+" / "+(p?"TRACKED LOT":"PORTFOLIO SLOT");
+   const asset=document.createElement("strong");asset.textContent=p?String(p.target||"UNKNOWN"):i<cap?"READY SLOT":"CAP LOCK";
+   const detail=document.createElement("small");
+   if(p){
+    const quote=String(p.quoteAsset||"WPLS");let cost="entry cost —";
+    try{cost="entry "+fmtQty(Number(formatUnits(BigInt(p.costRaw||"0"),state.tokenMeta[quote]??18)),3)+" "+quote;}catch(_){}
+    const opened=Number(p.openedAt||0),age=opened?formatDuration(Math.max(0,Math.floor((Date.now()-opened)/1000))):"age n/a";
+    detail.textContent=cost+" · held "+age;
+    slot.setAttribute("aria-label",p.target+" tracked position, "+cost+", held "+age);
+   }else if(i<cap){
+    detail.textContent="Awaiting a verified, after-cost entry signal";
+    slot.setAttribute("aria-label","Available portfolio slot "+(i+1));
+   }else{
+    detail.textContent="Additional slots open in LOW_VOLUME mode";
+    slot.setAttribute("aria-label","Slot "+(i+1)+" locked by NORMAL mode position limit");
+   }
+   const stateTag=document.createElement("span");stateTag.className="portfolio-slot-index";
+   stateTag.textContent=p?(state.autoArmed?"EXIT MONITOR · AUTO":"TRACKED · AUTO OFF"):i<cap?"SIGNAL REQUIRED":"NORMAL MODE LIMIT";
+   const orbit=document.createElement("i");orbit.className="portfolio-slot-orbit";orbit.setAttribute("aria-hidden","true");
+   slot.append(index,asset,detail,stateTag,orbit);deck.append(slot);
+  }
+  setText("portfolioDeckFoot",mode==="LOW_VOLUME"?
+   "LOW_VOLUME · UP TO 3 DISTINCT ASSETS · 30% OF REMAINING INVENTORY PER TICKET · SERIAL SIGNING":
+   "NORMAL · ONE POSITION · 5s POLL · 5s MINIMUM SCAN · 3s VALUATION REFRESH");
 }
 function fromHex(h){try{return BigInt(h||"0x0");}catch(e){return 0n;}}
 function padAddress(a){return String(a).toLowerCase().replace(/^0x/,"").padStart(64,"0");}
