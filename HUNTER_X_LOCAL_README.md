@@ -1,6 +1,173 @@
-# HUNTER X 2.1.1 — NEXUS Cockpit + Dual-Generation Tax-Aware Cash Out
+# HUNTER X 2.12.0 — Alien Flight Deck · NORMAL 90% Override
 
-**Status: draft engineering branch, updated to 2.1.1. Includes the NEXUS interactive cockpit, strict backend/dashboard version lock, Cash Out queueing across safe read-only stages, asynchronous exit valuation, independently verified PulseX v1 and v2 fee-on-transfer-aware exits, and staged Cash Out diagnostics. GitHub CI is green. This has not been validated against the user's live wallet; Autopilot remains OFF by default and no live swap was executed while preparing this release.**
+**Status: 2.12.0 candidate on draft PR #8.** Signer and dashboard are version 2.12.0. The Windows launcher downloads the matching runtime files from source commit 7054ecb942df576ca6e047595952d55701391dde. PR #8 remains the review path.
+
+## 2.12.0 release fixes
+
+- Force Start activates a NORMAL override: up to 90% of spendable quote, one tracked position and the normal 5-second cycle even when the learner reports LOW_VOLUME.
+- Force Start safely upgrades an already-armed adaptive loop without creating a second worker.
+- The signer preserves the last arm stage, attempt, success and exact rejection reason; the copied report includes these diagnostics.
+- The dashboard applies the fresh `/arm` response after any older in-flight status poll, preventing stale AUTO=OFF from masking a successful arm.
+
+## One-screen Alien Flight Deck
+
+- Fixed full-screen black-metal console with reflective chrome seams, smoked glass and neon instrument lighting.
+- No pointer tilt, drifting/floating panel or desktop scrolling.
+- Five standing 3D liquid vials show live relative pool depth, 5-minute volume and buy pressure through liquid levels, meniscus, bubbles and glow.
+- Market tiles and copied report show 1-minute, 5-minute, 15-minute and 1-hour price changes.
+- The cockpit keeps market intelligence, portfolio, wallet, route readiness, strategy, adjustable target and slippage, Force Buy, Cash Out, stop-loss, autopilot and reconciliation in the same viewport.
+
+## Force Start Autopilot — persistent 90% entries
+
+The previous 30% startup probe is removed. The main control is now **FORCE START AUTOPILOT · 90%**.
+
+- Clicking it starts autopilot immediately after the local signer verifies chain 369, a supported router and the protected 250,000 PLS gas reserve. It also revalidates any already-saved position.
+- It does **not** wait for a market candidate during preflight. If no eligible market exists yet, the armed loop keeps scanning and retries on its normal cadence.
+- Force Start fixes the execution profile to **NORMAL**: each eligible entry uses up to **90% of spendable quote**, one tracked position at a time, with the normal five-second cycle while the learner continues to report its actual LOW_VOLUME/NORMAL classification separately.
+- Force Start deliberately tracks **one full-size position at a time**. After an exit is confirmed, it continues searching for the next qualified trade at 90%. Pressing it while adaptive autopilot is already armed upgrades the same loop without creating another worker.
+- The 90% deployment ceiling, 250,000 PLS gas reserve, 0.04% slippage, buy-flow / liquidity / turnover requirements, verified route competition, round-trip gas/net-cost simulation, exact approvals, output simulation and receipt/balance-delta confirmation remain active.
+- Force Start bypasses only the pre-start requirement for an already-visible candidate. It does not bypass transaction reconciliation, unsafe routes, wallet/chain checks or execution gates. AUTO remains OFF until the user presses Force Start.
+
+## Market movement signal
+
+The 1-hour dip-absorption signal requires at least a 4% decline over one hour, a 5-minute move no worse than -0.20%, buy pressure of at least 55%, at least 2 buys and 3 transactions. It is a ranking signal, not a blind buy. It is evaluated alongside liquidity, turnover, route and net-cost checks.
+
+## Validation
+
+Tests for persistent 90% Force Start, one-position cycling and candidate-free preflight are included. The updated CI run is in progress; CI can test code but cannot certify live RPC availability, execution fills or profitability.
+
+Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.1.2-native-pls-cashout-fix/START_HUNTER_X_LOCAL.bat)
+
+PR #8: https://github.com/Shizbox/Shizbox/pull/8
+
+---
+
+# HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
+
+**Status: 2.7.0 draft; GitHub Actions PR run #717 PASSED all checks and all 86 unit tests.** The launcher pins its four runtime files to tested source commit `8d95f30aae4fc73dd95aa64d80abf702bfa2ec5f`; all four runtime-file blob hashes match that exact revision. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
+
+## HUNTER X 2.7.0 — faster decision loop and tracked portfolio
+
+Final PR CI run #717: https://github.com/Shizbox/Shizbox/actions/runs/53263600870
+
+Final push CI run #716: https://github.com/Shizbox/Shizbox/actions/runs/53263595990
+
+Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.7.0-three-position-engine/START_HUNTER_X_LOCAL.bat)
+
+
+- NORMAL polling moves from 15 seconds to **5 seconds**; market-board scan minimum is **5 seconds**, position valuation refresh is **3 seconds**, and adaptive exit-market cache is **5 seconds**. LOW_VOLUME keeps **3-second** polling.
+- LOW_VOLUME can hold **up to three distinct target assets concurrently**. Duplicate target lots are blocked so wallet-balance deltas remain attributable to a single position per token. NORMAL remains capped at one open position.
+- Every lot has its own route, entry hash, actual amount and cost, entry regime, gas basis, age and exit checks. The local EOA signer still serializes transactions; this is three tracked positions, not three simultaneous transactions.
+- The saved position file now supports a schema-2 portfolio. It reads the previous single-position format and migrates it in memory, then persists a portfolio list. Startup preflight re-verifies every saved lot's token balance, route identity and reverse quote before AUTO can be armed.
+- Autopilot evaluates every open lot for exit independently. Cash Out remains an explicit sale of the **currently active lot only**; its receipt and wallet deltas must be confirmed before that lot is removed. Remaining lots stay saved and managed. Re-arm or use Cash Out again for the next active lot.
+- LOW_VOLUME tickets remain 30% of then-available quote inventory, with the 90% aggregate exposure ceiling, 100-bps flat round-trip friction ceiling, 4-bps slippage setting, route simulations, exact approvals and 250,000 PLS reserve intact. The three tickets draw from the remaining spendable balance rather than each receiving 30% of the original balance.
+- The dashboard and copied report identify the 2.7.0 backend, show the current open-lot count and maximum, display the tracked target symbols and expose the faster operating cadence. The visible position panel and Cash Out button identify the currently active lot.
+- Each lot's exit calculation now receives its own position record: quote asset, cost basis, entry gas, age, regime, recovery latch, peak-profit trail and last exit status are not borrowed from the selected lot. Exact approval and measured exit preparation gas are persisted against the matching lot.
+- Adaptive exit-market caching is keyed per asset, so a three-position cycle retains independent five-second market-analysis caches.
+- If one lot's exit check fails, its error is stored and displayed in its portfolio slot while the signer still checks the other lots. New entries are blocked for that degraded cycle, and manual Force Buy is also blocked while any lot has an unresolved exit error; a clean exit valuation clears the error.
+- The copied report now receives the actual NORMAL/LOW_VOLUME polling, scan, valuation-refresh and adaptive-cache values. The 2.7.0 cadence line should no longer report these values as n/a.
+- The live cockpit includes a new animated three-slot portfolio orbit array. It shows each tracked asset, quote cost and hold age without inventing a current P/L mark; empty slots clearly distinguish eligible LOW_VOLUME capacity from slots locked by the NORMAL one-position cap.
+- AUTO still defaults OFF. A faster polling rate and a larger number of tracked opportunities do not establish a profitable edge, guarantee fills or guarantee the $1,000 goal. The bot must still reject routes whose after-gas edge is insufficient or whose output cannot be validated.
+
+**Activation checklist:** wait for the complete CI workflow; confirm the Windows launcher pins the exact tested agent and dashboard commit; start with AUTO OFF; verify 2.7.0 agent/dashboard version agreement, restored portfolio count, balances, route checks, the three-position cap, and active-lot Cash Out in a local observation session. Do not infer live readiness from CI alone.
+
+## HUNTER X 2.6.0 — previous release details
+
+## HUNTER X 2.6.0 · faster capital rotation and manual stop-loss
+
+### Corrected global asset switches
+The five global trade-universe controls (PCOCK, PNS, DEX, LEND and HEX) now use explicit click listeners attached inside the dashboard's private JavaScript scope. The old inline `onclick` handlers could not resolve the IIFE-scoped toggle function, so clicks did nothing. The listeners update the persistent signer setting through the local API. OFF continues to mean monitoring ON / new buys OFF; tracked-position exit and Cash Out remain available. CI asserts all five listeners exist and the old inline handler is absent.
+
+### Profit schedule scaled 25% lower
+- Default configured ceiling: **+2.25%** (from +3.00%).
+- Adaptive floor / middle: **+1.13% / +1.88%**.
+- LOW_VOLUME exit targets: **+0.50% / +0.75% net**.
+- Trailing activation: **+2.25% peak**, 0.75% giveback, +1.13% net lock.
+- Thirty-minute recovery floor: **+0.38%**.
+- Target controls now adjust in 0.01% increments and accept +0.38% through +11.25%.
+
+Saved user take-profit values from schema v4 and earlier are proportionally reduced by 25% in schema v5. The schema v6 stop-loss update preserved existing schema-v5 take-profit values without scaling them a second time; schema v7 adds the fast-rotation PCOCK-lane restore while preserving other saved asset OFF selections. Legacy pre-v4 +0.50% / +1.00% ceilings retain the prior migration behavior first, then are scaled. Existing 0.04% slippage and all low-volume route/friction rejection gates remain intact.
+
+### Optional manual net-of-gas stop-loss · OFF by default
+The stop-loss is now **disabled by default**, including when a 2.5.0 schema-v5 settings file is migrated. It cannot trigger an automatic loss exit unless the user explicitly arms the **MANUALLY ARM STOP-LOSS** control in the cockpit. This setting is independent of AUTO: when the user has manually armed the guard, the signer can execute the configured stop-loss even with AUTO profit exits off.
+
+The slider selects a net loss threshold from **1% through 10% in 1% increments**. The threshold and enable state are persisted by the local signer. The signer re-reads the saved settings for every exit check and validates the fresh reverse route, configured slippage, entry gas and estimated exit/preparation gas before it can trigger. If the route or transfer-tax result cannot be verified, the bot does not invent a measured loss or sell using gross-only output.
+
+PulseX v1/v2 fee-on-transfer exits still require a confirmed exact allowance for the saved position size before receiver output is measured. The local signer uses a position-sized approval (never unlimited), then simulates recipient output. Actual approval gas is saved separately in the position and included in realized net P/L.
+
+A manually selected stop threshold is a trigger, **not a guaranteed maximum realized loss**: the market can move between quote and confirmation, and a transaction can fail its slippage/minimum-output check. Exact approvals may require one or two on-chain approval transactions and gas when a route has no sufficient allowance. Turning an asset OFF never disables Cash Out or other tracked-position reconciliation.
+
+### Reporting / execution audit
+The exit report now identifies whether the manual stop-loss is armed, its selected threshold and any trigger reason, measured exit route, exact pool/fee legs, entry and exit gas, separate exit-approval preparation gas, and proceeds. Cash Out net P/L includes pre-existing exact-approval gas as well as entry and sell gas. The copied report continues to show partial USD mark coverage rather than presenting a partial USD sum as a complete ledger value.
+
+This is software risk control, not proof of profitable trading. The 117-bps PNS route remains blocked against the 100-bps LOW_VOLUME friction ceiling; that guard was deliberately not loosened. A stale wallet-shortfall valuation warning is cleared once the tracked position is confirmed closed, while a genuine shortfall on an open position still blocks selling until reconciliation. AUTO remains OFF by default.
+
+
+### Five-times-faster LOW_VOLUME rotation
+- Low-volume exit timing is **2 minutes at base, 3 minutes at half-target, and a 6-minute breakeven-recovery checkpoint**, five times shorter than the former 30-minute recovery window.
+- Low-volume targets are **+0.50% / +0.75% net** before the time taper reaches the +0.38% floor. At the 6-minute checkpoint, underwater positions seek net breakeven; the bot does not force a loss sale.
+- Normal-regime positions retain the existing 10 / 15 / 30-minute schedule.
+- Low-volume tickets increase from **18% to 30%** of available quote inventory, bounded by the 90% aggregate cap. The existing 100-bps low-volume flat-round-trip friction ceiling, route simulation, gas conversion, and slippage checks are unchanged.
+- The low-volume loop interval is **3 seconds** (normal remains 15 seconds). While a position is open, the signer no longer spends each exit cycle scanning unrelated entry routes; entry discovery resumes after the position closes.
+- Faster polling and target/recovery logic do not guarantee that a market will reach a target within six minutes. If a position is underwater at the checkpoint, it can remain open while it waits for breakeven because automatic stop-loss remains OFF unless manually armed.
+
+### $1,000 goal and current evidence
+The report marks the portfolio at about **$48.50**. Reaching $1,000 profit from that value requires roughly **21.6× total value** (about $1,048.50), before price changes or additional deposits. The retained trade ledger is net negative and its USD coverage is partial. Faster cycling cannot manufacture an edge; compare complete USD marks and net-of-gas fills over a meaningful sample before taking more risk.
+
+The supplied report has PCOCK, PNS and HEX disabled. PCOCK was the only target showing meaningful five-minute volume in that snapshot, so the saved asset filters can exclude the strongest active lane. The signer continues to respect those switches; enable the markets you intend it to trade in the cockpit.
+
+## HUNTER X 2.4.0 · global asset controls and evidence-grade trade reporting
+
+The cockpit now exposes one global ON/OFF switch for each trade target: PCOCK, PNS, DEX, LEND and HEX. All five default ON for a fresh install or a legacy settings migration. The selection is persisted by the local signer in the existing settings file and restored after restart. Turn four assets OFF to focus the autonomous ranking on one asset, or use any combination.
+
+An OFF asset is excluded from automatic route construction and manual Force Buy. The dashboard continues monitoring it and retaining market history for comparison and the Pulse Matrix. Switching an asset OFF does not close an existing position and does not disable its Cash Out, adaptive exit or reconciliation path. The signer checks the setting again immediately before a new buy is broadcast. A toggle made after a transaction has already been broadcast cannot cancel that transaction.
+
+Market observations now carry a local observation timestamp and source through the entry-market snapshot and signer candidate report. The copied report prints the historical entry observation time/age separately from the latest market-scan time/age, so different readings at entry and report time are not mistaken for simultaneous data. Pulse Matrix report diagnostics include sample count, relative change, observation age and FRESH/STALE/INSUFFICIENT status for each of the five assets.
+
+Trade-report accounting now labels aggregate USD P/L as unavailable unless every trade in that quote-asset total has a fresh USD mark. Any partial USD sum is shown separately with its priced-trade coverage, avoiding the appearance that one marked trade represents a fully marked ledger. Detailed rows add settlement asset, proceeds, entry/exit routes, pool addresses, fees and recorded gas fields.
+
+No entry/exit strategy threshold or execution tolerance was loosened in this update: the +3.00% ceiling, age taper, 0.04% slippage, 250,000 PLS reserve, current route comparison and single-position limit remain intact. AUTO remains OFF by default. Software regression tests do not prove live fills or profitable trading.
+
+
+## HUNTER X 2.3.1 · NEXUS live Pulse Matrix
+
+The cockpit adds a five-lane relative-price trace for PCOCK, PNS, DEX, LEND and HEX. It uses only the dashboard's existing locally sampled, pool-address-keyed price history. Each lane is normalized to its own first sample within the rolling 25-minute view (index 100), so assets with different nominal prices can be compared by relative movement. The readout shows coverage, sample counts and freshness; a lane with fewer than two valid local observations is not drawn, and the latest point is labelled stale when its age exceeds 45 seconds. The display identifies its source as the best currently indexed pool for each watched asset.
+
+The chart makes no OHLCV reconstruction, does not infer missing samples, and does not create an entry/exit signal. It reuses existing DexScreener market refreshes and localStorage history; it adds no API/RPC request and makes no changes to the signer, route optimizer, PLS/WPLS quote selection, PCOCK bridge routing, position sizing, 0.04% slippage, take-profit taper, Cash Out or protected 250,000 PLS gas reserve. Reduced-motion users still receive an updated chart when new market data is rendered.
+
+## Clipboard hotfix · report length guard and visible fallback
+
+The dashboard report builder supports a 14,000-character output, and the Copy Report path now uses the same 14,000-character cap with a 64-character footer reserve. Previously, the copy handler still rejected reports above 7,200 characters before filling the fallback text area, which could open an empty panel and copy nothing. The fallback now displays a diagnostic if report construction itself fails. CI exercises a report longer than 7,200 characters while clipboard permission is denied, and verifies that the full report remains visible and selected for manual copying.
+
+## HUNTER X 2.3.0 · faster, age-aware profit realization
+
+The configured default take-profit ceiling is +3.00%. A position keeps its market-adjusted target for the first 10 minutes, then tapers linearly to 50% of that target by minute 15. From minute 15 to minute 30, the target tapers linearly toward a +0.50% net-of-gas floor. The target is applied to gas-adjusted economics and requires a fresh verified reverse quote; it does not weaken entry route/friction limits or turn an estimate into a fill. At 30 minutes, the existing policy applies: a position that is profitable after gas may exit at breakeven, while an underwater position enters +0.50% net recovery mode. There is no forced loss sale.
+
+The dashboard shows the live target, timer phase and hold age. The copied ChatGPT report keeps the all-time completed-trade count and quote-denominated realized P/L totals, and includes the 12 newest detailed trade rows so a growing journal remains practical to paste into chat. The full local cockpit ledger still retains up to 50 detailed trades.
+
+## HUNTER X 2.2.0 · Aurelion liquid-metal cockpit and verified portfolio ledger
+
+Version 2.2.0 introduced a continuous obsidian-glass instrument-panel design with brushed champagne-metal edges, restrained gold reflections, animated market/portfolio telemetry, and a dedicated holdings / completed-trade ledger. The structure avoids repeated card grids and adapts to narrower screens.
+
+The wallet section marks each non-zero holding in USD from the best available live PulseChain spot pool. PLS and WPLS use a WPLS market price proxy; target assets use a live PulseChain token/pool mark. Each mark records its source pool, venue, liquidity and timestamp. Prices older than three minutes are labelled stale; missing prices are not fabricated. Portfolio equity shows a partial/stale qualifier when not every non-zero balance can be marked.
+
+The local trade journal now stores a wallet-scoped cumulative completed-round-trip count and realized quote/USD P/L aggregates, plus the latest 50 detailed trade records. The all-time count and aggregates are persisted independently of the rolling detail rows. Each completed sale records trade size, quote spent/received, gross/net quote P/L, execution-time USD mark (when fresh), entry regime/allocation, entry route/market evidence, exit route and transaction references. If a legacy journal has already rolled past its retained window, the UI/report labels the count as a lower bound and P/L detail as partial. Trades from before the journal existed are not inferred; a missing historical USD mark remains unavailable rather than being backfilled at today's price.
+
+The copied ChatGPT report includes exact/partial completed round-trip count, all-time per-quote realized P/L aggregates, the 12 newest detailed trades, wallet holdings with USD values and source/age, total marked wallet equity, reserve vs. spendable inventory, and data-coverage flags. It is capped at 14,000 characters with a clear end marker.
+
+No strategy or transaction safety settings were loosened: the 250,000 PLS reserve, 4-bps slippage, execution simulations, exact-approval rules, strict router/pool verification, one-position limit, and AUTO OFF startup default remain unchanged. This release has not been live-trade validated; CI only validates code and test behavior.
+
+## HUNTER X 2.1.4 · trade audit, recovery clarity and Windows persistence
+
+The 2.1.3 live report confirmed that Cash Out had completed on-chain, but exposed presentation and reliability gaps. Version 2.1.4 maps the backend position fields into dashboard state without dropping entry regime, percentage, gas basis, route and market evidence. The copied report includes the verified wallet token balance and shortfall. New entries persist an audit envelope containing trigger type, whether autopilot was armed, the regime, actual allocation, quote inventory before entry, venue/pool, liquidity, five-minute volume, transaction counts, momentum, pressure, score, and route legs. Legacy positions that lack these fields are explicitly reported as not recorded; the release does not invent missing historical facts.
+
+The exit display distinguishes the adaptive market target from the threshold actually controlling an exit. After the 30-minute hold threshold, an underwater position enters recovery mode and the +0.50% net-of-gas recovery floor is shown as the operative rule; a position at or above entry economics is shown with its breakeven-after-gas rule. There is no forced loss liquidation. Confirmed manual Cash Out is reported as a realized result, not as a stale live quote.
+
+Market-history files use unique temporary names, in-process writer locks, atomic replacement retries and a 30-second retry backoff after file-lock failures. This prevents same-process threads from colliding on a shared temporary file and reduces transient Windows/OneDrive sharing-lock failures; persistent external locks still produce a visible warning and a later retry. Local HTTP responses tolerate normal browser navigation/refresh disconnects without printing server tracebacks. PulseX pair-generation mismatches remain strictly rejected, but are reported as a candidate not belonging to that factory generation, with the factory-returned pair address for diagnosis.
+
+Completed trades now retain entry audit metadata in a local `trade-history.json` journal (up to 50 records), restored after agent restart and included in the copied chat report. This journal contains only public market/trade metadata and transaction hashes, never private keys or keystore credentials.
+
+AUTO remains explicitly OFF unless the user arms it. A disarmed instance may refresh markets and value a restored position, but it does not autonomously open trades. The successful 2.1.3 Cash Out in the user's supplied report is historical confirmation only; 2.1.4 does not submit any transaction during build or CI.
 
 HUNTER X 1.12.0 extends the 1.11.0 local signer with a cross-DEX route challenger, pDAI/PCOCK hub discovery, native-PLS settlement through Umbra, and a net round-trip route tournament. It is not proof of a profitable strategy and is not yet production-approved.
 
@@ -20,7 +187,7 @@ For a given target, HUNTER X compares up to three strongest direct Liberty candi
 
 The route selector converts **$0.05 USD** into native PLS base units using the latest PLS/USD value. If Umbra's net round-trip advantage is below five cents, the simpler direct route wins. At or above five cents, the higher net-return Umbra route may win. If the PLS/USD conversion is unavailable, the direct verified route wins. The threshold is only a route-complexity tie-breaker; it is not a minimum-profit target and does not make an otherwise unprofitable trade eligible.
 
-The existing market gates and risk settings are preserved. The 90% configured entry allocation remains subject to the 90% aggregate ceiling; low-volume mode continues using sequential 18% tickets; only one tracked position can be open. The liquidity, turnover, score, buy-flow, slippage, gas-conversion and flat-round-trip-friction controls are not loosened to create more trades.
+The existing market gates and risk settings are preserved. The 90% configured entry allocation remains subject to the 90% aggregate ceiling; low-volume mode now uses 30% tickets and a 3-second cycle interval; only one tracked position can be open. The liquidity, turnover, score, buy-flow, slippage, gas-conversion and flat-round-trip-friction controls are not loosened to create more trades.
 
 ## Umbra execution safety
 
@@ -99,9 +266,9 @@ A queued response means **queued, not sold**. A confirmed sale is only reported 
 ### More responsive exit logic
 Entry selection and exit-market reading now use separate filters. An exit-market row can inform sell timing when it has a valid price and adequate depth, even if recent buy count, transaction count or turnover would disqualify it as a new entry. Missing/stale exit metrics no longer silently lower the user-configured profit ceiling; the agent keeps the configured ceiling until it has meaningful live exit data.
 
-The new default configured take-profit ceiling is **+3.00%**. In NORMAL mode, the adaptive target can step down to +2.50% for building flow or +1.50% for mixed flow; strong volume, positive short-horizon trend and buy pressure retain the full configured ceiling. In LOW_VOLUME mode, the target ranges from +1.00% to +1.50%. After a position records a net-of-gas peak of at least +3.00%, a 1.00% pullback can activate a trailing exit that seeks to lock at least +1.50% net of estimated entry/exit gas and slippage. The target is still capped by the configured take-profit ceiling. These are heuristic exit controls, not a guarantee of execution price or profit.
+The configured target ceiling is **+3.00%**. In NORMAL mode, the market-adaptive base can step down to +2.50% for building flow or +1.50% for mixed flow; LOW_VOLUME mode selects +1.00% to +1.50%. HUNTER X 2.3.0 then applies the age-based 10/15/30-minute taper described at the top of this file. The separate trailing-profit rule remains: after a net-of-gas peak of at least +3.00%, a 1.00% pullback can activate a +1.50% net lock. These are heuristic exit controls, not guarantees of execution price or profit.
 
-A legacy saved take-profit ceiling of +0.50% or +1.00% is upgraded to +3.00% when schema v3 is loaded; higher custom ceilings are preserved. The existing 0.04% slippage configuration is preserved, and the 250,000 PLS gas reserve remains untouched by trade sizing.
+Legacy settings migration to +3.00% remains in place for older schema versions; higher user-set custom ceilings are preserved. The existing 0.04% slippage configuration is preserved, and the 250,000 PLS gas reserve remains untouched by trade sizing.
 
 ### Capital allocation and position count
 The normal regime uses up to 90% of available PLS/WPLS quote inventory for a single entry, bounded by the 90% aggregate-deployment ceiling. LOW_VOLUME mode deliberately uses sequential 18% tickets. The remaining amount is not silently invested in multiple concurrent positions: **this engine still tracks one open position at a time**. It can rotate into another asset only after the current lot is fully closed and its wallet balance/cost accounting is reconciled. Multi-position / multi-token concurrent accounting is not supported in 2.0.1, so it must not be described as live or enabled.
@@ -147,3 +314,26 @@ The former small ambient field is no longer the primary visual experience. The d
 - CI does not test the live PCOCK position against PulseChain's actual selected pool or wallet state. This release has **not** made a live sale. The local user must verify the displayed 2.1.0 version, existing PCOCK position and actual PulseX route verification before pressing Cash Out. If the actual pool is PulseX v1, not v2, or a non-WPLS pair, the new path will not force it; the engine must prove a verified supported route.
 - Keep the protected 250,000 PLS gas reserve, 0.04% configured slippage, local encrypted keystore, local-only signing and 90% normal-mode deployment cap. LOW_VOLUME entries remain sequential 18% tickets. One open position remains the supported accounting model.
 - PR #7 remains a draft stacked on the 1.12 branch. No merge, production activation or live trade is implied by passing CI.
+
+
+## HUNTER X 2.1.3 — native-PLS Umbra Cash Out correction
+
+### Root cause and correction
+The 2.1.1 Umbra build validator compared the final execution-hop output address directly with the transaction-level output address. Umbra encodes native PLS as the zero address at the transaction boundary, while its router normalizes native PLS to WPLS for the actual hop graph. A valid native-PLS exit therefore failed local validation before transaction submission. Version 2.1.3 normalizes native PLS to WPLS for both route boundaries, validates every hop's token continuity, and still rejects a route whose final execution asset is incorrect.
+
+### Cash Out stage accuracy
+The signer previously labelled the operation BROADCAST_AND_RECEIPT before Umbra refreshed its quote, built calldata and ran the local eth_call. That made local build/simulation errors look like broadcast failures. The label now changes to BROADCAST_AND_RECEIPT only immediately before send_raw_transaction; earlier failures remain identified as LOCAL_SWAP_SIMULATION. Transaction uncertainty, receipt confirmation and wallet-delta checks remain mandatory.
+
+### Regression coverage and activation boundary
+Added tests for native-PLS output through a WPLS final hop, rejection of a wrong native output, and discontinuous multi-hop paths. Existing router identity, exact allowance, minOut, native-value and transaction safeguards remain in place. Automated tests do not guarantee a live pool route, tax behavior, a successful wallet sale or profitable execution. Keep AUTO off until the updated local agent and dashboard both report 2.1.3 and a live read-only route check passes. No live transaction was sent by this code change.
+
+
+## HUNTER X 2.1.3 — position snapshot race and allocation semantics
+
+### Position snapshot safety
+The dashboard's balance check now snapshots the open-position identity while holding the engine lock, performs the RPC balance read without holding that lock, and verifies the same entry/amount/cost is still open before applying the result. A concurrent Cash Out that closes the position causes the stale balance result to be discarded instead of indexing a cleared position or raising a false valuation error. A genuine balance-read failure for the same still-open position continues to lock exit valuation and selling.
+
+### Allocation semantics
+Normal mode uses up to 90% of spendable WPLS-equivalent quote inventory. Native PLS above the protected 250,000 PLS reserve is included in that inventory; any WPLS already held is added. The 90% allocation is not 90% of gross wallet PLS.
+
+Low-volume mode sizes each new entry at 18% of the spendable quote inventory available at that time. The displayed ticket number is a rotating round-trip counter (1/5 through 5/5 and then back to 1/5), not a hard maximum of five trades. The engine still permits only one tracked open position at a time. A low-volume trade is not guaranteed to close quickly: the 30-minute hold threshold switches underwater positions into recovery rather than forcing a loss-making sale.

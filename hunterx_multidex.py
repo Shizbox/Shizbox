@@ -14,6 +14,7 @@ from eth_abi import decode as abi_decode
 from web3 import Web3
 
 ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+WPLS_ADDRESS = "0xA1077a294dDE1B09bB078844df40758a5D0f9a27"
 UMBRA_ROUTER = "0xEBdA883Db5E1157A1E6dBEa8Dc80F90B727c0fb0"
 UMBRA_API = "https://umbra.finance"
 ROUTE_TOLERANCE_USD = Decimal("0.05")
@@ -195,17 +196,41 @@ def validate_umbra_build(
     encoded_paths = params[9]
     if not encoded_paths:
         raise UmbraError("Umbra calldata contains no executable paths.")
+    # Umbra uses address(0) for native PLS at the transaction boundary,
+    # but the router normalizes native assets to WPLS inside each execution hop.
+    normalized_token_in = (
+        WPLS_ADDRESS if str(encoded_token_in).lower() == ZERO_ADDRESS.lower()
+        else str(encoded_token_in)
+    )
+    normalized_token_out = (
+        WPLS_ADDRESS if str(encoded_token_out).lower() == ZERO_ADDRESS.lower()
+        else str(encoded_token_out)
+    )
     portions = 0
     for path in encoded_paths:
         try:
             portion_bps, hops = path
         except (TypeError, ValueError):
             raise UmbraError("Umbra calldata contains a malformed split path.")
-        if int(portion_bps) <= 0 or not hops:
+        if int(portion_bps) <= 0 or not isinstance(hops, (list, tuple)) or not hops:
             raise UmbraError("Umbra calldata contains an empty or zero-allocation path.")
         portions += int(portion_bps)
-        if str(hops[-1][2]).lower() != str(encoded_token_out).lower():
-            raise UmbraError("Umbra path does not terminate at the reviewed output token.")
+        expected_hop_input = normalized_token_in
+        for hop_index, hop in enumerate(hops):
+            if not isinstance(hop, (list, tuple)) or len(hop) != 5:
+                raise UmbraError("Umbra calldata contains a malformed execution hop.")
+            hop_token_in = str(hop[1])
+            hop_token_out = str(hop[2])
+            if hop_token_in.lower() != expected_hop_input.lower():
+                raise UmbraError(
+                    "Umbra path token continuity mismatch at hop " + str(hop_index) + "."
+                )
+            expected_hop_input = hop_token_out
+        if expected_hop_input.lower() != normalized_token_out.lower():
+            raise UmbraError(
+                "Umbra path does not terminate at the reviewed output token "
+                "(native PLS paths must terminate at WPLS)."
+            )
     if portions != 10000:
         raise UmbraError("Umbra split-path allocations do not sum to 10000 bps.")
     if str(encoded_recipient).lower() != str(recipient).lower():
