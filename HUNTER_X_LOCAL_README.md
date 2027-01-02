@@ -1,6 +1,21 @@
-# HUNTER X 2.6.0 — Five-Times-Faster Low-Volume Rotation + Manual Stop-Loss
+# HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
-**Status: HUNTER X 2.6.0 engineering release. GitHub Actions run #666 passed: Python compilation, all 75 unit tests, route safety / $0.05 route selection, full dashboard JavaScript syntax, optional market-tile tolerance, and signer/strategy/reserve smoke test. Copy-report / clipboard fallback regression checks also passed. Software tests do not establish profitability or a $1,000 return. AUTO remains OFF by default, and the manual stop-loss also defaults OFF.**
+**Status: 2.7.0 engineering draft on `hunterx-2.7.0-three-position-engine`. CI validation is in progress; do not install or arm this branch until the launcher is pinned to the validated source and a local AUTO-OFF observation confirms the report, position ledger, exit management and active-lot Cash Out. AUTO remains OFF by default. No live trade was sent by these code changes.**
+
+## HUNTER X 2.7.0 — faster decision loop and tracked portfolio
+
+- NORMAL polling moves from 15 seconds to **5 seconds**; market-board scan minimum is **5 seconds**, position valuation refresh is **3 seconds**, and adaptive exit-market cache is **5 seconds**. LOW_VOLUME keeps **3-second** polling.
+- LOW_VOLUME can hold **up to three distinct target assets concurrently**. Duplicate target lots are blocked so wallet-balance deltas remain attributable to a single position per token. NORMAL remains capped at one open position.
+- Every lot has its own route, entry hash, actual amount and cost, entry regime, gas basis, age and exit checks. The local EOA signer still serializes transactions; this is three tracked positions, not three simultaneous transactions.
+- The saved position file now supports a schema-2 portfolio. It reads the previous single-position format and migrates it in memory, then persists a portfolio list. Startup preflight re-verifies every saved lot's token balance, route identity and reverse quote before AUTO can be armed.
+- Autopilot evaluates every open lot for exit independently. Cash Out remains an explicit sale of the **currently active lot only**; its receipt and wallet deltas must be confirmed before that lot is removed. Remaining lots stay saved and managed. Re-arm or use Cash Out again for the next active lot.
+- LOW_VOLUME tickets remain 30% of then-available quote inventory, with the 90% aggregate exposure ceiling, 100-bps flat round-trip friction ceiling, 4-bps slippage setting, route simulations, exact approvals and 250,000 PLS reserve intact. The three tickets draw from the remaining spendable balance rather than each receiving 30% of the original balance.
+- The dashboard and copied report identify the 2.7.0 backend, show the current open-lot count and maximum, display the tracked target symbols and expose the faster operating cadence. The visible position panel and Cash Out button identify the currently active lot.
+- AUTO still defaults OFF. A faster polling rate and a larger number of tracked opportunities do not establish a profitable edge, guarantee fills or guarantee the $1,000 goal. The bot must still reject routes whose after-gas edge is insufficient or whose output cannot be validated.
+
+**Activation checklist:** wait for the complete CI workflow; confirm the Windows launcher pins the exact tested agent and dashboard commit; start with AUTO OFF; verify 2.7.0 agent/dashboard version agreement, restored portfolio count, balances, route checks, the three-position cap, and active-lot Cash Out in a local observation session. Do not infer live readiness from CI alone.
+
+## HUNTER X 2.6.0 — previous release details
 
 ## HUNTER X 2.6.0 · faster capital rotation and manual stop-loss
 
