@@ -1180,7 +1180,7 @@ const state={
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
  routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
  busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,
- position:null,positions:[],openPositionCount:0,maxOpenPositions:1,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
+ position:null,positions:[],openPositionCount:0,maxOpenPositions:1,normalPollSeconds:5,normalMarketScanIntervalSeconds:5,lowVolumePollSeconds:3,positionExitRefreshSeconds:3,adaptiveMarketCacheSeconds:5,lowVolumeMaxOpenPositions:3,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
  mode:null,quoteAsset:"WPLS",routeQuoteAssets:["WPLS"],availableQuoteBalance:0,marketModelVersion:null,marketHistorySeconds:1800,
  marketHistoryPools:0,marketHistorySamples:0,marketHistorySavedAt:0,marketCandidatesCount:0,marketRegime:null,currentEntryPct:90,lowVolumeRoundTrips:0,lowVolumeTicket:1,
@@ -2505,6 +2505,9 @@ function applyAgentStatus(data){
   openedAt:Number(data.position.opened_at||0)*1000,holdRecoveryMode:!!data.position.hold_recovery_mode}:null;
   state.positions=Array.isArray(data.positions)?data.positions.map(p=>({target:p.target,quoteAsset:p.quote_asset||"WPLS",entryTx:p.entry_tx||null,entryRegime:p.entry_regime||"UNKNOWN",amountRaw:String(p.amount_raw||"0"),costRaw:String(p.cost_raw||"0"),openedAt:Number(p.opened_at||0)*1000})):state.position?[state.position]:[];
   state.openPositionCount=Number(data.openPositionCount??state.positions.length);state.maxOpenPositions=Number(data.maxOpenPositions??1);
+  state.normalPollSeconds=Number(data.normalPollSeconds??5);state.normalMarketScanIntervalSeconds=Number(data.normalMarketScanIntervalSeconds??5);
+  state.lowVolumePollSeconds=Number(data.lowVolumePollSeconds??3);state.positionExitRefreshSeconds=Number(data.positionExitRefreshSeconds??3);
+  state.adaptiveMarketCacheSeconds=Number(data.adaptiveMarketCacheSeconds??5);state.lowVolumeMaxOpenPositions=Number(data.lowVolumeMaxOpenPositions??3);
   state.lastTrade=data.lastTrade||null;state.positionError=data.lastError||null;state.lastWalletAt=Date.now();
  state.agentVersion=data.agentVersion||null;state.rpcUrl=data.rpcUrl||null;
  state.mode=data.mode||null;state.startedAt=Number(data.startedAt||0)*1000;
