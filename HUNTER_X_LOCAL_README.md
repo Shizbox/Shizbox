@@ -1,10 +1,10 @@
 # HUNTER X 2.7.0 — Faster NORMAL cadence + three-position LOW_VOLUME portfolio
 
-**Status: 2.7.0 draft; GitHub Actions run #678 PASSED all checks and all 79 unit tests.** The launcher pins its four runtime files to tested source commit `16ba19900800110591a0b6d918379740ff1636e5`. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
+**Status: 2.7.0 draft; GitHub Actions run #684 PASSED all checks and all 80 unit tests.** The launcher pins its four runtime files to tested source commit `8e17f6633123cf64eb67946cf2a6e8f16b5d0604`. Keep AUTO OFF for the first local observation; verify agent/dashboard 2.7.0, each restored lot, token balances, reverse routes and active-lot Cash Out before explicitly arming. No live trade was sent by these code changes.
 
 ## HUNTER X 2.7.0 — faster decision loop and tracked portfolio
 
-CI run: https://github.com/Shizbox/Shizbox/actions/runs/53261136642
+CI run: https://github.com/Shizbox/Shizbox/actions/runs/53261552131
 
 Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hunterx-2.7.0-three-position-engine/START_HUNTER_X_LOCAL.bat)
 
@@ -16,6 +16,7 @@ Launcher: [START_HUNTER_X_LOCAL.bat](https://github.com/Shizbox/Shizbox/blob/hun
 - Autopilot evaluates every open lot for exit independently. Cash Out remains an explicit sale of the **currently active lot only**; its receipt and wallet deltas must be confirmed before that lot is removed. Remaining lots stay saved and managed. Re-arm or use Cash Out again for the next active lot.
 - LOW_VOLUME tickets remain 30% of then-available quote inventory, with the 90% aggregate exposure ceiling, 100-bps flat round-trip friction ceiling, 4-bps slippage setting, route simulations, exact approvals and 250,000 PLS reserve intact. The three tickets draw from the remaining spendable balance rather than each receiving 30% of the original balance.
 - The dashboard and copied report identify the 2.7.0 backend, show the current open-lot count and maximum, display the tracked target symbols and expose the faster operating cadence. The visible position panel and Cash Out button identify the currently active lot.
+- The live cockpit includes a new animated three-slot portfolio orbit array. It shows each tracked asset, quote cost and hold age without inventing a current P/L mark; empty slots clearly distinguish eligible LOW_VOLUME capacity from slots locked by the NORMAL one-position cap.
 - AUTO still defaults OFF. A faster polling rate and a larger number of tracked opportunities do not establish a profitable edge, guarantee fills or guarantee the $1,000 goal. The bot must still reject routes whose after-gas edge is insufficient or whose output cannot be validated.
 
 **Activation checklist:** wait for the complete CI workflow; confirm the Windows launcher pins the exact tested agent and dashboard commit; start with AUTO OFF; verify 2.7.0 agent/dashboard version agreement, restored portfolio count, balances, route checks, the three-position cap, and active-lot Cash Out in a local observation session. Do not infer live readiness from CI alone.
