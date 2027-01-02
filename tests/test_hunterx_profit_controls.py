@@ -444,6 +444,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertTrue(engine.armed)
         self.assertTrue(engine.force_start_allocation)
         self.assertEqual(Engine.current_entry_pct(engine), 90)
+        self.assertEqual(Engine.max_open_positions(engine), 1)
         self.assertTrue(engine.thread.started)
 
         Engine.stop(engine)
