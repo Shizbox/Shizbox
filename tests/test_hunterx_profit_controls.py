@@ -397,7 +397,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
             })
         self.assertEqual([p["target"] for p in Engine.open_positions(engine)], ["PCOCK", "PNS", "DEX"])
         self.assertEqual(engine.position["target"], "DEX")
-        with self.assertRaisesRegex(RuntimeError, "limit is full"):
+        with self.assertRaisesRegex(RuntimeError, "Position cap reached"):
             Engine.add_tracked_position(engine, {
                 "wallet": "0xwallet", "target": "LEND", "entry_tx": "0xLEND",
                 "amount_raw": "100", "cost_raw": "1000", "quote_asset": "WPLS"
