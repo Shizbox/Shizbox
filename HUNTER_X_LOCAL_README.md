@@ -1,6 +1,6 @@
 # HUNTER X 2.5.0 — Responsive Asset Controls + 25% Lower Profit Targets + 1% Stop-Loss
 
-**Status: HUNTER X 2.5.0 engineering release candidate. Fixes global asset-switch click handling; lowers profit targets 25%; adds a 1.00% net-of-gas stop-loss independent of AUTO; measures PulseX transfer-tax output after exact position-sized approval; and counts approval gas separately in exit P/L. GitHub Actions run #598 is validating the current source and 70+ unit tests. AUTO remains OFF by default. No live fills or profitability are claimed.**
+**Status: HUNTER X 2.5.0 engineering release. GitHub Actions run #613 passed: Python compilation, all 70 unit tests, route-safety and five-cent route selection, dashboard JavaScript syntax, optional market-tile and global asset-switch checks, clipboard success/fallback and oversized-report regression, and the strategy/reserve smoke test. This validates software only—not live fills or profitability. AUTO remains OFF by default.**
 
 ## HUNTER X 2.5.0 · working asset switches, smaller profit targets and net stop-loss
 
