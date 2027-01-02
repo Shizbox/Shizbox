@@ -18,7 +18,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.6.0"
+AGENT_VERSION="2.7.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -40,7 +40,7 @@ PULSEX_V1_FACTORY=Web3.to_checksum_address("0x1715a3E4A142d8b698131108995174F37a
 PULSEX_V2_ROUTER=Web3.to_checksum_address("0x165C3410fC91EF562C50559f7d2289fEbed552d9")
 PULSEX_V2_FACTORY=Web3.to_checksum_address("0x29eA7545DEf87022BAdc76323F373EA1e707C523")
 PULSEX_V2_MINOUT_SIM_STEPS=32
-POSITION_EXIT_REFRESH_SECONDS=8
+POSITION_EXIT_REFRESH_SECONDS=3
 TOKENS={
  "PCOCK":Web3.to_checksum_address("0xc10a4ed9b4042222d69ff0b374eddd47ed90fc1f"),
  "PNS":Web3.to_checksum_address("0x1e0bbbd12207279fa8e6919ef27139849022032e"),
@@ -64,6 +64,8 @@ LOW_VOLUME_LOW_PERCENTILE=0.20
 LOW_VOLUME_RECOVERY_PERCENTILE=0.40
 LOW_VOLUME_SWITCH_STREAK=3
 LOW_VOLUME_ENTRY_PCT=30
+LOW_VOLUME_MAX_OPEN_POSITIONS=3
+MARKET_SCAN_MIN_INTERVAL_SECONDS=5
 LOW_VOLUME_MIN_VOLUME_USD=Decimal("10")
 LOW_VOLUME_MIN_TXNS=2
 LOW_VOLUME_MIN_BUYS=1
@@ -91,7 +93,7 @@ STOP_LOSS_MIN_BPS=100
 STOP_LOSS_MAX_BPS=1000
 STOP_LOSS_STEP_BPS=100
 STOP_LOSS_ENABLED=False
-ADAPTIVE_MARKET_CACHE_SECONDS=15
+ADAPTIVE_MARKET_CACHE_SECONDS=5
 # The supplied POCK address is the existing PCOCK quote-asset address, not a second target.
 # PCOCK remains the trade inventory/quote token; the signer never swaps PCOCK into itself.
 FEES=(100,500,2500,10000)
@@ -114,7 +116,7 @@ TP_STEP_BPS=1
 MIN_LIQ=Decimal("1500")
 MIN_TURNOVER_PCT=Decimal("0.05")
 MIN_SCORE=Decimal("40")
-POLL_SECONDS=15
+POLL_SECONDS=5
 LOW_VOLUME_POLL_SECONDS=3
 APP_DIR=Path(os.environ.get("LOCALAPPDATA",str(Path.home())))/"HunterX"
 KEYSTORE_PATH=APP_DIR/"trading-keystore.json"
@@ -441,6 +443,7 @@ class Engine:
   self.wallet_usd_prices={}
   self.current_exit_spender=ROUTER
   self.position=None
+  self.positions=[]
   self.last_trade=None
   self.trade_history=[]
   self.trade_history_lock=threading.Lock()
@@ -1514,7 +1517,7 @@ class Engine:
  def start_market_scan_if_due(self):
   with self.lock:
    if (self.position or self.busy or self.tx_outcome_uncertain or self.market_scan_active or
-       not (self.router_ok or self.umbra_ok) or time.time()-self.market_board_at<12):
+       not (self.router_ok or self.umbra_ok) or time.time()-self.market_board_at<MARKET_SCAN_MIN_INTERVAL_SECONDS):
     return False
    self.market_scan_active=True
    self.market_scan_started_at=time.time()
@@ -1964,26 +1967,78 @@ class Engine:
     self.trade_history_totals_by_quote=previous;self.last_trade=trade
     return False
 
+ def open_positions(self):
+  positions=getattr(self,"positions",None)
+  if not isinstance(positions,list):positions=[]
+  active=getattr(self,"position",None)
+  if active is not None:
+   active_key=active.get("entry_tx") or active.get("target")
+   if not any((p.get("entry_tx") or p.get("target"))==active_key for p in positions if isinstance(p,dict)):
+    positions.append(active)
+  dedup=[];seen=set()
+  for position in positions:
+   if not isinstance(position,dict):continue
+   key=position.get("entry_tx") or position.get("target")
+   if key and key not in seen:
+    seen.add(key);dedup.append(position)
+  self.positions=dedup
+  return list(dedup)
+ def max_open_positions(self):
+  mode=getattr(self,"market_regime",{}).get("mode","CALIBRATING")
+  return LOW_VOLUME_MAX_OPEN_POSITIONS if str(mode).upper()=="LOW_VOLUME" else 1
+ def add_tracked_position(self,position):
+  current=self.open_positions()
+  if len(current)>=self.max_open_positions():
+   raise RuntimeError("Position cap reached for the active market regime.")
+  if any(p.get("target")==position.get("target") for p in current):
+   raise RuntimeError("A position for "+str(position.get("target"))+" is already tracked; duplicate-asset lots are blocked.")
+  self.positions=current+[position]
+  self.position=position
+  self.save_position()
+ def remove_tracked_position(self,position):
+  key=(position or {}).get("entry_tx") or (position or {}).get("target")
+  self.positions=[p for p in self.open_positions() if (p.get("entry_tx") or p.get("target"))!=key]
+  active=getattr(self,"position",None)
+  if active is not None and (active.get("entry_tx") or active.get("target"))==key:
+   self.position=self.positions[-1] if self.positions else None
+  elif active is None and self.positions:
+   self.position=self.positions[-1]
+  self.save_position()
  def load_position(self):
-  if not POSITION_PATH.exists(): return
+  if not POSITION_PATH.exists():
+   self.positions=[];self.position=None;return
   try:
-   p=json.loads(POSITION_PATH.read_text(encoding="utf-8"))
-   if p.get("wallet","").lower()==self.address.lower() and p.get("target") in TRADE_TARGETS and int(p.get("amount_raw","0"))>0 and int(p.get("cost_raw","0"))>0:
+   raw=json.loads(POSITION_PATH.read_text(encoding="utf-8"))
+   candidates=raw.get("positions") if isinstance(raw,dict) and isinstance(raw.get("positions"),list) else [raw]
+   if isinstance(raw,dict) and "positions" in raw and raw.get("wallet","").lower()!=self.address.lower():
+    self.log("Saved position portfolio belongs to another wallet; ignored.","warn");return
+   restored=[];seen_targets=set()
+   for p in candidates:
+    if not isinstance(p,dict) or p.get("wallet","").lower()!=self.address.lower():
+     raise RuntimeError("Saved position wallet does not match the local signer.")
+    if p.get("target") not in TRADE_TARGETS or int(p.get("amount_raw","0"))<=0 or int(p.get("cost_raw","0"))<=0:
+     raise RuntimeError("Saved position portfolio contains an invalid lot.")
     p.setdefault("quote_asset","PCOCK")
     if p.get("quote_asset") not in ("PCOCK","WPLS"):
      raise RuntimeError("Saved position has an unsupported quote asset.")
     if p["target"]=="PCOCK" and p["quote_asset"]!="WPLS":
      raise RuntimeError("PCOCK target positions must be quoted in WPLS.")
-    self.position=p
-    self.log("Restored open "+p["target"]+" position · quote "+p["quote_asset"]+".","info")
-   else: self.log("Saved position belongs to another wallet; ignored.","warn")
+    if p["target"] in seen_targets:
+     raise RuntimeError("Saved portfolio contains duplicate target-token lots; manual reconciliation is required.")
+    seen_targets.add(p["target"]);restored.append(p)
+   if len(restored)>LOW_VOLUME_MAX_OPEN_POSITIONS:
+    raise RuntimeError("Saved portfolio exceeds the supported three-position limit.")
+   self.positions=restored;self.position=restored[-1] if restored else None
+   if restored:
+    self.log("Restored "+str(len(restored))+" tracked position(s) · "+", ".join(p["target"] for p in restored)+".","info")
   except Exception as exc:
-   self.log("Position file invalid or incompatible; inspect wallet balances before trading. "+str(exc)[:90],"bad")
+   self.log("Position file invalid or incompatible; inspect wallet holdings manually before trading. "+str(exc)[:140],"bad")
  def save_position(self):
   APP_DIR.mkdir(parents=True,exist_ok=True)
-  if self.position is None:
-   POSITION_PATH.unlink(missing_ok=True); return
-  atomic_write_json(POSITION_PATH,self.position,indent=2)
+  positions=self.open_positions()
+  if not positions:
+   POSITION_PATH.unlink(missing_ok=True);self.positions=[];self.position=None;return
+  atomic_write_json(POSITION_PATH,{"schema":2,"wallet":self.address,"positions":positions},indent=2)
  def preflight(self):
   liberty_ok=self.verify_deployments()
   umbra_ok=self.verify_umbra_deployment()
@@ -1992,13 +2047,15 @@ class Engine:
   self.chain_check()
   reserve=int(GAS_RESERVE*(Decimal(10)**18))
   if self.pls()<reserve:raise RuntimeError("Fund the protected PLS gas reserve before arming.")
-  if self.position:
-   quote_asset=self.position.get("quote_asset","PCOCK")
-   if self.balance(self.position["target"])<int(self.position["amount_raw"]):
-    raise RuntimeError("Saved position quantity is not present in the wallet.")
-   route=self.route_for_position(self.position);self.verify_route(route)
-   self.quote_route(self.reverse_route(route),int(self.position["amount_raw"]))
-   if quote_asset not in ("PCOCK","WPLS"):raise RuntimeError("Saved position quote asset is unsupported.")
+  positions=self.open_positions()
+  if positions:
+   for position in positions:
+    quote_asset=position.get("quote_asset","PCOCK")
+    if self.balance(position["target"])<int(position["amount_raw"]):
+     raise RuntimeError("Saved "+position["target"]+" position quantity is not present in the wallet.")
+    route=self.route_for_position(position);self.verify_route(route)
+    self.quote_route(self.reverse_route(route),int(position["amount_raw"]))
+    if quote_asset not in ("PCOCK","WPLS"):raise RuntimeError("Saved position quote asset is unsupported.")
   else:
    markets=self.markets()
    if not markets:raise RuntimeError("No eligible route passed the active regime, liquidity, buy-flow, inventory and round-trip checks.")
@@ -2033,8 +2090,10 @@ class Engine:
   with self.lock: self.armed=False; self.stop_event.set()
   self.log("Autopilot stopped. Any already-broadcast transaction cannot be recalled.","warn")
  def current_poll_seconds(self):
-  position=self.position or {}
-  regime=(position.get("entry_regime") if position else None) or self.market_regime.get("mode","NORMAL")
+  positions=self.open_positions()
+  if any(str(p.get("entry_regime","")).upper()=="LOW_VOLUME" for p in positions):
+   return LOW_VOLUME_POLL_SECONDS
+  regime=self.market_regime.get("mode","NORMAL")
   return LOW_VOLUME_POLL_SECONDS if str(regime).upper()=="LOW_VOLUME" else POLL_SECONDS
  def loop(self):
   while not self.stop_event.is_set():
@@ -2055,26 +2114,47 @@ class Engine:
    self.stop_event.wait(self.current_poll_seconds())
  def cycle(self):
   with self.lock:
-   if self.busy or not self.armed: return
+   if self.busy or not self.armed:return
    self.busy=True;self.busy_reason="AUTOPILOT_CYCLE"
   try:
    self.chain_check()
-   if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)): raise RuntimeError("PLS reserve floor reached.")
-   if self.position:
-    self.manage_exit()
-    # A queued manual Cash Out takes priority over non-essential market refresh work.
-    if self.cashout_requested:return
-    # A live position owns the signer. Do not waste this critical exit cycle
-    # scanning unrelated entry routes; adaptive_exit_target reads its own exit market.
-   elif time.time()-self.last_trade_at>=self.current_poll_seconds(): self.enter()
+   if self.pls()<int(GAS_RESERVE*(Decimal(10)**18)):raise RuntimeError("PLS reserve floor reached.")
+   positions=self.open_positions()
+   if positions:
+    # Every lot is monitored with its own route, age, gas basis and receipt identity.
+    # Transactions remain serialized through the single local signer.
+    for position in list(positions):
+     with self.lock:
+      live=self.open_positions()
+      key=position.get("entry_tx") or position.get("target")
+      if not any((p.get("entry_tx") or p.get("target"))==key for p in live):continue
+      self.position=next(p for p in live if (p.get("entry_tx") or p.get("target"))==key)
+     self.manage_exit()
+     if self.cashout_requested:return
+    with self.lock:
+     remaining=self.open_positions()
+     active_key=(getattr(self,"position",None) or {}).get("entry_tx")
+     if not any(p.get("entry_tx")==active_key for p in remaining):
+      self.position=remaining[-1] if remaining else None
+     if self.exit_status and self.exit_status.get("target")!=(self.position or {}).get("target"):
+      self.exit_status=None
+    if len(self.open_positions())<self.max_open_positions() and time.time()-self.last_trade_at>=self.current_poll_seconds():
+     self.enter()
+   elif time.time()-self.last_trade_at>=self.current_poll_seconds():
+    self.enter()
   finally:
    with self.lock:
     self.busy=False;self.busy_reason=None
    self.last_update=time.time()
  def enter(self):
+  if len(self.open_positions())>=self.max_open_positions():return
   markets=self.markets()
   if not markets:return
-  m=markets[0]
+  open_targets={p.get("target") for p in self.open_positions()}
+  m=next((candidate for candidate in markets if candidate.get("target") not in open_targets),None)
+  if m is None:
+   self.record_no_trade_reason("ALL","PORTFOLIO_FULL_OR_TARGETS_ALREADY_OPEN")
+   return
   if not self.asset_enabled(m["target"]):
    self.record_no_trade_reason(m["target"],"ASSET_DISABLED")
    return
@@ -2111,7 +2191,7 @@ class Engine:
   bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
-  self.position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
+  position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
    **build_entry_audit(m,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,"AUTOPILOT",entry_autopilot_armed),
    "amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
@@ -2122,7 +2202,8 @@ class Engine:
    "entry_gas_estimate_units":int(entry_gas),
    "round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
    "flat_roundtrip_loss_bps":int(cost_model["flat_roundtrip_loss_bps"])}
-  self.exit_status=None;self.valuation_error=None;self.save_position()
+  self.add_tracked_position(position)
+  self.exit_status=None;self.valuation_error=None
   self.last_trade={"side":"BUY","target":m["target"],"quote_asset":quote_asset,"tx":tx,"route":route,
    "spent_quote":units(spent,self.decimals_for(quote_asset)),
    "settlement_asset":"PLS" if native_input else quote_asset,
@@ -2142,7 +2223,11 @@ class Engine:
    if self.cashout_requested:raise RuntimeError("Force Buy blocked: a manual Cash Out is queued.")
    if self.tx_outcome_uncertain:raise RuntimeError("Force Buy blocked: reconcile uncertain transaction "+str(self.pending_tx_hash)+" before any new trade.")
    if self.busy:raise RuntimeError("Trading engine is busy. Wait for its current quote or transaction to finish.")
-   if self.position:raise RuntimeError("Force Buy blocked: a tracked position is already open.")
+   current_positions=self.open_positions()
+   if len(current_positions)>=self.max_open_positions():
+    raise RuntimeError("Force Buy blocked: the active regime's position limit is full.")
+   if any(p.get("target")==target for p in current_positions):
+    raise RuntimeError("Force Buy blocked: that asset already has an independently tracked position.")
    was_armed=self.armed;self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="FORCE_BUY";old_thread=self.thread
   restarted=False
   try:
@@ -2194,7 +2279,7 @@ class Engine:
    bought=self.balance(target)-before_target
    if spent<=0 or bought<=0:raise RuntimeError("Force Buy confirmed but wallet balance deltas were invalid; inspect the wallet.")
    entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
-   self.position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
+   position={"wallet":self.address,"target":target,"quote_asset":quote_asset,
     **build_entry_audit(market,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,"FORCE_BUY",was_armed),
     "amount_raw":str(bought),"cost_raw":str(spent),
     "baseline_target_balance_raw":str(before_target),"pair":market.get("pairAddress"),"fee":market.get("fee",0),
@@ -2204,7 +2289,8 @@ class Engine:
     "entry_gas_quote_basis":"ENTRY_TIME_QUOTE_CONVERSION" if entry_gas_quote is not None else "PENDING_CONVERSION",
     "entry_gas_estimate_units":int(entry_gas),"round_trip_gas_estimate_quote_raw":str(cost_model["gas_cost_quote_raw"]),
     "flat_roundtrip_loss_bps":int(cost_model["flat_roundtrip_loss_bps"])}
-   self.exit_status=None;self.valuation_error=None;self.save_position()
+   self.add_tracked_position(position)
+   self.exit_status=None;self.valuation_error=None
    self.last_trade={"side":"FORCE_BUY","target":target,"quote_asset":quote_asset,"tx":tx,
     "route":route,"settlement_asset":"PLS" if native_input else quote_asset}
    self.last_trade_at=time.time()
@@ -2638,7 +2724,7 @@ class Engine:
    **trade_entry_audit_fields(p)}
   self.record_completed_trade(self.last_trade)
   if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime(force=True)
-  self.position=None;self.save_position();self.last_trade_at=time.time()
+  self.remove_tracked_position(p);self.last_trade_at=time.time()
   self.exit_status=None;self.exit_approval_gas_pls_raw=0
   self.log("Sold full "+target+" · received "+units(received,self.decimals_for(quote_asset))+" "+quote_asset+
    " equivalent · realized gross "+units(gross_profit,self.decimals_for(quote_asset))+" "+quote_asset+
@@ -2832,7 +2918,7 @@ class Engine:
    self.record_completed_trade(self.last_trade)
    if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime()
    with self.lock:
-    self.position=None;self.save_position();self.last_trade_at=time.time();self.valuation_error=None
+    self.remove_tracked_position(p);self.last_trade_at=time.time();self.valuation_error=None
     self.exit_status={"target":target,"quote_asset":quote_asset,
      "quoted_quote":units(fresh_quote,self.decimals_for(quote_asset)),
      "slippage_adjusted_quote":units(min_out,self.decimals_for(quote_asset)),
@@ -2893,7 +2979,8 @@ class Engine:
     current=self.position
     if not current or current.get("amount_raw")!=original.get("amount_raw") or current.get("cost_raw")!=original.get("cost_raw"):
      raise RuntimeError("Saved position changed during reconciliation. Refresh before retrying.")
-    self.position=dict(current); self.position["amount_raw"]=str(actual); self.position["cost_raw"]=str(remaining_cost)
+    current["amount_raw"]=str(actual); current["cost_raw"]=str(remaining_cost)
+    self.position=current
     self.position["partial_disposal_reconciliation"]={
      "at":int(time.time()),"disposed_amount_raw":str(disposed),
      "allocated_disposed_cost_raw":str(disposed_cost),"remaining_amount_raw":str(actual),
@@ -3102,7 +3189,8 @@ class Engine:
     "marketScanActive":self.market_scan_active,"marketScanStartedAt":self.market_scan_started_at,
     "marketScanCompletedAt":self.market_scan_completed_at,"marketScanDurationMs":self.market_scan_duration_ms,
     "marketScanError":self.market_scan_error,"marketFeedDurationMs":self.market_feed_duration_ms,
-    "position":self.position,"lastTrade":self.last_trade,"lastError":self.last_error,
+    "position":self.position,"positions":self.open_positions(),"openPositionCount":len(self.open_positions()),
+    "maxOpenPositions":self.max_open_positions(),"lastTrade":self.last_trade,"lastError":self.last_error,
     "updatedAt":self.last_update,"events":self.events[:10],"agentVersion":AGENT_VERSION,
     "startedAt":self.started_at,"lastCycleAt":self.last_update,"rpcUrl":self.rpc_url,
     "exitStatus":self.exit_status,"pendingTxHash":self.pending_tx_hash,
@@ -3138,7 +3226,9 @@ class Engine:
     "regimePairHistorySamples":sum(len(v) for v in self.regime_pair_history.values()),
     "currentEntryPct":self.current_entry_pct(),"normalEntryPct":min(self.entry_pct,self.max_deployment_pct),
     "lowVolumeEntryPct":LOW_VOLUME_ENTRY_PCT,"lowVolumePollSeconds":LOW_VOLUME_POLL_SECONDS,
-    "normalPollSeconds":POLL_SECONDS,"lowVolumeRoundTrips":self.low_volume_round_trips,
+    "normalPollSeconds":POLL_SECONDS,"normalMarketScanIntervalSeconds":MARKET_SCAN_MIN_INTERVAL_SECONDS,
+    "positionExitRefreshSeconds":POSITION_EXIT_REFRESH_SECONDS,"adaptiveMarketCacheSeconds":ADAPTIVE_MARKET_CACHE_SECONDS,
+    "lowVolumeMaxOpenPositions":LOW_VOLUME_MAX_OPEN_POSITIONS,"lowVolumeRoundTrips":self.low_volume_round_trips,
     "lowVolumeTicket":(self.low_volume_round_trips%5)+1,"aggregateDeploymentCapPct":self.max_deployment_pct,
     "marketHistoryPools":len(self.history),"marketHistorySamples":sum(len(rows) for rows in self.history.values()),
     "marketHistorySavedAt":self.history_saved_at,"marketCandidatesCount":len(self.market_board),
