@@ -26,6 +26,9 @@ from hunterx_local_agent import (
     TP_STEP_BPS,
     STOP_LOSS_BPS,
     STOP_LOSS_ENABLED,
+    STOP_LOSS_MIN_BPS,
+    STOP_LOSS_MAX_BPS,
+    STOP_LOSS_STEP_BPS,
     TRAIL_GIVEBACK_BPS,
     TRAIL_LOCK_PROFIT_BPS,
     TRAIL_START_PROFIT_BPS,
@@ -129,7 +132,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(totals["WPLS"]["usdNetStatus"], "PARTIAL")
 
     def test_version_and_aggressive_defaults_are_explicit(self):
-        self.assertEqual(AGENT_VERSION, "2.5.0")
+        self.assertEqual(AGENT_VERSION, "2.5.1")
         self.assertEqual(PULSEX_V1_ROUTER, "0x98bf93ebf5c380C0e6Ae8e192A7e2AE08edAcc02")
         self.assertEqual(PULSEX_V1_FACTORY, "0x1715a3E4A142d8b698131108995174F37aEBA10D")
         self.assertEqual(PULSEX_V2_ROUTER, "0x165C3410fC91EF562C50559f7d2289fEbed552d9")
@@ -146,7 +149,37 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(TRAIL_GIVEBACK_BPS, 75)
         self.assertEqual(TRAIL_LOCK_PROFIT_BPS, 113)
         self.assertEqual(STOP_LOSS_BPS, 100)
-        self.assertTrue(STOP_LOSS_ENABLED)
+        self.assertFalse(STOP_LOSS_ENABLED)
+        self.assertEqual(STOP_LOSS_MIN_BPS, 100)
+        self.assertEqual(STOP_LOSS_MAX_BPS, 1000)
+        self.assertEqual(STOP_LOSS_STEP_BPS, 100)
+
+    def test_manual_stop_loss_settings_validate_persist_and_allow_armed_state(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.tx_outcome_uncertain = False
+        engine.pending_tx_hash = None
+        engine.stop_loss_enabled = False
+        engine.stop_loss_bps = 100
+        engine.armed = True
+        saved = []
+        engine.persist_settings = lambda: saved.append(
+            (engine.stop_loss_enabled, engine.stop_loss_bps)
+        )
+        engine.log = lambda *_args, **_kwargs: None
+
+        result = Engine.set_stop_loss_settings(engine, True, 500)
+        self.assertEqual(result, {"enabled": True, "thresholdBps": 500})
+        self.assertEqual(saved[-1], (True, 500))
+        Engine.set_stop_loss_settings(engine, False, 1000)
+        self.assertEqual(saved[-1], (False, 1000))
+
+        for invalid in (0, 99, 150, 1050, 1100, True):
+            with self.subTest(invalid=invalid):
+                with self.assertRaisesRegex(RuntimeError, "1% to 10%"):
+                    Engine.set_stop_loss_settings(engine, True, invalid)
+        with self.assertRaisesRegex(RuntimeError, "true or false"):
+            Engine.set_stop_loss_settings(engine, "true", 300)
 
     def test_time_taper_reaches_the_reduced_profit_floor_at_30m(self):
         self.assertEqual(taper_take_profit_for_hold(10225, None), (10225, "NO_HOLD_TIMER"))
@@ -281,6 +314,8 @@ class ProfitChasingControlsTests(unittest.TestCase):
             "cost_raw": "1000", "opened_at": time.time() - 60,
             "entry_gas_quote_raw": "0", "entry_tx": "0xstop",
         }
+        engine.stop_loss_enabled = True
+        engine.stop_loss_bps = 100
         engine.slippage_bps = 4
         engine.current_exit_gas_estimate = 0
         engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
@@ -304,6 +339,36 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(engine.exit_status["exit_reason"], "STOP_LOSS_1PCT_NET_OF_GAS")
         self.assertEqual(engine.exit_status["slippage_adjusted_quote_raw"], "989")
 
+    def test_stop_loss_disabled_by_default_does_not_trigger_even_below_one_percent(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.position = {
+            "target": "PNS", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "1000", "opened_at": time.time() - 60,
+            "entry_gas_quote_raw": "0", "entry_tx": "0xstop",
+        }
+        engine.stop_loss_enabled = False
+        engine.stop_loss_bps = 100
+        engine.slippage_bps = 4
+        engine.current_exit_gas_estimate = 0
+        engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
+        engine.exit_approval_gas_pls_raw = 0
+        engine.last_exit_log = time.time()
+        engine.save_position = lambda: None
+        engine.ensure_entry_gas_basis = lambda _position: 0
+        engine.approval_gas_estimate = lambda *_args: 0
+        engine.convert_pls_raw_to_quote = lambda *_args: 0
+        engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
+        engine.adaptive_exit_target = lambda _target: (TP_BPS, "test target")
+        engine.decimals_for = lambda _symbol: 0
+        engine.log = lambda *_args, **_kwargs: None
+
+        Engine.record_exit_check(engine, "PNS", 900, 1000)
+
+        self.assertFalse(engine.exit_status["stop_loss_enabled"])
+        self.assertFalse(engine.exit_status["stop_loss_triggered"])
+        self.assertFalse(engine.exit_status["eligible"])
+
     def test_stop_loss_will_not_trigger_without_measured_reverse_quote(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
@@ -312,6 +377,8 @@ class ProfitChasingControlsTests(unittest.TestCase):
             "cost_raw": "1000", "opened_at": time.time() - 60,
             "entry_gas_quote_raw": "0", "entry_tx": "0xstop",
         }
+        engine.stop_loss_enabled = True
+        engine.stop_loss_bps = 100
         engine.slippage_bps = 4
         engine.current_exit_gas_estimate = 0
         engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
@@ -422,6 +489,8 @@ class ProfitChasingControlsTests(unittest.TestCase):
                            "opened_at":int(time.time()),"entry_tx":"0xstop"}
         engine.cashout_requested = False
         engine.armed = False
+        engine.stop_loss_enabled = True
+        engine.stop_loss_bps = 100
         engine.busy_reason = "POSITION_EXIT_QUOTE"
         engine.position_valuation_active = True
         engine.position_valuation_last_started = time.time()
