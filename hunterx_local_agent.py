@@ -834,7 +834,7 @@ class Engine:
    except Exception:pass
    if migrated:
     self.persist_settings()
-    if tp_migrated:self.log("Saved take-profit target scaled 25% lower for HUNTER X 2.5.0; previous custom percentage was reduced proportionally.","warn")
+    if tp_migrated:self.log("Saved take-profit target scaled 25% lower for HUNTER X 2.5.1; previous custom percentage was reduced proportionally.","warn")
     if slip==9 and schema<4:self.log("Legacy slippage setting migrated to the requested 0.04%; saved settings upgraded safely.","warn")
   except Exception as exc:
    self.log("Saved settings could not be read; using default trade controls: "+str(exc)[:100],"warn")
@@ -3018,6 +3018,10 @@ class Engine:
     balance_mismatch=False
     if position_now and not same_position:
      position_balance_raw=None;position_shortfall_raw=0
+    if not position_now and self.valuation_error and (
+     "position exceeds wallet balance" in self.valuation_error or
+     self.valuation_error.startswith("Could not verify the tracked-token wallet balance")):
+     self.valuation_error=None
   # Never perform route quotes in the HTTP status request. A dedicated worker
   # owns the quote lock so Cash Out can always reach its API endpoint.
   if position_now and not balance_mismatch:
