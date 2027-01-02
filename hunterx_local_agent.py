@@ -2448,7 +2448,11 @@ class Engine:
   opened_at=position.get("opened_at") if position.get("target")==target else None
   try:hold_seconds=max(0,int(now-float(opened_at))) if opened_at is not None else None
   except (TypeError,ValueError,OverflowError):hold_seconds=None
-  cached=self.adaptive_market_cache
+  cache_root=self.adaptive_market_cache if isinstance(self.adaptive_market_cache,dict) else {}
+  cache_by_target=cache_root.get("by_target",{}) if isinstance(cache_root.get("by_target",{}),dict) else {}
+  cached=cache_by_target.get(target)
+  if not isinstance(cached,dict) and cache_root.get("target")==target:cached=cache_root
+  if not isinstance(cached,dict):cached={}
   position_regime=(position.get("entry_regime") if position.get("target")==target else None)
   active_regime=(position_regime or getattr(self,"market_regime",{}).get("mode","NORMAL"))
   policy=exit_timing_policy(active_regime)
@@ -2527,8 +2531,12 @@ class Engine:
    self.adaptive_target_reason=reason
    self.time_taper_status={"hold_seconds":hold_seconds,"base_target_bps":base_bps,
     "target_bps":active,"stage":time_stage,"max_hold_seconds":policy["hold_max_seconds"]}
-   self.adaptive_market_cache={"at":now,"target":target,"bps":active,
+   cache_record={"at":now,"target":target,"bps":active,
     "base_bps":base_bps,"reason":reason,"market_reason":market_reason}
+   cache_root=self.adaptive_market_cache if isinstance(self.adaptive_market_cache,dict) else {}
+   cache_by_target=dict(cache_root.get("by_target",{})) if isinstance(cache_root.get("by_target",{}),dict) else {}
+   cache_by_target[target]=cache_record
+   self.adaptive_market_cache={**cache_record,"by_target":cache_by_target}
   return active,reason
  def ensure_entry_gas_basis(self,position):
   saved=position.get("entry_gas_quote_raw")
