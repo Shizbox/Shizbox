@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/59746c596f03385eba1269f735201f6dc72763ed/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/59746c596f03385eba1269f735201f6dc72763ed/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/59746c596f03385eba1269f735201f6dc72763ed/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/59746c596f03385eba1269f735201f6dc72763ed/requirements_hunterx.txt"
 echo.
 echo ==========================================
 echo       HUNTER X 2.10.0 - ALIEN FLIGHT DECK · FIXED ONE-SCREEN COCKPIT
