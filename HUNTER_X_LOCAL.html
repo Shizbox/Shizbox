@@ -693,6 +693,9 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
 .asset-choice.asset-disabled{filter:saturate(.28);opacity:.61}
 .asset-choice.asset-disabled:before{content:"TRADE OFF";position:absolute;right:10px;bottom:9px;font-size:7px;letter-spacing:.16em;color:#ff9a9a;font-weight:950}
 @media(max-width:680px){.asset-trade-filter-head{align-items:flex-start;flex-direction:column}.asset-trade-filter-head span{text-align:left}.asset-trade-toggle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stop-loss-strip{margin:10px 0 7px;padding:9px 12px;border:1px solid rgba(255,165,90,.24);border-radius:9px;background:linear-gradient(90deg,rgba(74,37,29,.34),rgba(18,26,38,.76));color:#ffc18c;font:800 8px ui-monospace,Consolas,monospace;letter-spacing:.12em;text-align:center;box-shadow:inset 0 1px 0 #ffffff09}
+.stop-loss-strip.triggered{border-color:#ff657c;background:linear-gradient(90deg,rgba(113,25,47,.54),rgba(28,19,36,.86));color:#ff9eae;animation:nexusPulse 1.3s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.stop-loss-strip.triggered{animation:none}}
 </style>
 </head>
 <body>
@@ -864,13 +867,14 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
      <div class="live-metric"><label>TRACKED POSITION</label><strong id="livePositionQty">—</strong><small id="livePositionSymbol">Target inventory</small></div>
     </div>
     <div class="gain-rail"><i id="livePnlBar"></i></div>
-    <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +3.00%</span></div>
+    <div class="stop-loss-strip" id="stopLossStatus" role="status">STOP-LOSS GUARD · 1.00% NET LOSS LIMIT · INDEPENDENT OF AUTO</div>
+    <div class="console-meta"><span id="liveQuoteStamp">LIVE QUOTE · waiting</span><span id="liveTargetStamp">TAKE PROFIT · +2.25%</span></div>
     <div class="control-matrix">
      <div class="target-control">
-      <div class="target-copy"><label>TAKE-PROFIT TARGET · NET WPLS</label><small>+3.00% default · hold to 10m, taper to half by 15m, then to +0.50% by 30m · net of gas.</small></div>
+      <div class="target-copy"><label>TAKE-PROFIT TARGET · NET WPLS</label><small>+2.25% default · all profit thresholds reduced by 25% · taper to +0.38% by 30m · net of gas.</small></div>
       <div class="target-buttons">
        <button class="target-step" id="tpMinus" type="button" aria-label="Reduce take-profit target">−</button>
-       <strong class="target-value" id="takeProfitValue">+3.00%</strong>
+       <strong class="target-value" id="takeProfitValue">+2.25%</strong>
        <button class="target-step" id="tpPlus" type="button" aria-label="Increase take-profit target">+</button>
       </div>
      </div>
@@ -897,11 +901,11 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
      <div class="asset-trade-filter">
       <div class="asset-trade-filter-head"><strong>GLOBAL TRADE UNIVERSE</strong><span>MONITORING STAYS ON · TOGGLES CONTROL NEW ENTRIES ONLY</span></div>
       <div class="asset-trade-toggle-grid">
-       <button class="asset-trade-toggle is-on" id="assetTogglePCOCK" type="button" role="switch" aria-checked="true" onclick="toggleAssetEnabled('PCOCK')"><span>PCOCK</span><b data-state>ON</b></button>
-       <button class="asset-trade-toggle is-on" id="assetTogglePNS" type="button" role="switch" aria-checked="true" onclick="toggleAssetEnabled('PNS')"><span>PNS</span><b data-state>ON</b></button>
-       <button class="asset-trade-toggle is-on" id="assetToggleDEX" type="button" role="switch" aria-checked="true" onclick="toggleAssetEnabled('DEX')"><span>DEX</span><b data-state>ON</b></button>
-       <button class="asset-trade-toggle is-on" id="assetToggleLEND" type="button" role="switch" aria-checked="true" onclick="toggleAssetEnabled('LEND')"><span>LEND</span><b data-state>ON</b></button>
-       <button class="asset-trade-toggle is-on" id="assetToggleHEX" type="button" role="switch" aria-checked="true" onclick="toggleAssetEnabled('HEX')"><span>HEX</span><b data-state>ON</b></button>
+       <button class="asset-trade-toggle is-on" id="assetTogglePCOCK" type="button" role="switch" aria-checked="true"><span>PCOCK</span><b data-state>ON</b></button>
+       <button class="asset-trade-toggle is-on" id="assetTogglePNS" type="button" role="switch" aria-checked="true"><span>PNS</span><b data-state>ON</b></button>
+       <button class="asset-trade-toggle is-on" id="assetToggleDEX" type="button" role="switch" aria-checked="true"><span>DEX</span><b data-state>ON</b></button>
+       <button class="asset-trade-toggle is-on" id="assetToggleLEND" type="button" role="switch" aria-checked="true"><span>LEND</span><b data-state>ON</b></button>
+       <button class="asset-trade-toggle is-on" id="assetToggleHEX" type="button" role="switch" aria-checked="true"><span>HEX</span><b data-state>ON</b></button>
       </div>
       <div class="asset-trade-note">OFF removes that asset from automatic ranking and manual Force Buy. Existing positions remain fully managed for Cash Out and protective exits.</div>
      </div>
@@ -1100,8 +1104,8 @@ const LIBERTY_FACTORY="0x796fcbDC956b85797EFe21145Aa97599B7FB36a6";
 const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
-const DEFAULT_TAKE_PROFIT_BPS=10300,TP_STEP_BPS=50,TP_MIN_BPS=10050,TP_MAX_BPS=11500;
-const HUNTER_X_BUILD_VERSION="2.4.0";
+const DEFAULT_TAKE_PROFIT_BPS=10225,TP_STEP_BPS=1,TP_MIN_BPS=10038,TP_MAX_BPS=11125;
+const HUNTER_X_BUILD_VERSION="2.5.0";
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
 const $=id=>document.getElementById(id);
@@ -1113,6 +1117,7 @@ const state={
  history:{},verified:{},tokenMeta:{},balances:{},plsBalance:null,
  gasReserve:250000,activity:[],updatedAt:null,walletUsdPrices:{},plsUsdUpdatedAt:0,
  enabledAssets:{PCOCK:true,PNS:true,DEX:true,LEND:true,HEX:true},
+ stopLossEnabled:true,stopLossBps:100,
  tradeHistoryRecords:[],tradeHistoryTotalCount:0,tradeHistoryCountExact:true,tradeHistoryTrackingSince:null,tradeHistoryTotalsByQuote:{},
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
  routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
@@ -1795,13 +1800,23 @@ function renderTargetMarketCue(){
 }
 function renderAutoPanel(){
  const start=$("startAutoBtn"),stop=$("stopAutoBtn"),reg=state.marketRegime||{mode:"CALIBRATING",confidence:0,sampleCount:0,reason:"Waiting for rolling market data."};
+ const stopLossTag=$("stopLossStatus");
+ if(stopLossTag){
+  const x=state.exitStatus||{};
+  stopLossTag.textContent=state.position&&x.stop_loss_triggered
+   ?"STOP LOSS TRIGGERED · -1.00% NET · VERIFIED EXIT RECHECK"
+   :state.position
+    ?"STOP-LOSS GUARD ACTIVE · -1.00% NET-OF-GAS · "+(state.autoArmed?"AUTO PROFIT EXIT ON":"AUTO PROFIT EXIT OFF")
+    :"STOP-LOSS GUARD · -1.00% NET-OF-GAS LIMIT ON EVERY TRACKED POSITION";
+  stopLossTag.classList.toggle("triggered",!!(state.position&&x.stop_loss_triggered));
+ }
  const freshEntryRoute=Array.isArray(state.marketCandidates)&&state.marketCandidates.some(c=>{
   const qa=c.quoteAsset||QUOTE_ASSET_FOR_TARGET(c.target);
   return c&&c.autoEligible&&Number(c.quoteOut)>0&&Number(qa==="WPLS"?state.availableQuoteBalance:state.balances[qa])>0&&Date.now()-Number(state.marketScanAt||0)<=60000;
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.3.1 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.5.0 build. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",mode==="LOW_VOLUME"?"LOW VOLUME · 5× MICRO-CYCLE":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -1814,7 +1829,7 @@ function renderAutoPanel(){
  for(let i=1;i<=5;i++){const el=$("tranche"+(["One","Two","Three","Four","Five"][i-1]));if(el){el.classList.toggle("done",Number(state.lowVolumeRoundTrips||0)>=i);el.classList.toggle("active",mode==="LOW_VOLUME"&&ticket===i);}}
  const status=$("autoState");
  if(status){status.textContent=!backendVersionOk&&state.localMode?"BACKEND VERSION MISMATCH":state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
-  state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · READ-ONLY QUOTES · AUTO EXIT OFF":
+  state.autoArmed?"ARMED · "+mode:!state.localMode?"AGENT OFFLINE":state.position?"POSITION OPEN · 1% STOP-LOSS ACTIVE · AUTO PROFIT EXIT OFF":
   freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=!backendVersionOk&&state.localMode||state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
  if(start)start.disabled=!backendVersionOk||state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.routerVerified.ok||!state.plsBalance||state.plsBalance<state.gasReserve||(!state.position&&!freshEntryRoute);
  if(stop)stop.disabled=!state.autoArmed;
@@ -1846,12 +1861,13 @@ function renderAutoPanel(){
   const profit=x?num(x.estimated_profit_quote):null,required=x?num(x.required_quote):null,pct=x?num(x.estimated_net_pct):null;
   if(market)setText("positionMarket",p.target+" / "+quoteAsset+" · "+(p.route&&Array.isArray(p.route.tokens)?p.route.tokens.join(" → "):quoteAsset+" route"));
   if(sub){const held=x&&x.hold_seconds!==null&&x.hold_seconds!==undefined?Number(x.hold_seconds):(p.openedAt?Math.max(0,Math.floor((Date.now()-p.openedAt)/1000)):null);setText("positionSub","Tracked lot · "+(held===null?"hold time unknown":"held "+formatDuration(held)+" / "+formatDuration(state.maxHoldSeconds))+" · target "+targetPctText(activeTarget)+" "+(x&&x.time_taper_stage?String(x.time_taper_stage).replace(/_/g," "):"market base")+" · quote "+quoteAsset+" · signer "+(state.agentVersion||"connecting"));}
-  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":!state.autoArmed?"READ-ONLY QUOTE · AUTO EXIT OFF":x?(x.eligible?"EXIT READY":x.gas_conversion_ready===false?"GAS CONVERSION LOCK":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":state.autoArmed&&x&&x.eligible?"":!x?" warn":"");}
+  if(signal){signal.textContent=state.positionBalanceMismatch?"BALANCE MISMATCH":x&&x.stop_loss_triggered?"STOP LOSS TRIGGERED":!state.autoArmed?"1% STOP-LOSS ONLY · AUTO PROFIT EXIT OFF":x?(x.eligible?"EXIT READY":x.gas_conversion_ready===false?"GAS CONVERSION LOCK":"LIVE QUOTE"):"VALUATION PENDING";signal.className="console-state"+(state.positionBalanceMismatch?" bad":x&&x.stop_loss_triggered?" bad":state.autoArmed&&x&&x.eligible?"":!x?" warn":"");}
   const operativeBps=x?Number(x.operative_target_bps??(x.recovery_mode?10050:x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?10000:activeTarget)):activeTarget;
   const operativeMode=x?(x.operative_exit_mode||(x.recovery_mode?"RECOVERY":x.exit_reason==="MAX_HOLD_30M_BREAKEVEN_AFTER_GAS"?"BREAKEVEN":"ADAPTIVE")):"ADAPTIVE";
   const taperStage=x&&x.time_taper_stage?String(x.time_taper_stage).replace(/_/g," "):"MARKET BASE";
   const taperBase=x&&x.time_taper_base_bps?Number(x.time_taper_base_bps):activeTarget;
   if(x&&x.exit_reason)setText("liveTargetStamp",operativeMode+" FLOOR · "+targetPctText(operativeBps)+" NET · "+taperStage+" "+targetPctText(taperBase)+" → "+targetPctText(activeTarget));
+  if(x&&x.stop_loss_triggered)setText("liveTargetStamp","STOP LOSS TRIGGERED · -1.00% NET OF GAS");
   if(pnlEl){pnlEl.textContent=profit===null?"— "+quoteAsset:(profit>0?"+":"")+fmtQty(profit,4)+" "+quoteAsset;pnlEl.className="pnl-number "+(profit===null?"":profit>=0?"up":"down");}
   if(pnlPct)pnlPct.textContent=pct===null?"Gas quote pending":(pct>0?"+":"")+pct.toFixed(3)+"% net estimate · entry + exit PLS gas included";
   if(exitEl)exitEl.textContent=netValue===null?"—":fmtQty(netValue,4);
@@ -1862,15 +1878,17 @@ function renderAutoPanel(){
   lines.push("OPEN POSITION · "+p.target+" / "+quoteAsset);
   lines.push("Tracked quantity: "+fmtQty(qty,4)+" "+p.target+" · actual entry cost: "+fmtQty(cost,4)+" "+quoteAsset);
   lines.push("Exit floor: "+(x&&required!==null?fmtQty(required,4)+" "+quoteAsset:targetPctText(operativeBps))+" · operative "+operativeMode+" "+targetPctText(operativeBps)+" net of gas · adaptive market signal "+targetPctText(activeTarget)+".");
+  lines.push("STOP-LOSS GUARD: -1.00% net after entry + estimated exit gas; runs independently of AUTO. Trigger requires a fresh executable reverse route and measured output.");
   if(state.positionBalanceMismatch)lines.push("BALANCE MISMATCH · wallet is short by "+state.positionShortfall+" "+p.target+"; cash-out and re-arming are blocked.");
   if(x)lines.push("Latest estimate: "+(netValue===null?"net quote unavailable":fmtQty(netValue,4)+" "+quoteAsset)+" · estimated net P/L "+(profit===null?"unavailable":fmtQty(profit,4)+" "+quoteAsset)+" ("+(pct===null?"n/a":pct.toFixed(3)+"%")+")");
   else lines.push("LIVE QUOTE: no successful full reverse-route Quoter valuation reported yet.");
   if(x)lines.push("Gas: entry "+String(x.entry_gas_quote||"unavailable")+" "+quoteAsset+" · exit estimate "+String(x.estimated_exit_gas_quote||"unavailable")+" "+quoteAsset+" · PLS gas reserve untouched.");
-  if(x&&x.peak_net_return_bps!==undefined&&x.peak_net_return_bps!==null)lines.push("Profit trail: net peak +"+(Number(x.peak_net_return_bps)/100).toFixed(2)+"% · 1.00% giveback trigger after +3.00% peak · "+(x.trailing_profit_triggered?"TRIGGERED":"watching")+" · +1.50% net lock floor.");
+  if(x&&x.peak_net_return_bps!==undefined&&x.peak_net_return_bps!==null)lines.push("Profit trail: net peak +"+(Number(x.peak_net_return_bps)/100).toFixed(2)+"% · 1.00% giveback trigger after +2.25% peak · "+(x.trailing_profit_triggered?"TRIGGERED":"watching")+" · +1.13% net lock floor.");
   if(x&&x.adaptive_target_reason)lines.push("Adaptive target rationale: "+x.adaptive_target_reason);
   if(x&&x.route_name)lines.push("Best reverse route: "+x.route_name+" · proceeds return to "+quoteAsset+".");
   if(state.valuationError)lines.push("VALUATION WARNING: "+state.valuationError);
-  if(x&&x.eligible)lines.push("TAKE-PROFIT CONDITION MET · local agent will re-quote before signing.");
+  if(x&&x.stop_loss_triggered)lines.push("STOP-LOSS CONDITION MET · local signer is rechecking the reverse route before signing.");
+  else if(x&&x.eligible)lines.push("TAKE-PROFIT CONDITION MET · local agent will re-quote before signing.");
   if(p.owner.toLowerCase()!==String(state.address||"").toLowerCase())lines.push("WALLET MISMATCH · automation paused");
  }else{
   if(market)setText("positionMarket","NO ACTIVE POSITION");
@@ -2415,6 +2433,7 @@ function applyAgentStatus(data){
  }
  state.takeProfitBps=Number(data.takeProfitBps??DEFAULT_TAKE_PROFIT_BPS);state.activeTakeProfitBps=Number(data.activeTakeProfitBps??state.takeProfitBps);state.adaptiveTargetReason=data.adaptiveTargetReason||"Waiting for live route metrics.";state.marketCandidates=Array.isArray(data.marketCandidates)?data.marketCandidates:[];state.marketScanAt=Number(data.marketScanAt||0)*1000;state.valuationError=data.valuationError||null;
  state.exitStatus=data.exitStatus||null;state.lastCycleAt=Number(data.lastCycleAt||0);
+ state.stopLossEnabled=data.stopLossEnabled!==false;state.stopLossBps=Number(data.stopLossBps||100);
  state.pendingTxHash=data.pendingTxHash||null;state.agentStartedAt=Number(data.startedAt||0)*1000;
  setText("walletError",data.lastError||"");
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
@@ -2730,7 +2749,7 @@ function renderAutomationPlan(){
   lines.push("OPERATIVE EXIT RULE: "+operativeMode+" · "+targetPctText(operative)+" net of gas · "+(x&&x.exit_reason||"waiting for a fresh reverse quote")+".");
   lines.push("Gas accounting: entry PLS gas is recorded from receipts and converted into "+qa+"; estimated exit gas is included in the exit threshold. Quote conversion unavailable means no automatic profit exit.");
   if(x&&x.route_name)lines.push("Verified reverse route: "+x.route_name+" · proceeds return to "+qa+".");
-  lines.push("Time taper: market-adjusted base through 10m; linear taper to 50% of base at 15m; linear taper to +0.50% net floor by 30m. At 30m, profitable positions may exit at breakeven and underwater positions enter recovery; never force-sell at a loss.");
+  lines.push("Time taper: reduced market-adjusted base through 10m; linear taper to 50% of base at 15m; linear taper to +0.38% net floor by 30m. The -1.00% net stop-loss runs independently of AUTO and requires a measured executable reverse route.");
   if(!state.autoArmed)lines.push("AUTOPILOT OFF: this position is receiving read-only quotes only. No automatic sale or new entry can occur until the user arms the signer; manual Cash Out remains available.");
  }else if(winner){
   const m=winner.m,qa=m.quoteAsset||QUOTE_ASSET_FOR_TARGET(m.target);
@@ -2739,13 +2758,13 @@ function renderAutomationPlan(){
   lines.push("5m volume "+fmtMoney(m.volume5m,2)+" · 1m "+fmtPct(m.r1)+" · 5m "+fmtPct(m.r5)+" · score "+winner.score.toFixed(3)+".");
   lines.push("Current market regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" observations.");
   lines.push("Indicative ticket: "+fmtQty(available*pct/100,4)+" "+qa+" ("+pct+"% of that quote inventory). One position at a time; combined deployment can never exceed the saved 90% aggregate cap.");
-  lines.push(mode==="LOW_VOLUME"?"Low-volume cycle: sequential 18% tickets, smaller +0.50% to +1.00% exit targets only after gas conversion and reverse-route checks. Five completed cycles are a cadence objective, not a guarantee.":"Normal flow uses the configured entry size and adaptive normal-market profit target.");
+  lines.push(mode==="LOW_VOLUME"?"Low-volume cycle: sequential 18% tickets, smaller +0.75% to +1.13% exit targets only after gas conversion and reverse-route checks. Five completed cycles are a cadence objective, not a guarantee.":"Normal flow uses the configured entry size and adaptive normal-market profit target.");
  }else{
   lines.push("No entry yet: waiting for a fresh, auto-eligible, canonical Liberty V3 route with adequate liquidity, live activity, positive buy flow, and quote-denominated gas estimates.");
   lines.push("Regime: "+mode+" · "+Number(reg.confidence||0).toFixed(0)+"% confidence · "+Number(reg.sampleCount||0)+" rolling samples.");
   lines.push("Tradeable lanes: PCOCK, PNS, DEX, LEND and HEX all use WPLS. Native PLS above the 250,000 reserve is wrapped only for the exact required ticket; exit proceeds return to WPLS.");
  }
- lines.push("Exit schedule: +3.00% configured default · 10m base / 15m half-target / 30m +0.50% floor · all thresholds net of estimated gas and slippage.");
+ lines.push("Exit schedule: +2.25% configured default · 10m base / 15m half-target / 30m +0.38% floor · stop-loss -1.00% net of gas · estimated gas and slippage included.");
  lines.push("Execution safety: 250,000 PLS reserve protected · slippage "+slippagePctText(state.slippageBps)+" · full route Quoter before approval and a fresh quote before signing.");
  lines.push("The 90% cap is aggregate, not per lane. Low-volume trades are sequential, never five simultaneous deployments. More activity does not guarantee profit; no trade is the correct response when net edge or route safety is unverified.");
  setText("strategyPreview",lines.join("\n"));
@@ -2883,7 +2902,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.4.0 ===",
+  "=== HUNTER X CHAT REPORT v2.5.0 ===",
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
    " | ROUTER="+(s.routerVerified===true||(s.routerVerified&&s.routerVerified.ok)?"VERIFIED":"NOT VERIFIED")+
@@ -2910,13 +2929,14 @@ function buildChatReport(s,profile,browserMarkets){
   "PROFILE entry="+num(profile.entryPct,0)+"% max="+num(profile.maxExposurePct,0)+
    "% minLiq="+dollars(profile.minLiquidity)+" turnover5m="+num(profile.minTurnoverPct,3)+
    "% score="+num(profile.minScore,0)+" slippage="+num(s.slippageBps,0)+"bps",
-  "POSITION_MANAGEMENT="+(p?(s.autoArmed?"AUTO_EXIT_ACTIVE":"READ_ONLY_VALUATION · AUTO_EXIT_OFF"):"NO_OPEN_POSITION"),
+  "POSITION_MANAGEMENT="+(p?(s.autoArmed?"AUTO_EXIT_ACTIVE + STOP_LOSS_GUARD":"STOP_LOSS_GUARD_ACTIVE · AUTO_PROFIT_EXIT_OFF"):"NO_OPEN_POSITION"),
   "EXIT ceiling="+percentBps(s.takeProfitBps)+" active="+percentBps(s.activeTakeProfitBps)+
    " operative="+(x.target&&!x.manual?percentBps(operativeTargetBps):"n/a")+" mode="+clean(operativeExitMode,14)+
    " maxHold="+num(s.maxHoldSeconds,0)+"s timerStage="+clean(x.time_taper_stage,24)+
    " timerTarget="+percentBps(x.time_taper_target_bps??x.active_take_profit_bps)+
    " holdSec="+clean(x.hold_seconds,10)+" reason="+clean(s.adaptiveTargetReason,130),
-  "EXIT_SCHEDULE base=+3.00% through 10m | 10-15m linear taper to 50% | 15-30m linear taper to +0.50% net floor | 30m breakeven/recovery, no forced loss sale",
+  "STOP_LOSS enabled="+(s.stopLossEnabled!==false)+" threshold=-"+num((s.stopLossBps??100)/100,2)+"% net-of-gas AUTO-independent="+!!s.stopLossEnabled+" triggered="+!!x.stop_loss_triggered+" guard="+!!s.stopLossGuardActive,
+  "EXIT_SCHEDULE base=+2.25% through 10m | 10-15m linear taper to half | 15-30m linear taper to +0.38% net floor | 30m breakeven/recovery | hard trigger at -1.00% net",
   "REGIME mode="+clean(s.marketRegime&&s.marketRegime.mode,20)+" confidence="+num(s.marketRegime&&s.marketRegime.confidence,1)+
    "% samples="+clean(s.marketRegime&&s.marketRegime.sampleCount,8)+" entryPct="+num(s.currentEntryPct,0)+
    "% lowVolumeTickets="+clean(s.lowVolumeRoundTrips,8)+" nextTicket="+clean(s.lowVolumeTicket,4)+
@@ -3150,6 +3170,10 @@ $("selectPns").addEventListener("click",()=>selectBuyTarget("PNS"));
 $("selectDex").addEventListener("click",()=>selectBuyTarget("DEX"));
 $("selectLend").addEventListener("click",()=>selectBuyTarget("LEND"));
 $("selectHex").addEventListener("click",()=>selectBuyTarget("HEX"));
+TRADE_TARGETS.forEach(target=>{
+ const assetToggle=$("assetToggle"+target);
+ if(assetToggle)assetToggle.addEventListener("click",()=>toggleAssetEnabled(target));
+});
 $("reconcilePartialSaleBtn").addEventListener("click",reconcilePartialSale);
 $("forceBuyBtn").addEventListener("click",forceBuySelected);
 ["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
