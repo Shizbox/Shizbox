@@ -1,30 +1,30 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/9c5df3a683000053b69308c09314abe8611f7271/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/2ec2b9d811a6b454754805a7d79a6a0e0b7429b0/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 2.9.0 - STARSHIP FLIGHT DECK · ONE 3D FLIGHT CONSOLE
+echo       HUNTER X 2.10.0 - ALIEN FLIGHT DECK · FIXED ONE-SCREEN COCKPIT
 echo ==========================================
 echo.
-echo This installs the HUNTER X 2.9.0 local trading process.
-echo STARSHIP cockpit: one floating 3D black-metal and transparent-glass flight deck. The live tactical projection, 25-minute five-asset signal matrix, animated neon-liquid vials, portfolio, wallet, route intelligence and controls are integrated into one instrument. No stacked dashboard cards or hidden Advanced drawer.
+echo This installs the HUNTER X 2.10.0 local trading process.
+echo ALIEN FLIGHT DECK: one fixed, full-screen black-metal cockpit with reflective chrome, smoked glass and no mouse-driven tilt or floating panel. Five standing 3D liquid vials animate from live pool depth, five-minute volume and buy pressure. Market intelligence, portfolio, wallet, routes and all execution controls stay visible together without desktop scrolling.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
 echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges native-PLS routes across PulseX, 9mm and other supported DEX liquidity.
 echo PulseX v1 and v2 exits are challenged separately with generation-specific Router02/Factory/pair checks, exact allowance and read-only fee-on-transfer output simulation before signing. V1 is legacy; it is only used if the on-chain route and simulation pass.
 echo Native PLS above the 250,000 PLS reserve can fund exact native Umbra swaps; direct Liberty routes wrap only the WPLS shortfall. Reserve protection stays active.
 echo RPC failover: PublicNode, LibertySwap RPC, PulseChain official RPC.
 echo Umbra execution requires full ExecuteSim, exact router/value/minOut validation, and a local eth_call before the signer broadcasts. Non-simulated routes are rejected. Umbra is not externally audited.
-echo Route competition compares net round-trip output after fees, gas, approvals and slippage; a more complex route must improve by at least $0.05 USD. Auto regime adapts to six-hour market history. LOW_VOLUME uses 30% of remaining spendable inventory per ticket, a 3-second poll and up to 3 tracked assets. NORMAL uses a 5-second poll, 5-second minimum market scan, 3-second position valuation refresh and one tracked position. LOW_VOLUME exits use 2m/3m/6m timing; NORMAL exits retain 10m/15m/30m timing. All lots keep independent net-of-gas exit thresholds. The 90% aggregate exposure cap, 250,000 PLS reserve, 4-bps slippage and route-safety checks remain. No forced loss sale.
+echo Route competition compares net round-trip output after fees, gas, approvals and slippage; a more complex route must improve by at least $0.05 USD. During CALIBRATING, a conservative 30% startup allocation is available while the regime baseline forms; NORMAL still permits only one open position and AUTO remains OFF until explicitly armed. The 1-hour dip-absorption signal requires at least a 4% hourly decline, 5-minute stabilization (no worse than -0.20%), at least 55% buy pressure, 2 buys and 3 transactions; full liquidity, turnover, route, net-cost, slippage and reserve checks still apply. Auto regime adapts to six-hour market history. LOW_VOLUME uses 30% of remaining spendable inventory per ticket, a 3-second poll and up to 3 tracked assets. NORMAL uses a 5-second poll, 5-second minimum market scan, 3-second position valuation refresh and one tracked position. LOW_VOLUME exits use 2m/3m/6m timing; NORMAL exits retain 10m/15m/30m timing. All lots keep independent net-of-gas exit thresholds. The 90% aggregate exposure cap, 250,000 PLS reserve, 4-bps slippage and route-safety checks remain. No forced loss sale.
 echo Each asset has a persistent global ON/OFF switch; OFF blocks automatic and manual new buys but keeps monitoring and position exits active. Schema-8 first migration enables all five assets (PCOCK, PNS, DEX, LEND and HEX); your subsequent ON/OFF choices are saved normally.
 echo Optional stop-loss is OFF by default. Manually arm it in the cockpit and choose a 1%-10% net-of-gas threshold; when armed it operates independently of AUTO. PulseX tax routes use exact approvals and receiver-output simulation.
 echo A manually armed stop is a trigger, not a guaranteed maximum realized loss; stale/unverified routes are not force-sold.
 echo No token is preselected; autopilot ranks only enabled targets. LOW_VOLUME supports up to three distinct open assets; NORMAL supports one. Every lot keeps independent cost, route, gas, recovery, timing, adaptive market cache and exit accounting; the local signer serializes transactions. One lot route failure does not starve others, but any unresolved exit error blocks new entries until a clean check. Cash Out sells only the currently active lot. The 90% exposure ceiling remains aggregate.
 echo Existing target-token balances do not block new tracked entries.
-echo Evidence-rich HUNTER X 2.9.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
+echo Evidence-rich HUNTER X 2.10.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it targets the active tracked lot only and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification. Other tracked lots remain saved and managed.
 echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
