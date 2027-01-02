@@ -221,5 +221,37 @@ class PersistenceAndTradeAuditTests(unittest.TestCase):
             "STANDARD_TAKE_PROFIT_NET_OF_ESTIMATED_GAS", 10150, False), 10150)
 
 
+class StartupAndDipSignalTests(unittest.TestCase):
+    def test_hourly_dip_signal_matches_flattening_screenshot_pattern(self):
+        sample = {
+            "r1h": -9.16,
+            "r5": -0.04,
+            "pressure": 0.58,
+            "buys": 4,
+            "txns": 7,
+        }
+        self.assertTrue(agent_module.dip_recovery_signal(sample))
+
+    def test_hourly_dip_signal_rejects_a_continuing_selloff(self):
+        sample = {
+            "r1h": -9.16,
+            "r5": -1.25,
+            "pressure": 0.58,
+            "buys": 4,
+            "txns": 7,
+        }
+        self.assertFalse(agent_module.dip_recovery_signal(sample))
+
+    def test_hourly_dip_signal_requires_real_buy_flow(self):
+        sample = {
+            "r1h": -9.16,
+            "r5": -0.04,
+            "pressure": 0.54,
+            "buys": 4,
+            "txns": 7,
+        }
+        self.assertFalse(agent_module.dip_recovery_signal(sample))
+
+
 if __name__ == "__main__":
     unittest.main()
