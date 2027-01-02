@@ -1,6 +1,13 @@
-# HUNTER X 2.11.0 — Persistent Force Start · 90% Autopilot
+# HUNTER X 2.12.0 — Alien Flight Deck · NORMAL 90% Override
 
-**Status: 2.11.0 candidate on draft PR #8.** Runtime files are pinned to `76fbcd18a1333937ba64a5c7f012b6b12a76e21c`; signer and dashboard are both version 2.11.0. PR #8 remains open and unmerged.
+**Status: 2.12.0 candidate on draft PR #8.** Signer and dashboard are version 2.12.0. The Windows launcher is pinned to the release commit. PR #8 remains the review path.
+
+## 2.12.0 release fixes
+
+- Force Start activates a NORMAL override: up to 90% of spendable quote, one tracked position and the normal 5-second cycle even when the learner reports LOW_VOLUME.
+- Force Start safely upgrades an already-armed adaptive loop without creating a second worker.
+- The signer preserves the last arm stage, attempt, success and exact rejection reason; the copied report includes these diagnostics.
+- The dashboard applies the fresh `/arm` response after any older in-flight status poll, preventing stale AUTO=OFF from masking a successful arm.
 
 ## One-screen Alien Flight Deck
 
@@ -16,8 +23,8 @@ The previous 30% startup probe is removed. The main control is now **FORCE START
 
 - Clicking it starts autopilot immediately after the local signer verifies chain 369, a supported router and the protected 250,000 PLS gas reserve. It also revalidates any already-saved position.
 - It does **not** wait for a market candidate during preflight. If no eligible market exists yet, the armed loop keeps scanning and retries on its normal cadence.
-- While Force Start is armed, every qualified entry uses the configured **90% of currently available quote inventory**, irrespective of CALIBRATING / NORMAL / LOW_VOLUME classification.
-- Force Start deliberately tracks **one full-size position at a time**. After an exit is confirmed, the loop continues searching and can enter the next qualified trade at 90%. The force allocation remains active until Stop or a safety halt; it is not a one-time startup buy.
+- Force Start fixes the execution profile to **NORMAL**: each eligible entry uses up to **90% of spendable quote**, one tracked position at a time, with the normal five-second cycle while the learner continues to report its actual LOW_VOLUME/NORMAL classification separately.
+- Force Start deliberately tracks **one full-size position at a time**. After an exit is confirmed, it continues searching for the next qualified trade at 90%. Pressing it while adaptive autopilot is already armed upgrades the same loop without creating another worker.
 - The 90% deployment ceiling, 250,000 PLS gas reserve, 0.04% slippage, buy-flow / liquidity / turnover requirements, verified route competition, round-trip gas/net-cost simulation, exact approvals, output simulation and receipt/balance-delta confirmation remain active.
 - Force Start bypasses only the pre-start requirement for an already-visible candidate. It does not bypass transaction reconciliation, unsafe routes, wallet/chain checks or execution gates. AUTO remains OFF until the user presses Force Start.
 

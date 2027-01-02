@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080b0d">
-<title>HUNTER X 2.9.0 · OBSIDIAN LIQUID CORE</title>
+<title>HUNTER X 2.12.0 · ALIEN FLIGHT DECK</title>
 <style>
 :root{color-scheme:dark;--bg:#080b0d;--panel:#101619;--panel2:#0c1114;--line:#202b30;--muted:#829198;--text:#eef4f2;--lime:#c8f477;--teal:#6de0c5;--amber:#f2c66c;--red:#ff7d82;--green:#8be1a5;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3028 0,transparent 36%),var(--bg);color:var(--text);min-height:100vh}
@@ -1283,14 +1283,96 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
  .slippage-control .target-copy label{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  .slippage-slider-wrap input{flex:1 1 auto}
 }
+
+html,body{height:100%!important;min-height:100%!important;overflow:hidden!important}body{background:#03080b!important}#ambientCanvas,#legacyDashboard{display:none!important}
+#alienCockpit{position:fixed;inset:0;z-index:99999;overflow:hidden;color:#e3f8ef;background:radial-gradient(ellipse at 50% 42%,#173d40,#06141a 52%,#020609);font-family:Inter,system-ui,sans-serif;isolation:isolate}
+#alienCockpit *{box-sizing:border-box}#alienCockpit button,#alienCockpit input,#alienCockpit select{font:inherit}
+.alien-hull{width:100%;height:100%;padding:clamp(7px,.9vw,16px);display:grid;grid-template-rows:50px minmax(0,1fr) 48px;gap:7px;background:linear-gradient(145deg,#1b2b2f,#081217 28%,#112126 70%,#040a0e);border:1px solid #9bb8ab44;box-shadow:inset 0 0 0 1px #ffffff0a,inset 0 0 100px #000c,0 30px 80px #000;transform:perspective(1700px) rotateX(.25deg);transform-style:preserve-3d;position:relative}
+.alien-hull:before{content:"";position:absolute;inset:5px;border:1px solid #75b2a02c;pointer-events:none;box-shadow:inset 0 0 28px #5ee4dc0c,0 0 35px #53d8d016}.alien-hull:after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.13;background:repeating-linear-gradient(0deg,transparent 0 3px,#d1ffff09 4px,transparent 5px 8px)}
+.alien-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 12px;border-bottom:1px solid #5a89874d;background:linear-gradient(90deg,#172e31,#0a181d 40%,#13282d);box-shadow:0 7px 20px #0009;position:relative;z-index:5;min-width:0}
+.alien-logo{display:flex;align-items:center;gap:10px;min-width:190px}.alien-logo>b{width:36px;height:32px;display:grid;place-items:center;color:#061013;font-weight:1000;background:linear-gradient(145deg,#fff0bc,#b17b50 40%,#79eedf 72%);clip-path:polygon(18% 0,82% 0,100% 50%,82% 100%,18% 100%,0 50%)}
+.alien-logo strong{display:block;font-size:13px;letter-spacing:.23em}.alien-logo small{display:block;font-size:7px;letter-spacing:.17em;color:#8db7ad;margin-top:3px}
+.alien-live{display:flex;align-items:center;gap:8px;white-space:nowrap;font-size:8px;letter-spacing:.14em;color:#d8eee4}.alien-live i{width:8px;height:8px;border-radius:50%;background:#e7b86e;box-shadow:0 0 11px currentColor}.alien-live i.live{background:#8dffc0;color:#8dffc0}.alien-live i.bad{background:#ff667b;color:#ff667b}.alien-live em{font-style:normal;color:#e4bf81;border-left:1px solid #46666b;padding-left:9px}
+.alien-wallet{font-size:7px;letter-spacing:.12em;color:#7fa29a;white-space:nowrap}.alien-wallet b{color:#e0f8eb;font-size:9px}
+.alien-main{display:grid;grid-template-columns:minmax(175px,18%) minmax(0,1fr) minmax(260px,23%);gap:8px;min-height:0;position:relative;z-index:2}
+.alien-side,.alien-core{position:relative;min-width:0;min-height:0;overflow:hidden;background:linear-gradient(145deg,#14282beF,#091519f5 60%,#102126eF);border:1px solid #5a8b804c;box-shadow:inset 0 1px #cbfff10d,inset 0 -15px 32px #0008,0 8px 22px #0009}
+.alien-side{padding:clamp(8px,.85vw,14px);display:flex;flex-direction:column;gap:7px}.alien-side h3{font-size:8px;font-weight:900;letter-spacing:.18em;color:#d2f0e7;margin:0;min-height:14px}.alien-side h3:before{content:"";display:inline-block;width:6px;height:6px;margin-right:7px;background:#72f4e4;box-shadow:0 0 9px #72f4e4;transform:rotate(45deg)}
+.alien-side label{color:#77989b;font-size:7px;letter-spacing:.15em;font-weight:700}.alien-total{display:block;font-size:clamp(20px,1.9vw,30px);line-height:1.1;color:#e1fff5;letter-spacing:-.06em;text-shadow:0 0 18px #73f5db4a}.alien-left>small{font-size:7px;color:#8ab8ae;letter-spacing:.12em}
+.alien-line{display:flex;justify-content:space-between;align-items:baseline;gap:5px;color:#75979a;font-size:7px}.alien-line b{font-size:9px;color:#d4f0e8;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.alien-reserve{margin:3px 0}.alien-reserve>span{display:flex;justify-content:space-between;color:#78979a;font-size:7px;letter-spacing:.1em}.alien-reserve b{color:#e7c48b}.alien-reserve>i{display:block;height:5px;margin-top:5px;background:#1a3035;border:1px solid #4b6b6a66;transform:skewX(-18deg);overflow:hidden}.alien-reserve>i b{display:block;height:100%;width:0;background:linear-gradient(90deg,#bd8055,#f2ca89);box-shadow:0 0 10px #f1c37b}
+.alien-side hr{height:1px;min-height:1px;width:100%;border:0;margin:2px 0;background:linear-gradient(90deg,transparent,#6893927d 18%,#345a5e 50%,transparent)}
+.alien-regime{font-size:14px;color:#f2c783;letter-spacing:.08em;text-shadow:0 0 14px #d29d5a5a}.alien-side p{font-size:7px;color:#75989b;line-height:1.35;margin:0}
+.alien-core{display:grid;grid-template-rows:minmax(165px,1fr) auto auto;gap:3px;padding:0 9px 7px;background:radial-gradient(ellipse at 50% 34%,#1b494c77,transparent 56%),linear-gradient(180deg,#0d1c20e8,#081216f5)}
+.alien-reactor{position:relative;min-height:0;overflow:hidden;isolation:isolate}.alien-reactor canvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}.alien-orb-fallback{position:absolute;z-index:1;left:50%;top:43%;width:clamp(130px,15vw,210px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 28%,#d6fff3 0 2%,#4be8db 6%,#124e57 27%,#071b25 55%,#02080c 75%);box-shadow:inset -20px -24px 40px #000d,inset 10px 12px 25px #c5fff52b,0 0 30px #5af9e540,0 0 100px #37b9d244}
+.alien-orb-fallback:before,.alien-orb-fallback:after{content:"";position:absolute;inset:-18%;border:1px solid #83f6e78a;border-radius:50%;transform:rotateX(68deg) rotateZ(-24deg);box-shadow:0 0 18px #45d7d44a}.alien-orb-fallback:after{inset:-28%;transform:rotateX(70deg) rotateZ(56deg);border-color:#d59e6a8a}
+.alien-market-label{position:absolute;z-index:4;top:24%;display:flex;flex-direction:column;gap:4px;max-width:23%;text-shadow:0 2px 8px #000}.alien-market-label.l{left:2%}.alien-market-label.r{right:2%;align-items:flex-end;text-align:right}.alien-market-label small{font-size:7px;letter-spacing:.16em;color:#83aaa9}.alien-market-label b{font-size:clamp(12px,1.15vw,18px);color:#dcfff2;letter-spacing:.07em}.alien-market-label span{font-size:7px;color:#81a6a2}
+.alien-profit{position:absolute;z-index:5;left:50%;top:53%;transform:translate(-50%,-50%);width:min(52%,330px);text-align:center;pointer-events:none}.alien-profit small{font-size:7px;letter-spacing:.2em;color:#a0c9bf;text-shadow:0 1px 8px #000}.alien-profit strong{display:block;font-size:clamp(20px,2.65vw,42px);color:#e2fff3;line-height:1.05;letter-spacing:-.05em;text-shadow:0 0 18px #71ffe16b,0 2px 8px #000}.alien-profit span{display:block;font-size:8px;color:#8cbbb3;margin-top:5px}
+.alien-candles{position:absolute;z-index:5;bottom:6px;left:50%;transform:translateX(-50%);display:flex;gap:clamp(9px,1.8vw,26px);padding:5px 16px;white-space:nowrap;background:linear-gradient(90deg,transparent,#071519bf 15%,#071519bf 85%,transparent);font-size:8px;color:#6f9999;letter-spacing:.13em}.alien-candles b{color:#d8fff0;margin-left:3px}
+.alien-vials-head{display:flex;align-items:center;gap:10px;padding:6px 3px 4px;border-top:1px solid #41696a55;color:#cce8df;font-size:8px;letter-spacing:.17em}.alien-vials-head small{margin-left:auto;font-size:6px;letter-spacing:.07em;color:#739a98}.alien-vials-head em{font-style:normal;font-size:7px;color:#9ed3bf}
+.alien-vials{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(6px,1.2vw,16px);align-items:end;min-height:0;padding:0 2px 2px}
+.alien-vial{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:end;--liquid:#68eadc}
+.alien-vial-head{display:flex;width:100%;justify-content:space-between;gap:3px;margin-bottom:4px;font-size:8px;color:#d5ede4}.alien-vial-head b{color:var(--liquid)}.alien-vial-head span{font-size:7px;color:#9cb8af}
+.alien-tube{position:relative;width:clamp(37px,4.4vw,58px);height:clamp(72px,11vh,126px);border-radius:15px 15px 11px 11px;border:2px solid #a8dfd545;border-top-color:#c8f4f04a;border-bottom:3px solid #b5ece64a;background:linear-gradient(90deg,#b4fff11c,#ffffff05 24%,#09171c55 65%,#d4ffff1b);box-shadow:inset 5px 0 9px #dbfff014,inset -5px 0 10px #000b,0 5px 17px #000a,0 0 14px color-mix(in srgb,var(--liquid) 20%,transparent);transform:perspective(480px) rotateY(-6deg);transform-style:preserve-3d;overflow:hidden}
+.alien-tube:before{content:"";position:absolute;z-index:4;left:17%;top:0;width:13%;height:100%;background:linear-gradient(90deg,#fff4,#ffffff02);filter:blur(1px)}.alien-tube:after{content:"";position:absolute;z-index:4;right:13%;top:10%;width:4px;height:78%;background:linear-gradient(180deg,#faffff55,transparent);border-radius:50%}
+.alien-cap{position:absolute;z-index:5;top:-6px;width:clamp(43px,5vw,65px);height:10px;border-radius:8px;background:linear-gradient(180deg,#f3dfb8,#7b8e86 35%,#1a2d32 70%,#d9b386);border:1px solid #c2dbcc80;box-shadow:0 3px 8px #000}
+.alien-liquid{position:absolute;bottom:0;left:2px;right:2px;height:30%;border-radius:0 0 10px 10px;background:linear-gradient(90deg,color-mix(in srgb,var(--liquid) 35%,#071a20),var(--liquid),color-mix(in srgb,var(--liquid) 45%,#08232a));box-shadow:inset 0 6px 9px #d8fff33b,0 0 19px color-mix(in srgb,var(--liquid) 38%,transparent);transition:height .8s cubic-bezier(.2,.8,.2,1);overflow:hidden}
+.alien-liquid:before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:#e3fff4b8;box-shadow:0 0 12px var(--liquid)}
+.alien-liquid i{position:absolute;bottom:-14px;width:4px;height:4px;background:#e9fff0bd;border-radius:50%;box-shadow:0 0 7px var(--liquid);animation:alienBubble 4s linear infinite}.alien-liquid i:nth-child(2){left:28%;animation-delay:-1.3s}.alien-liquid i:nth-child(3){left:68%;animation-delay:-2.5s}.alien-liquid i:nth-child(4){left:47%;animation-delay:-.6s}
+.alien-scale{position:absolute;z-index:3;left:5px;right:5px;height:1px;background:#e5ffff25}.alien-scale.a{top:25%}.alien-scale.b{top:50%}.alien-scale.c{top:75%}
+.alien-depth{margin-top:5px;color:#e1fff4;font-size:clamp(9px,1vw,14px);font-weight:900;font-variant-numeric:tabular-nums;text-shadow:0 0 9px #76ffe13d}.alien-caption{font-size:6px;letter-spacing:.12em;color:#779b99;margin-top:1px}.alien-vial-meta{display:flex;justify-content:space-between;gap:4px;width:100%;margin-top:5px;color:#a7c4b7;font-size:7px}.alien-vial-meta b{display:block;color:#d6eee5;font-size:8px}.alien-vial-meta small{display:block;color:#739695;font-size:6px;letter-spacing:.05em}
+.alien-metrics{display:grid;grid-template-columns:1.3fr .8fr 1fr .8fr;gap:8px;padding:6px 5px 1px;border-top:1px solid #4772744d}.alien-metrics>div{min-width:0}.alien-metrics label{display:block;color:#77989b;font-size:7px;letter-spacing:.13em}.alien-metrics b{display:block;margin-top:3px;color:#d8f4e8;font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alien-controls{gap:6px}.alien-engine{display:flex;justify-content:space-between;color:#7fa6a2;font-size:8px;letter-spacing:.1em}.alien-engine b{color:#ffd08d}
+.alien-start{width:100%;min-height:47px;padding:6px;border:1px solid #b4ffc6;border-radius:3px;color:#061215;font-size:9px;font-weight:1000;letter-spacing:.08em;background:linear-gradient(110deg,#d7ff9d,#76e7cd 45%,#b8e8e0 70%,#f0d59d);box-shadow:inset 0 1px #fff,inset 0 -5px 12px #173d3840,0 0 23px #74f5c22d,0 5px 14px #000b}.alien-start b{font-size:14px;margin-left:3px}.alien-start small{display:block;font-size:6px;letter-spacing:.1em;margin-top:3px;color:#294a46}.alien-start:disabled{opacity:.38;filter:grayscale(.7);cursor:not-allowed}
+.alien-actions{display:grid;grid-template-columns:.8fr 1.2fr;gap:5px}.alien-actions button{min-height:30px;padding:5px 3px;border:1px solid #718b8b88;border-radius:3px;color:#d5eee8;background:linear-gradient(180deg,#253c40,#101c21);font-size:7px;font-weight:900;letter-spacing:.08em;box-shadow:inset 0 1px #fff2,0 4px 10px #0008}.alien-actions button+button{color:#fff0ee;border-color:#cf7c74;background:linear-gradient(135deg,#a94f52,#4d2234 70%,#9d7354)}.alien-actions button:disabled{opacity:.34;cursor:not-allowed}
+.alien-diagnostic{min-height:38px;max-height:54px;overflow:hidden;padding:4px 2px 4px 7px;color:#8caeaa;font-size:7px;line-height:1.4;border-left:2px solid #c89967}.alien-diagnostic.error{color:#ff9c9e;border-color:#ff667b}
+.alien-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;color:#87a8a3;font-size:8px;letter-spacing:.07em;min-height:22px}.alien-row>span{min-width:0}.alien-step{display:flex;align-items:center;gap:6px}.alien-step button{width:23px;height:22px;color:#d8fff3;border:1px solid #577c79;border-radius:2px;background:linear-gradient(145deg,#304c4d,#101d22);font-weight:900}.alien-step b{width:49px;text-align:center;color:#f0d49e;font-size:9px}.alien-step button:disabled{opacity:.35}
+.alien-row.slider{grid-template-columns:1fr;gap:2px}.alien-row.slider>span{display:flex;justify-content:space-between}.alien-row.slider>span b{color:#d7f4e9}.alien-row.slider input{width:100%;height:13px;accent-color:#70e5cf}
+.alien-switch{width:31px;height:16px;position:relative}.alien-switch input{position:absolute;opacity:0;width:1px;height:1px}.alien-switch i{position:absolute;inset:0;border-radius:20px;background:#25383d;border:1px solid #66817e}.alien-switch i:after{content:"";position:absolute;width:10px;height:10px;left:2px;top:2px;border-radius:50%;background:#9cb0a9;transition:transform .18s}.alien-switch input:checked+i{background:#275f51}.alien-switch input:checked+i:after{transform:translateX(14px);background:#caffab}
+.alien-buy{display:grid;grid-template-columns:1fr auto;gap:5px}.alien-buy select{min-width:0;height:28px;padding:4px 6px;color:#d6f5ed;background:linear-gradient(180deg,#263c40,#0b171b);border:1px solid #63817f;border-radius:2px;font-size:8px}.alien-buy button{height:28px;padding:0 8px;color:#061215;background:linear-gradient(130deg,#edd3a5,#79edda);border:1px solid #d7f2d6;border-radius:2px;font-size:7px;font-weight:1000}.alien-controls>p{font-size:6px!important;color:#678c8b!important;line-height:1.25!important}
+.alien-foot{display:flex;align-items:center;gap:9px;min-width:0;padding:0 10px;border-top:1px solid #56838164;background:linear-gradient(90deg,#142629,#091419 55%,#122327);box-shadow:inset 0 1px #fff1,0 -8px 18px #0005;position:relative;z-index:5}
+.alien-assets{display:flex;align-items:center;gap:7px;min-width:0}.alien-assets>label{font-size:7px;letter-spacing:.14em;color:#779a99;white-space:nowrap}#alienAssetToggles{display:flex;align-items:center;gap:4px}
+.alien-asset{min-width:49px;height:28px;padding:3px 5px;color:#759a96;background:linear-gradient(180deg,#22373b,#101c20);border:1px solid #527171;border-radius:2px;font-size:7px;font-weight:900;letter-spacing:.08em}.alien-asset span{display:block;color:#8baea6;font-size:6px;margin-top:2px}.alien-asset.on{color:#e4ffe9;border-color:#73cbb1;box-shadow:inset 0 0 10px #61f2c31d,0 0 9px #60e5bf19}.alien-asset:disabled{opacity:.4}
+.alien-foot-status{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;text-align:right}.alien-foot-status b{color:#a9d7c8;font-size:7px;letter-spacing:.13em}.alien-foot-status span{color:#6f9695;font-size:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#alienCopyReport{height:28px;padding:0 10px;color:#c9e8de;background:linear-gradient(180deg,#293f41,#111d21);border:1px solid #638480;border-radius:2px;font-size:7px;font-weight:900;letter-spacing:.1em;white-space:nowrap}
+#alienCockpit button:not(:disabled):hover{filter:brightness(1.15)}#alienCockpit button:focus-visible,#alienCockpit select:focus-visible,#alienCockpit input:focus-visible{outline:2px solid #baffd6;outline-offset:2px}
+@keyframes alienBubble{0%{transform:translateY(0) scale(.5);opacity:0}18%{opacity:.8}100%{transform:translateY(-95px) scale(1.1);opacity:0}}
+@media(max-width:1350px){.alien-main{grid-template-columns:minmax(155px,17%) minmax(0,1fr) minmax(245px,23%)}.alien-side{padding:7px;gap:5px}.alien-line{font-size:6px}.alien-line b{font-size:8px}.alien-side h3{font-size:7px}}
+@media(max-height:790px){.alien-hull{grid-template-rows:43px minmax(0,1fr) 42px;padding:6px;gap:5px}.alien-side{gap:4px;padding:6px}.alien-core{grid-template-rows:minmax(140px,1fr) auto auto}.alien-tube{height:clamp(66px,10.5vh,100px)}.alien-total{font-size:21px}.alien-start{min-height:41px}.alien-row{min-height:20px}.alien-diagnostic{min-height:32px}}
+@media(max-width:1050px){.alien-main{grid-template-columns:135px minmax(0,1fr) 210px;gap:5px}.alien-wallet{font-size:6px}.alien-assets>label{display:none}.alien-asset{min-width:41px}.alien-vials{gap:3px}}
+@media(max-width:850px){.alien-hull{grid-template-rows:39px minmax(0,1fr) 39px}.alien-main{grid-template-columns:minmax(0,1fr) 1.5fr}.alien-left{display:none}.alien-controls{padding:5px}.alien-core{padding:0 4px 4px}.alien-logo{min-width:0}.alien-head{padding:0 4px}.alien-wallet,.alien-assets>label,.alien-foot-status{display:none}}
+@media(prefers-reduced-motion:reduce){.alien-liquid i{animation:none!important}.alien-liquid{transition:none!important}}
+
 </style>
 </head>
 <body>
+<div id="alienCockpit" aria-label="HUNTER X alien flight deck"><div class="alien-hull">
+<header class="alien-head"><div class="alien-logo"><b>HX</b><span><strong>HUNTER X</strong><small>ALIEN FLIGHT DECK · PULSE CORE 2.12.0</small></span></div><div class="alien-live"><i id="alienLed"></i><b id="alienEngineState">SYNCING</b><em id="alienModeBadge">LEARNER · CALIBRATING</em></div><div class="alien-wallet">CHAIN <b id="alienChain">369</b> · <b id="alienAddress">CONNECTING</b> · VALUE <b id="alienTotalHead">—</b></div></header>
+<div class="alien-main">
+<aside class="alien-side alien-left"><h3>01 · SHIP SYSTEMS</h3><label>TOTAL WALLET VALUE</label><strong class="alien-total" id="alienTotalUsd">—</strong><small id="alienValuationState">WAITING FOR MARKS</small>
+<div class="alien-line"><span>PLS BALANCE</span><b id="alienPlsBalance">—</b></div><div class="alien-line"><span>WPLS INVENTORY</span><b id="alienWplsBalance">—</b></div><div class="alien-line"><span>SPENDABLE QUOTE</span><b id="alienSpendable">—</b></div>
+<div class="alien-reserve"><span>GAS RESERVE <b id="alienReserveState">250,000 PLS</b></span><i><b id="alienReserveFill"></b></i></div>
+<hr><h3>02 · ROUTE INTELLIGENCE</h3><div class="alien-line"><span>LIBERTY V3</span><b id="alienLiberty">—</b></div><div class="alien-line"><span>PULSEX V1 / V2</span><b id="alienPulseX">—</b></div><div class="alien-line"><span>UMBRA</span><b id="alienUmbra">—</b></div><div class="alien-line"><span>RPC TELEMETRY</span><b id="alienRpc">—</b></div>
+<hr><h3>03 · REGIME SENSOR</h3><strong class="alien-regime" id="alienRegime">CALIBRATING</strong><div class="alien-line"><span>CONFIDENCE</span><b id="alienConfidence">—</b></div><div class="alien-line"><span>PAIR MEMORY</span><b id="alienHistory">—</b></div><p id="alienRegimeReason">Learning six-hour market memory.</p></aside>
+<main class="alien-core"><div class="alien-reactor"><canvas id="alienScene"></canvas><div class="alien-orb-fallback"></div>
+<div class="alien-market-label l"><small>LIVE MARKET LEADER</small><b id="alienLeader">SCANNING</b><span id="alienLeaderSignal">NO QUALIFIED ROUTE</span></div><div class="alien-market-label r"><small>ACTIVE POSITION</small><b id="alienPosition">NO POSITION</b><span id="alienPositionAge">ENTRY READY</span></div>
+<div class="alien-profit"><small id="alienPnlCaption">COMPOUNDING INTELLIGENCE · LIVE</small><strong id="alienPnl">SCANNING</strong><span id="alienPnlSub">NO OPEN POSITION</span></div><div class="alien-candles"><span>1M <b id="alienR1">—</b></span><span>5M <b id="alienR5">—</b></span><span>15M <b id="alienR15">—</b></span><span>1H <b id="alienR1h">—</b></span></div></div>
+<div class="alien-vials-head"><b>LIQUIDITY RESERVOIRS</b><small>POOL DEPTH · 5M FLOW · BUY PRESSURE</small><em id="alienVialCount">0 / 5 LIVE</em></div><div id="alienVials" class="alien-vials"></div>
+<div class="alien-metrics"><div><label>BEST ROUTE</label><b id="alienRoute">AWAITING QUOTE</b></div><div><label>ACTIVE TARGET</label><b id="alienTarget">—</b></div><div><label>5M VOLUME</label><b id="alienVolume">—</b></div><div><label>BUY PRESSURE</label><b id="alienPressure">—</b></div></div></main>
+<aside class="alien-side alien-controls"><h3>04 · FLIGHT CONTROLS</h3><div class="alien-engine"><span>ENGINE STATUS</span><b id="alienAutoState">AUTO OFF</b></div>
+<button id="alienStart" type="button" class="alien-start">FORCE START NORMAL MODE <b>90%</b><small>CONTINUOUS ROTATION · ONE POSITION · 5S CYCLE</small></button>
+<div class="alien-actions"><button id="alienStop" type="button">STOP ENGINE</button><button id="alienCashout" type="button">CASH OUT</button></div><div id="alienArmDiag" class="alien-diagnostic">Preflight checks signer, chain, router, reserve and saved positions. No market candidate is required to arm.</div>
+<hr><h3>05 · PROFIT VECTOR</h3><div class="alien-row"><span>TAKE PROFIT</span><div class="alien-step"><button id="alienTpMinus" type="button" aria-label="Decrease take profit">−</button><b id="alienTpValue">+2.25%</b><button id="alienTpPlus" type="button" aria-label="Increase take profit">+</button></div></div>
+<div class="alien-row slider"><span>SLIPPAGE <b id="alienSlipValue">0.04%</b></span><input id="alienSlip" type="range" min="4" max="500" step="1" value="4"></div>
+<div class="alien-row"><span>STOP-LOSS <b id="alienStopValue">OFF</b></span><label class="alien-switch"><input id="alienStopToggle" type="checkbox"><i></i></label></div>
+<div class="alien-row slider"><span>STOP THRESHOLD <b id="alienStopThreshold">−1.00%</b></span><input id="alienStopRange" type="range" min="100" max="1000" step="100" value="100"></div>
+<hr><h3>06 · MANUAL ENTRY</h3><div class="alien-buy"><select id="alienBuyTarget"><option value="">SELECT ASSET</option><option>PCOCK</option><option>PNS</option><option>DEX</option><option>LEND</option><option>HEX</option></select><button id="alienForceBuy" type="button">FORCE BUY</button></div><p>Every manual buy retains route, tax, fee, slippage, balance and reserve checks.</p></aside></div>
+<footer class="alien-foot"><div class="alien-assets"><label>ASSET ALLOWLIST</label><div id="alienAssetToggles"></div></div><div class="alien-foot-status"><b id="alienFooterState">LOCAL SIGNER · WAITING</b><span id="alienFooterMessage">SAFETY INTERLOCKS ACTIVE</span></div><button id="alienCopyReport" type="button">COPY CHAT REPORT</button></footer>
+</div></div>
 <canvas id="ambientCanvas" aria-hidden="true"></canvas>
-<div class="app">
+<div class="app" id="legacyDashboard">
  <div class="hunter-core-module" id="hunterCoreModule" data-interface="starship">
  <header class="top">
-  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · ALIEN FLIGHT SYSTEMS · 2.10.0</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>FIVE LIVE MARKETS · NATIVE PLS / WPLS POWER · 250,000 PLS GAS RESERVE</p></div></div>
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · ALIEN FLIGHT SYSTEMS · 2.12.0</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>FIVE LIVE MARKETS · NATIVE PLS / WPLS POWER · 250,000 PLS GAS RESERVE</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn" type="button" aria-label="Copy compact HUNTER X report for ChatGPT">Copy chat report</button>
@@ -1714,7 +1796,7 @@ const LIBERTY_ROUTER="0x48e8100374ae6Ff2Cc8871Db6224B296718EeB0d";
 const LIBERTY_QUOTER="0xdB368A7f9eDF3EF73e7ceDA97bC67ECF84E39D95";
 const LIBERTY_FEE_TIERS=[100,500,2500,10000];
 const DEFAULT_TAKE_PROFIT_BPS=10225,TP_STEP_BPS=1,TP_MIN_BPS=10038,TP_MAX_BPS=11125;
-const HUNTER_X_BUILD_VERSION="2.11.0";
+const HUNTER_X_BUILD_VERSION="2.12.0";
 const STOP_LOSS_MIN_BPS=100,STOP_LOSS_MAX_BPS=1000,STOP_LOSS_STEP_BPS=100;
 const SLIPPAGE_MIN_BPS=4,SLIPPAGE_MAX_BPS=500,SLIPPAGE_STEP_BPS=1;
 const PAIR_POLL_MS=12000,WALLET_POLL_MS=20000;
@@ -1731,7 +1813,7 @@ const state={
  stopLossEnabled:false,stopLossBps:100,
  tradeHistoryRecords:[],tradeHistoryTotalCount:0,tradeHistoryCountExact:true,tradeHistoryTrackingSince:null,tradeHistoryTotalsByQuote:{},
  routerVerified:{ok:false,checkedAt:0,error:"Not checked"},libertyRouterVerified:false,umbraVerified:false,
- routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,
+ routeGraph:null,routeToleranceUsd:"0.05",plsUsd:null,umbraApiStatus:null,umbraApiError:null,autoArmed:false,autoBusy:false,positionAutoExitActive:false,positionReadOnlyValuation:false,cashoutRequested:false,lastArmError:null,lastArmAttemptAt:0,lastArmSuccessAt:0,armPreflightStage:"IDLE",effectiveMode:"CALIBRATING",armRequestActive:false,
  busyReason:null,cashoutStatus:"IDLE",cashoutStage:"IDLE",cashoutError:null,cashoutUpdatedAt:0,pulsexV1Verified:false,pulsexV1Error:null,pulsexV2Verified:false,pulsexV2Error:null,marketScanActive:false,marketScanStartedAt:0,marketScanCompletedAt:0,marketScanDurationMs:0,marketScanError:null,marketFeedErrors:{},
  position:null,positions:[],openPositionCount:0,maxOpenPositions:1,normalPollSeconds:5,normalMarketScanIntervalSeconds:5,lowVolumePollSeconds:3,positionExitRefreshSeconds:3,adaptiveMarketCacheSeconds:5,lowVolumeMaxOpenPositions:3,positionError:null,lastTradeAt:0,realizedPcockRaw:"0",lastTrade:null,tradeableAssets:TRADE_TARGETS.slice(),
  agentVersion:null,rpcUrl:null,exitStatus:null,lastCycleAt:0,pendingTxHash:null,agentStartedAt:0,startedAt:0,slippageBps:4,
@@ -2454,7 +2536,7 @@ function renderAutoPanel(){
  });
  const mode=String(reg.mode||"CALIBRATING");
  const backendVersionOk=state.agentVersion===HUNTER_X_BUILD_VERSION;
- const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Close the old signer terminal and launch the pinned 2.11.0 build. Trading controls remain locked until they match.");}
+ const versionGate=$("versionGate");if(versionGate){versionGate.hidden=backendVersionOk||!state.localMode;setText("versionGateText","Dashboard build "+HUNTER_X_BUILD_VERSION+" is connected to local agent "+(state.agentVersion||"unknown")+". Restart the launcher to update both dashboard and signer. Trading controls remain locked until they match.");}
  renderCashoutStage();
  const regimePanel=$("regimePanel");if(regimePanel)regimePanel.dataset.mode=mode;
  setText("regimeMode",state.forceStartAllocation?"FORCE START · 90% CYCLE":mode==="LOW_VOLUME"?"LOW VOLUME · 5× FAST ROTATION":mode==="NORMAL"?"NORMAL FLOW":"CALIBRATING");
@@ -2469,7 +2551,7 @@ function renderAutoPanel(){
  if(status){status.textContent=!backendVersionOk&&state.localMode?"BACKEND VERSION MISMATCH":state.cashoutRequested?"CASH OUT QUEUED · WAITING FOR SAFE CYCLE":state.autoBusy?(state.busyReason==="CASH_OUT"?"CASH OUT IN PROGRESS":state.pendingTxHash||state.txOutcomeUncertain?"TRANSACTION IN PROGRESS":state.position?"CHECKING POSITION EXIT":"SCANNING MARKET ROUTES"):
   state.autoArmed?(state.forceStartAllocation?"FORCE RUN · 90% · "+mode:"ARMED · "+mode):!state.localMode?"AGENT OFFLINE":state.position?(state.stopLossEnabled?"POSITION OPEN · STOP-LOSS -"+(Number(state.stopLossBps||100)/100).toFixed(2)+"% ACTIVE · AUTO PROFIT EXIT OFF":"POSITION OPEN · STOP-LOSS OFF · AUTO PROFIT EXIT OFF"):
   freshEntryRoute?"SIGNER + ENTRY ROUTE READY":"SIGNER ONLINE · NO ENTRY ROUTE";status.className=!backendVersionOk&&state.localMode||state.cashoutRequested||state.busyReason==="CASH_OUT"?"warn":state.autoArmed?"armed":"";}
- if(start){start.disabled=!backendVersionOk||state.autoArmed||state.autoBusy||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||!state.plsBalance||state.plsBalance<state.gasReserve;start.textContent=state.forceStartAllocation?"FORCE RUNNING · 90%":"FORCE START AUTOPILOT · 90%";}
+ if(start){const forced=state.autoArmed&&state.forceStartAllocation;const busyBlocks=state.autoBusy&&!state.autoArmed;start.disabled=!backendVersionOk||forced||busyBlocks||state.positionBalanceMismatch||state.txOutcomeUncertain||!!state.pendingTxHash||state.cashoutRequested||!state.localMode||!state.address||Number(state.chainId)!==CHAIN||state.plsBalance===null||state.plsBalance<state.gasReserve||!state.routerVerified.ok;start.textContent=forced?"NORMAL OVERRIDE ACTIVE · 90%":state.autoArmed?"UPGRADE TO NORMAL · 90%":"FORCE START NORMAL MODE · 90%";}
  if(stop)stop.disabled=!state.autoArmed;
  const cashOut=$("cashOutBtn");
  const cashoutQueueAllowed=state.autoBusy&&["AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"].includes(state.busyReason);
@@ -2851,7 +2933,7 @@ function renderAll(){
   const feedSummary=[signerFeedSummary&&("SIGNER "+signerFeedSummary),browserFeedSummary&&("BROWSER "+browserFeedSummary)].filter(Boolean).join(" · ");
   setText("pairFeedState",feedSummary?"PARTIAL FEED · RETRYING FAILED SYMBOLS":"DEXSCREENER · LOCAL SIGNER · RETRY ENABLED");
   setText("marketError",state.uiRenderError?"DASHBOARD RENDER ERROR · "+state.uiRenderError:feedSummary?"PARTIAL FEED · successful assets continue · "+feedSummary.slice(0,260):state.lastMarketError||"");
- renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();renderCockpitControls();drawPulseMatrix(Date.now());
+ renderPools();renderWallet();renderPortfolioLedger();renderExecutionGates(verifiedCount,all.length);renderAutomationPlan();renderCockpitControls();drawPulseMatrix(Date.now());renderAlienCockpit();
 }
 const CHAT_REPORT_MAX_CHARS=14000;
 const PORTFOLIO_ASSETS=["PLS","WPLS","PCOCK","PNS","DEX","LEND","HEX","PDAI"];
@@ -3086,7 +3168,7 @@ function applyAgentStatus(data){
  state.tradeHistoryTotalsByQuote=data.tradeHistoryTotalsByQuote||{};
  state.umbraApiStatus=data.umbraApiStatus||null;
  state.umbraApiError=data.umbraApiError||null;
- state.autoArmed=!!data.autoArmed;state.forceStartAllocation=!!data.forceStartAllocation;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.positionAutoExitActive=!!data.positionAutoExitActive;state.positionReadOnlyValuation=!!data.positionReadOnlyValuation;state.cashoutRequested=!!data.cashoutRequested;
+ state.autoArmed=!!data.autoArmed;state.forceStartAllocation=!!data.forceStartAllocation;state.autoBusy=!!data.autoBusy;state.busyReason=data.busyReason||null;state.positionAutoExitActive=!!data.positionAutoExitActive;state.positionReadOnlyValuation=!!data.positionReadOnlyValuation;state.cashoutRequested=!!data.cashoutRequested;state.lastArmError=data.lastArmError||null;state.lastArmAttemptAt=Number(data.lastArmAttemptAt||0)*1000;state.lastArmSuccessAt=Number(data.lastArmSuccessAt||0)*1000;state.armPreflightStage=data.armPreflightStage||"IDLE";state.effectiveMode=data.effectiveMode||((state.autoArmed&&state.forceStartAllocation)?"NORMAL_OVERRIDE":"CALIBRATING");
  state.cashoutStatus=data.cashoutStatus||"IDLE";state.cashoutStage=data.cashoutStage||"IDLE";state.cashoutError=data.cashoutError||null;state.cashoutUpdatedAt=Number(data.cashoutUpdatedAt||0)*1000;state.cashoutRequestedEntryTx=data.cashoutRequestedEntryTx||null;
  state.pulsexV1Verified=!!data.pulsexV1Verified;state.pulsexV1Error=data.pulsexV1Error||null;
  state.pulsexV2Verified=!!data.pulsexV2Verified;state.pulsexV2Error=data.pulsexV2Error||null;
@@ -3277,7 +3359,27 @@ function automationMarketCheck(m){
  };
  return {checks,pass:Object.values(checks).every(Boolean)};
 }
-async function startAutomation(){await localAgentAction("/arm",{forceStart:true});}
+async function startAutomation(){
+ if(state.armRequestActive)return;
+ state.armRequestActive=true;state.lastArmError=null;state.lastArmAttemptAt=Date.now();
+ setText("walletError","NORMAL OVERRIDE · checking chain 369, router, PLS reserve and tracked-position integrity. No entry candidate is required.");
+ const button=$("startAutoBtn");if(button){button.disabled=true;button.textContent="PREFLIGHT · NORMAL 90%";}
+ renderAutoPanel();renderAlienCockpit();
+ const previousPoll=state.signerRetryPromise;
+ try{
+  const result=await localApi("/arm","POST",{forceStart:true});
+  if(!result||!result.status)throw new Error("Signer did not return a fresh arm status.");
+  if(previousPoll){try{await previousPoll;}catch(_){}}
+  applyAgentStatus(result.status);
+  if(!result.status.autoArmed)throw new Error(result.status.lastArmError||"Signer returned AUTO=OFF after Force Start.");
+  if(!result.status.forceStartAllocation)throw new Error("Signer armed, but persistent NORMAL 90% override was not confirmed.");
+  state.lastArmError=null;state.lastArmSuccessAt=Date.now();state.effectiveMode="NORMAL_OVERRIDE";
+  setText("walletError","");log("NORMAL OVERRIDE ARMED · 90% per qualified entry · one position · normal 5-second cadence.","good");
+ }catch(e){
+  const message=String(e&&e.message||e).slice(0,220);state.lastArmError=message;
+  setText("walletError","FORCE START FAILED · "+message);log("Force Start rejected · "+message,"bad");await refreshLocalAgent(false);
+ }finally{state.armRequestActive=false;renderAutoPanel();renderAlienCockpit();}
+}
 async function stopAutomation(){await localAgentAction("/stop");}
 async function adjustTakeProfit(delta){
  if(!state.localMode||!state.address){setText("walletError","Start the local signer before changing the take-profit target.");return;}
@@ -3676,7 +3778,7 @@ function buildChatReport(s,profile,browserMarkets){
   clean(Object.entries(s.noTradeReasons).slice(0,8).map(([k,v])=>clean(k,22)+":"+clean(v,12)).join(","),500):
   "NOT_CAPTURED";
  const lines=[
-  "=== HUNTER X CHAT REPORT v2.11.0 ===",
+  "=== HUNTER X CHAT REPORT v2.12.0 ===",
   "SIGNER_CANDIDATES="+(routeRows.join(" || ")||"none"),
   "AT="+new Date().toISOString()+" | AGENT="+clean(s.agentVersion)+" | CHAIN="+clean(s.chainId)+" | MODE="+clean(s.mode,36),
   "WALLET="+shortAddr(s.address)+" | LOCAL="+(s.localMode?"ONLINE":"OFFLINE")+
@@ -3751,6 +3853,7 @@ function buildChatReport(s,profile,browserMarkets){
    " tx="+clean(entryMarket.buys,6)+"/"+clean(entryMarket.sells,6)+
    " r1/r5/r15="+clean(entryMarket.r1,8)+"/"+clean(entryMarket.r5,8)+"/"+clean(entryMarket.r15,8)+
    " pressure="+clean(entryMarket.pressure,8)+" score="+clean(entryMarket.rankScore,8)+" signal="+clean(entryMarket.signal,10):"NOT_RECORDED"),
+  "ARM_DIAGNOSTICS stage="+clean(s.armPreflightStage||"IDLE",28)+" effectiveMode="+clean(s.effectiveMode||"UNKNOWN",24)+" attempt="+stamp(s.lastArmAttemptAt)+" success="+stamp(s.lastArmSuccessAt)+" error="+clean(s.lastArmError,180),
   "LAST_TRADE_ENTRY_AUDIT="+(t.side?"regime="+clean(entryRegime,18)+" pct="+clean(entryPct,8)+
    " trigger="+clean(entryTrigger,18)+" autoArmed="+clean(entryAutopilot,8)+
    " agent="+clean(entryAgentVersion,12)+" auditVersion="+clean(entryAuditVersion,8)+
@@ -3939,7 +4042,102 @@ function initFlightDeckLayout(){
  if(note)note.setAttribute("data-flight-note","retained");
  bay.append(left,right);root.appendChild(bay);
 }
-async function boot(){
+async 
+function hxMul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+function hxIdentity(){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);}
+function hxTranslate(x,y,z){const m=hxIdentity();m[12]=x;m[13]=y;m[14]=z;return m;}
+function hxRotateX(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]);}
+function hxRotateY(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]);}
+function hxRotateZ(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]);}
+function hxPerspective(f,a,n,z){const f2=1/Math.tan(f/2),nf=1/(n-z),m=new Float32Array(16);m[0]=f2/a;m[5]=f2;m[10]=(z+n)*nf;m[11]=-1;m[14]=2*z*n*nf;return m;}
+function hxSphere(){const out=[],lat=26,lon=42,p=(a,b)=>{const t=a/lat*Math.PI,q=b/lon*Math.PI*2;return [Math.sin(t)*Math.cos(q),Math.cos(t),Math.sin(t)*Math.sin(q)];};for(let y=0;y<lat;y++)for(let x=0;x<lon;x++){const a=p(y,x),b=p(y+1,x),c=p(y+1,x+1),d=p(y,x+1);out.push(...a,...b,...d,...b,...c,...d);}return new Float32Array(out);}
+function hxTorus(R,r,seg,sides){const out=[],p=(a,b)=>{const u=a/seg*Math.PI*2,w=b/sides*Math.PI*2;return [(R+r*Math.cos(w))*Math.cos(u),r*Math.sin(w),(R+r*Math.cos(w))*Math.sin(u)];};for(let i=0;i<seg;i++)for(let j=0;j<sides;j++){const a=p(i,j),b=p(i+1,j),c=p(i+1,j+1),d=p(i,j+1);out.push(...a,...b,...d,...b,...c,...d);}return new Float32Array(out);}
+function initAlienScene(){
+ const canvas=$("alienScene");if(!canvas)return;const gl=canvas.getContext("webgl",{alpha:true,antialias:true,powerPreference:"low-power"});if(!gl)return;
+ const vs="attribute vec3 p;uniform mat4 m;varying vec3 v;void main(){v=p;gl_Position=m*vec4(p,1.0);}";
+ const fs="precision mediump float;uniform float t;uniform vec3 c;varying vec3 v;void main(){float stripe=.5+.5*sin(v.y*25.0+t*1.7);float rim=pow(1.0-abs(normalize(v).z),2.5);vec3 col=mix(vec3(.006,.035,.055),c,.22+.36*stripe)+c*.3*rim;col+=vec3(.4,.22,.12)*pow(max(0.0,sin(v.x*18.0+t)),18.0)*.18;gl_FragColor=vec4(col,.86);}";
+ const compile=(type,s)=>{const sh=gl.createShader(type);gl.shaderSource(sh,s);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
+ try{
+  const prog=gl.createProgram();gl.attachShader(prog,compile(gl.VERTEX_SHADER,vs));gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
+  const p=gl.getAttribLocation(prog,"p"),m=gl.getUniformLocation(prog,"m"),t=gl.getUniformLocation(prog,"t"),c=gl.getUniformLocation(prog,"c");
+  const buf=data=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);return {b,n:data.length/3};};
+  const core=buf(hxSphere()),ring=buf(hxTorus(1.17,.018,128,7)),outer=buf(hxTorus(1.43,.009,150,6));
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+  const resize=()=>{const r=canvas.getBoundingClientRect(),d=Math.min(1.5,window.devicePixelRatio||1),w=Math.max(2,Math.round(r.width*d)),h=Math.max(2,Math.round(r.height*d));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);};
+  window.addEventListener("resize",resize,{passive:true});resize();
+  const draw=(mesh,mat,tint)=>{gl.bindBuffer(gl.ARRAY_BUFFER,mesh.b);gl.enableVertexAttribArray(p);gl.vertexAttribPointer(p,3,gl.FLOAT,false,0,0);gl.uniformMatrix4fv(m,false,mat);gl.uniform3fv(c,tint);gl.drawArrays(gl.TRIANGLES,0,mesh.n);};
+  const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const frame=now=>{if(!document.hidden||reduced){resize();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);const sec=reduced?0:now*.001,proj=hxPerspective(Math.PI/4.7,canvas.width/Math.max(1,canvas.height),.1,25);gl.uniform1f(t,sec);
+   const base=hxMul(hxTranslate(0,0,-3.4),hxRotateY(sec*.3));
+   draw(core,hxMul(proj,hxMul(base,hxRotateX(-.2+Math.sin(sec*.17)*.09))),[.16,.88,.8]);
+   draw(ring,hxMul(proj,hxMul(base,hxRotateX(1.1))),[.82,.58,.34]);
+   draw(ring,hxMul(proj,hxMul(base,hxRotateX(.4))),[.28,.82,.76]);
+   draw(outer,hxMul(proj,hxMul(base,hxMul(hxRotateZ(.8),hxRotateX(1.5)))),[.78,.76,.55]);
+  }requestAnimationFrame(frame);};
+  requestAnimationFrame(frame);canvas.dataset.webgl="ready";const fb=canvas.nextElementSibling;if(fb)fb.style.opacity="0";
+ }catch(e){canvas.style.display="none";console.warn("HUNTER X WebGL fallback",e);}
+}
+function alienArmBlockers(){
+ const b=[];if(!state.localMode)b.push("LOCAL SIGNER OFFLINE");if(state.agentVersion!==HUNTER_X_BUILD_VERSION)b.push("VERSION MISMATCH · RESTART 2.12.0 LAUNCHER");
+ if(!state.address)b.push("WALLET NOT LOADED");if(Number(state.chainId)!==CHAIN)b.push("CHAIN MUST BE 369");
+ if(state.plsBalance===null||state.plsBalance<state.gasReserve)b.push("PLS GAS RESERVE BELOW "+fmtQty(state.gasReserve,0));
+ if(!state.routerVerified||!state.routerVerified.ok)b.push("NO VERIFIED ROUTER");if(state.positionBalanceMismatch)b.push("POSITION RECONCILIATION REQUIRED");
+ if(state.txOutcomeUncertain||state.pendingTxHash)b.push("PENDING TRANSACTION MUST BE RECONCILED");if(state.cashoutRequested)b.push("CASH OUT STILL QUEUED");
+ if(state.autoBusy&&!state.autoArmed)b.push("SIGNER BUSY · "+String(state.busyReason||"PREFLIGHT"));return b;
+}
+function renderAlienVials(){
+ const root=$("alienVials");if(!root)return;
+ const rows=TRADE_TARGETS.map(target=>{const m=bestMetric(target),v=liquidityMetric(target),live=!!(m&&m.liquidity>0);return {target,available:live||v.available,liq:live?Number(m.liquidity||0):Number(v.liquidity||0),vol:live?Number(m.volume5m||0):Number(v.volume5m||0),pressure:live?Number(m.pressure??.5):Number(v.pressure??.5),buys:live?Number(m.buys||0):0,sells:live?Number(m.sells||0):0,color:(LIQUIDITY_VIAL_ASSETS.find(x=>x.symbol===target)||{}).color||"#6fe9d7"};});
+ const active=rows.filter(x=>x.available),max=Math.max(1,...active.map(x=>x.liq));setText("alienVialCount",active.length+" / 5 LIVE");
+ root.innerHTML=rows.map(x=>{const fill=x.available?Math.max(12,Math.min(88,18+Math.sqrt(x.liq/max)*68)):7,depth=x.available?fmtMoney(x.liq,0):"—",flow=x.available?fmtMoney(x.vol,0):"—",pressure=x.available?Math.round(x.pressure*100)+"%":"—";
+ return "<div class='alien-vial' style='--liquid:"+x.color+"' aria-label='"+x.target+" liquidity "+depth+", five minute flow "+flow+", buy pressure "+pressure+"'><div class='alien-vial-head'><b>"+x.target+"</b><span>"+pressure+" BUY</span></div><div class='alien-tube'><i class='alien-cap'></i><i class='alien-scale a'></i><i class='alien-scale b'></i><i class='alien-scale c'></i><div class='alien-liquid' style='height:"+fill+"%'><i></i><i></i><i></i><i></i></div></div><div class='alien-depth'>"+depth+"</div><div class='alien-caption'>POOL LIQUIDITY USD</div><div class='alien-vial-meta'><span><small>5M FLOW</small><b>"+flow+"</b></span><span><small>TXNS B/S</small><b>"+(x.available?x.buys+"/"+x.sells:"—")+"</b></span></div></div>";}).join("");
+}
+function renderAlienCockpit(){
+ if(!$("alienCockpit"))return;const marks=walletUsdMarks(),leader=chooseLeader(),m=leader&&leader.m,p=state.position;
+ const total=marks.positiveAssets?(marks.missingAssets?">=":"")+fmtMoney(marks.totalUsd,2):"—";setText("alienTotalUsd",total);setText("alienTotalHead",total);
+ setText("alienValuationState",marks.priceStatus==="FRESH"?"LIVE USD MARKS":marks.priceStatus==="STALE"?"STALE PRICE MARKS":"PARTIAL / UNPRICED");
+ setText("alienPlsBalance",state.plsBalance===null?"—":fmtQty(state.plsBalance,2)+" PLS");setText("alienWplsBalance",fmtQty(state.balances.WPLS||0,2)+" WPLS");setText("alienSpendable",fmtQty(state.availableQuoteBalance||0,2)+" WPLS");
+ setText("alienReserveState",fmtQty(state.gasReserve,0)+" PLS");const reserve=$("alienReserveFill");if(reserve)reserve.style.width=(state.plsBalance&&state.gasReserve?Math.min(100,state.gasReserve/state.plsBalance*100):0)+"%";
+ setText("alienChain",state.chainId===null?"—":String(state.chainId));setText("alienAddress",state.address?shortAddr(state.address):"CONNECTING");
+ setText("alienLiberty",state.libertyRouterVerified?"VERIFIED":"OFFLINE");setText("alienPulseX",(state.pulsexV1Verified?"V1 ":"")+(state.pulsexV2Verified?"V2":"")||"UNVERIFIED");setText("alienUmbra",state.umbraVerified?"CODE VERIFIED":"UNVERIFIED");
+ const rpc=state.rpcTelemetry&&Array.isArray(state.rpcTelemetry.providers)?state.rpcTelemetry.providers:[];setText("alienRpc",rpc.length?rpc.filter(x=>x&&x.ok).length+"/"+rpc.length+" RPC":state.localMode?"FEED LIVE":"OFFLINE");
+ const regime=String((state.marketRegime||{}).mode||"CALIBRATING"),forced=state.autoArmed&&state.forceStartAllocation;
+ setText("alienRegime",forced?"NORMAL OVERRIDE · 90%":regime.replace(/_/g," "));setText("alienModeBadge",forced?"NORMAL OVERRIDE · 90%":"LEARNER · "+regime);
+ setText("alienConfidence",Number((state.marketRegime||{}).confidence||0).toFixed(0)+"%");setText("alienHistory",Number(state.marketHistoryPools||0)+" POOLS / "+Number(state.marketHistorySamples||0)+" SAMPLES");
+ setText("alienRegimeReason",forced?"NORMAL execution profile active; learner remains separately visible.":String((state.marketRegime||{}).reason||"Learning six-hour market memory."));
+ setText("alienLeader",m?m.target+" / "+(m.routeName||"WPLS ROUTE"):"SCANNING");setText("alienLeaderSignal",m?m.signal+" · SCORE "+Number(m.score||leader.score*100).toFixed(0):"NO QUALIFIED ROUTE");
+ const x=p&&state.exitStatus&&state.exitStatus.target===p.target?state.exitStatus:null,pct=x?num(x.estimated_net_pct):null,profit=x?num(x.estimated_profit_quote):null;
+ setText("alienPosition",p?p.target+" / "+(p.quoteAsset||"WPLS"):"NO OPEN POSITION");setText("alienPositionAge",p&&p.openedAt?"HELD "+formatDuration(Math.max(0,(Date.now()-p.openedAt)/1000)):"ENTRY SYSTEM READY");
+ setText("alienPnlCaption",p?"LIVE ESTIMATED NET RETURN":"COMPOUNDING INTELLIGENCE · LIVE");setText("alienPnl",p?(pct===null?"QUOTE PENDING":(pct>0?"+":"")+pct.toFixed(3)+"%"):"SCANNING");
+ setText("alienPnlSub",p?(profit===null?"NET P/L PENDING":(profit>0?"+":"")+fmtQty(profit,4)+" "+(p.quoteAsset||"WPLS")+" · GAS COSTED"):(m?m.target+" · "+m.signal+" · WAITING FOR ENTRY":"NO QUALIFIED ENTRY · SCANNING"));
+ setText("alienR1",m?fmtPct(m.r1):"—");setText("alienR5",m?fmtPct(m.r5):"—");setText("alienR15",m?fmtPct(m.r15):"—");setText("alienR1h",m&&m.pair&&m.pair.priceChange?fmtPct(num(m.pair.priceChange.h1)):"—");
+ setText("alienRoute",p&&p.route&&p.route.tokens?p.route.tokens.join(" → "):m?m.routeName||"ROUTE CANDIDATE":"NO ROUTE");setText("alienTarget",p?p.target:m?m.target:"—");
+ setText("alienVolume",m?fmtMoney(m.volume5m,0):"—");setText("alienPressure",m?Math.round(Number(m.pressure||0)*100)+"%":"—");
+ const armed=state.autoArmed,blocks=alienArmBlockers(),start=$("alienStart");
+ setText("alienEngineState",forced?"NORMAL OVERRIDE ARMED · 90%":armed?"AUTOPILOT ARMED · "+reg:state.autoBusy?"SIGNER BUSY · "+String(state.busyReason||"WORK"):"AUTO OFF");
+ const led=$("alienLed");if(led)led.className=state.lastArmError||state.lastError?"bad":armed?"live":"";
+ setText("alienAutoState",forced?"RUNNING · NORMAL 90%":armed?"RUNNING · "+reg:"STOPPED");
+ if(start){start.disabled=state.armRequestActive||forced||blocks.length>0;start.innerHTML=forced?"NORMAL OVERRIDE ACTIVE <b>90%</b><small>ARMED · ONE POSITION · 5S CYCLE":armed?"UPGRADE TO NORMAL MODE <b>90%</b><small>KEEP CURRENT LOOP · NEXT ENTRY OVERRIDE":"FORCE START NORMAL MODE <b>90%</b><small>ARM · CONTINUOUS ROTATION · ONE POSITION";start.title=blocks.join(" · ")||"Start or upgrade to persistent NORMAL 90% override. No market candidate required to arm.";}
+ const stop=$("alienStop"),cash=$("alienCashout");if(stop)stop.disabled=!armed;if(cash)cash.disabled=!state.localMode||!p||state.positionBalanceMismatch||state.cashoutRequested||state.txOutcomeUncertain||!!state.pendingTxHash;
+ const diag=$("alienArmDiag"),message=state.armRequestActive?"PREFLIGHT IN PROGRESS · verifying signer, chain, router, reserve and saved positions…":forced?"NORMAL OVERRIDE CONFIRMED · 90% per eligible entry · one position · normal five-second cadence.":armed?"ADAPTIVE AUTOPILOT ARMED · press NORMAL 90% to upgrade the current loop.":state.lastArmError?"LAST ARM FAILED · "+state.lastArmError:blocks.length?"START INTERLOCK · "+blocks.join(" · "):"READY TO ARM · candidate-free start. Each buy still requires a verified route and after-cost edge.";
+ if(diag){diag.textContent=message;diag.classList.toggle("error",!!state.lastArmError||blocks.length>0);}
+ setText("alienFooterState",forced?"NORMAL OVERRIDE · 90% · AUTO ROTATING":armed?"AUTOPILOT · "+reg:"LOCAL SIGNER · "+(state.localMode?"ONLINE":"OFFLINE"));
+ const err=state.lastArmError||state.cashoutError||state.lastError||state.valuationError;setText("alienFooterMessage",err?String(err).slice(0,160):state.marketScanActive?"ROUTE SCAN ACTIVE":"SAFETY INTERLOCKS LIVE · NO ENTRY WITHOUT VERIFIED AFTER-COST EDGE");
+ const target=Math.max(TP_MIN_BPS,Math.min(TP_MAX_BPS,Number(state.takeProfitBps||DEFAULT_TAKE_PROFIT_BPS)));setText("alienTpValue",targetPctText(target));
+ const tune=state.localMode&&!!state.address&&!state.autoBusy&&!state.txOutcomeUncertain&&!state.pendingTxHash;const less=$("alienTpMinus"),more=$("alienTpPlus");if(less)less.disabled=!tune||target<=TP_MIN_BPS;if(more)more.disabled=!tune||target>=TP_MAX_BPS;
+ const slip=Math.max(SLIPPAGE_MIN_BPS,Math.min(SLIPPAGE_MAX_BPS,Number(state.slippageBps||4))),si=$("alienSlip");setText("alienSlipValue",slippagePctText(slip));if(si&&document.activeElement!==si)si.value=String(slip);
+ const toggle=$("alienStopToggle"),range=$("alienStopRange"),sb=Math.max(STOP_LOSS_MIN_BPS,Math.min(STOP_LOSS_MAX_BPS,Number(state.stopLossBps||100)));
+ if(toggle){toggle.checked=!!state.stopLossEnabled;toggle.disabled=!state.localMode||!state.address||state.txOutcomeUncertain||!!state.pendingTxHash;}if(range){range.disabled=!state.localMode||!state.address||state.txOutcomeUncertain||!!state.pendingTxHash;if(document.activeElement!==range)range.value=String(sb);}
+ setText("alienStopValue",state.stopLossEnabled?"ARMED":"OFF");setText("alienStopThreshold","−"+(sb/100).toFixed(2)+"%");
+ const selector=$("alienBuyTarget");if(selector&&document.activeElement!==selector)selector.value=state.selectedBuyTarget||"";if(selector)selector.disabled=!state.localMode||!state.address||state.agentVersion!==HUNTER_X_BUILD_VERSION;
+ const forceBuy=$("alienForceBuy");if(forceBuy)forceBuy.disabled=!state.localMode||!state.address||state.agentVersion!==HUNTER_X_BUILD_VERSION||state.autoBusy||state.txOutcomeUncertain||!!state.pendingTxHash;
+ const rack=$("alienAssetToggles");if(rack){rack.innerHTML=TRADE_TARGETS.map(a=>{const on=state.enabledAssets[a]!==false;return "<button class='alien-asset "+(on?"on":"")+"' type='button' data-asset='"+a+"' "+(!state.localMode||state.agentVersion!==HUNTER_X_BUILD_VERSION?"disabled":"")+">"+a+"<span>"+(on?"TRADE ON":"TRADE OFF")+"</span></button>";}).join("");rack.querySelectorAll("[data-asset]").forEach(b=>b.addEventListener("click",()=>toggleAssetEnabled(b.getAttribute("data-asset"))));}
+ renderAlienVials();
+}
+
+function boot(){
+ initAlienScene();
+ renderAlienCockpit();
  initFlightDeckLayout();
  initShipCockpitDepth();
  initNexusExperience();
@@ -4000,6 +4198,19 @@ $("reconcilePartialSaleBtn").addEventListener("click",reconcilePartialSale);
 $("forceBuyBtn").addEventListener("click",forceBuySelected);
 ["strategyEntryPct","strategyMaxExposurePct","strategyMinLiquidity","strategyMinTurnover","strategyMinScore","strategyMaxSlippage"].forEach(id=>$(id).addEventListener("change",previewStrategyChanges));
 const switchBtn=$("switchNetworkBtn");
+$("alienStart").addEventListener("click",e=>{e.preventDefault();startAutomation();});
+$("alienStop").addEventListener("click",e=>{e.preventDefault();stopAutomation();});
+$("alienCashout").addEventListener("click",e=>{e.preventDefault();cashOutPosition();});
+$("alienTpMinus").addEventListener("click",()=>adjustTakeProfit(-TP_STEP_BPS));
+$("alienTpPlus").addEventListener("click",()=>adjustTakeProfit(TP_STEP_BPS));
+$("alienSlip").addEventListener("input",e=>setText("alienSlipValue",slippagePctText(Number(e.target.value))));
+$("alienSlip").addEventListener("change",e=>setSlippageBps(Number(e.target.value)));
+$("alienStopToggle").addEventListener("change",e=>setStopLossSettings(!!e.target.checked,Number($("alienStopRange").value)));
+$("alienStopRange").addEventListener("input",e=>setText("alienStopThreshold","−"+(Number(e.target.value)/100).toFixed(2)+"%"));
+$("alienStopRange").addEventListener("change",e=>setStopLossSettings(!!state.stopLossEnabled,Number(e.target.value)));
+$("alienBuyTarget").addEventListener("change",e=>selectBuyTarget(e.target.value));
+$("alienForceBuy").addEventListener("click",e=>{e.preventDefault();forceBuySelected();});
+$("alienCopyReport").addEventListener("click",e=>{e.preventDefault();copySnapshot(e);});
 boot();
 })();
 </script>
