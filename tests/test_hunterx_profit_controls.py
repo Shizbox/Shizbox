@@ -373,7 +373,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertEqual(Engine.current_poll_seconds(engine), 3)
         engine.market_regime = {"mode": "NORMAL"}
         self.assertEqual(Engine.current_poll_seconds(engine), 5)
-        engine.position = {"entry_regime": "LOW_VOLUME"}
+        engine.position = {"target": "PCOCK", "entry_regime": "LOW_VOLUME"}
         engine.market_regime = {"mode": "NORMAL"}
         self.assertEqual(Engine.current_poll_seconds(engine), 3)
 
