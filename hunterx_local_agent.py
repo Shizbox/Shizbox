@@ -101,7 +101,7 @@ SLIPPAGE_BPS=4
 SLIPPAGE_MIN_BPS=4
 SLIPPAGE_MAX_BPS=500
 SLIPPAGE_STEP_BPS=1
-SETTINGS_SCHEMA_VERSION=6
+SETTINGS_SCHEMA_VERSION=7
 GAS_PRICE_PREMIUM_BPS=1000
 HOLD_MAX_SECONDS=1800
 TP_TAPER_START_SECONDS=600
@@ -822,6 +822,11 @@ class Engine:
    except (TypeError,ValueError): schema=0
    migrated=False;tp_migrated=False
    self.enabled_assets=normalize_enabled_assets(data.get("enabled_assets"))
+   if schema<7:
+    # The user explicitly wanted the high-activity PCOCK lane available for
+    # faster rotations. Keep other saved OFF selections intact.
+    self.enabled_assets["PCOCK"]=True
+    migrated=True
    saved_stop_enabled=data.get("stop_loss_enabled",False)
    self.stop_loss_enabled=saved_stop_enabled if isinstance(saved_stop_enabled,bool) else STOP_LOSS_ENABLED
    saved_stop_bps=data.get("stop_loss_bps",STOP_LOSS_BPS)
