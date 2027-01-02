@@ -806,7 +806,7 @@ class Engine:
     # Older pre-v4 small targets were upgraded to +3.00% by the previous
     # policy. Preserve that migration, then apply the new 25% reduction.
     if schema<4 and value<=10100:effective=10300
-    if schema<SETTINGS_SCHEMA_VERSION:
+    if schema<5:
      scaled=10000+int(round((effective-10000)*0.75))
      self.take_profit_bps=max(TP_MIN_BPS,min(TP_MAX_BPS,scaled))
      tp_migrated=(self.take_profit_bps!=value);migrated=True
