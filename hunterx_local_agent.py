@@ -17,7 +17,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.10.0"
+AGENT_VERSION="2.11.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -448,6 +448,7 @@ class Engine:
   self.stop_event=threading.Event()
   self.thread=None
   self.armed=False
+  self.force_start_allocation=False
   self.busy=False
   self.router_ok=False
   self.router_error="Not checked"
@@ -819,10 +820,12 @@ class Engine:
   return dict(self.market_regime)
  def current_entry_pct(self):
   mode=self.market_regime.get("mode","CALIBRATING")
+  # Explicit Force Start keeps the configured 90% entry allocation for the entire armed session,
+  # even when the regime learner classifies LOW_VOLUME. The aggregate deployment cap remains active.
+  if getattr(self,"force_start_allocation",False):
+   return min(self.entry_pct,self.max_deployment_pct)
   if mode=="CALIBRATING":
-   # Use a conservative, single-position startup probe while the rolling regime baseline forms.
-   # This avoids a multi-minute dead start but does not arm autopilot or bypass route/safety gates.
-   return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
+   return min(self.entry_pct,self.max_deployment_pct)
   if mode=="LOW_VOLUME": return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
   return min(self.entry_pct,self.max_deployment_pct)
  def persist_settings(self):
@@ -2076,7 +2079,7 @@ class Engine:
   if not positions:
    POSITION_PATH.unlink(missing_ok=True);self.positions=[];self.position=None;return
   atomic_write_json(POSITION_PATH,{"schema":2,"wallet":self.address,"positions":positions},indent=2)
- def preflight(self):
+ def preflight(self,force_start=False):
   liberty_ok=self.verify_deployments()
   umbra_ok=self.verify_umbra_deployment()
   if not (liberty_ok or umbra_ok):
@@ -2093,7 +2096,7 @@ class Engine:
     route=self.route_for_position(position);self.verify_route(route)
     self.quote_route(self.reverse_route(route),int(position["amount_raw"]))
     if quote_asset not in ("PCOCK","WPLS"):raise RuntimeError("Saved position quote asset is unsupported.")
-  else:
+  elif not force_start:
    markets=self.markets()
    if not markets:raise RuntimeError("No eligible route passed the active regime, liquidity, buy-flow, inventory and round-trip checks.")
    market=markets[0]
@@ -2101,7 +2104,7 @@ class Engine:
     self.quote_inventory_balance(market.get("quoteAsset","WPLS"))*self.current_entry_pct()//100)
    if amount<=0:raise RuntimeError("The wallet has no available quote inventory.")
    self.estimate_round_trip_cost(market,amount,market.get("quoteAsset","WPLS"))
- def arm(self):
+ def arm(self,force_start=False):
   with self.lock:
    if self.armed:return
    if self.busy:
@@ -2112,19 +2115,23 @@ class Engine:
     raise RuntimeError("Cannot arm: transaction outcome is uncertain. Reconcile "+str(self.pending_tx_hash)+" before submitting another trade.")
    self.busy=True;self.busy_reason="ARM_PREFLIGHT"
   try:
-   self.preflight()
+   self.preflight(force_start=bool(force_start))
   except Exception:
    with self.lock:
     self.busy=False;self.busy_reason=None
    raise
   with self.lock:
+   self.force_start_allocation=bool(force_start)
    self.armed=True;self.stop_event.clear()
    self.busy=False;self.busy_reason=None
-  self.log("AUTOPILOT ARMED · "+str(self.current_entry_pct())+"% current quote-asset entry · mode "+
-   self.market_regime.get("mode","CALIBRATING")+" · native PLS multi-DEX, direct WPLS and pDAI/PCOCK hub routes; 250,000 PLS reserve protected.","good")
+  entry_pct=self.current_entry_pct()
+  self.log(("FORCE START" if force_start else "AUTOPILOT ARMED")+" · persistent "+str(entry_pct)+
+   "% quote-asset entry allocation · mode "+self.market_regime.get("mode","CALIBRATING")+
+   " · autopilot continues until Stop · native PLS multi-DEX routes; 250,000 PLS reserve protected.","good")
   self.thread=threading.Thread(target=self.loop,daemon=True);self.thread.start()
  def stop(self):
-  with self.lock: self.armed=False; self.stop_event.set()
+  with self.lock:
+   self.armed=False;self.force_start_allocation=False;self.stop_event.set()
   self.log("Autopilot stopped. Any already-broadcast transaction cannot be recalled.","warn")
  def current_poll_seconds(self):
   positions=self.open_positions()
@@ -2827,14 +2834,15 @@ class Engine:
     if self.busy_reason not in ("AUTOPILOT_CYCLE","POSITION_EXIT_QUOTE","ROUTE_SCAN"):
      raise RuntimeError("Cash Out cannot interrupt "+str(self.busy_reason or "the current signer operation")+
       ". Wait for that transaction/operation to finish.")
-    self.cashout_requested=True;self.cashout_requested_entry_tx=self.position.get("entry_tx");self.armed=False;self.stop_event.set()
+    self.cashout_requested=True;self.cashout_requested_entry_tx=self.position.get("entry_tx")
+    self.armed=False;self.force_start_allocation=False;self.stop_event.set()
     self.cashout_status="QUEUED";self.cashout_stage="WAITING_FOR_SIGNER"
     self.cashout_error=None;self.cashout_updated_at=time.time()
     self.log("MANUAL CASH OUT QUEUED · stopping new autopilot work; waiting for current safe quote/read operation to release the signer. No sell broadcast yet.","warn")
     worker=threading.Thread(target=self._cashout_when_idle,name="HUNTERX-manual-cashout",daemon=True)
     self.cashout_thread=worker;queued=True
    else:
-    self.armed=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT"
+    self.armed=False;self.force_start_allocation=False;self.stop_event.set();self.busy=True;self.busy_reason="CASH_OUT"
     self.cashout_requested_entry_tx=None
     self.cashout_status="RUNNING";self.cashout_stage="CLAIM_POSITION"
     self.cashout_error=None;self.cashout_updated_at=time.time()
@@ -3260,7 +3268,8 @@ class Engine:
     "plsUsdUpdatedAt":self.pls_usd_price_updated_at,
     "walletUsdPrices":dict(self.wallet_usd_prices),
     "umbraApiStatus":self.umbra.last_status,"umbraApiError":self.umbra.last_error,
-    "autoArmed":self.armed,"autoBusy":self.busy,"busyReason":self.busy_reason,
+    "autoArmed":self.armed,"forceStartAllocation":bool(self.armed and self.force_start_allocation),
+    "autoBusy":self.busy,"busyReason":self.busy_reason,
     "positionAutoExitActive":bool(self.armed and self.position),
     "positionReadOnlyValuation":bool(self.position and not self.armed and not self.stop_loss_enabled),
     "stopLossGuardActive":bool(self.position and self.stop_loss_enabled),
@@ -3360,7 +3369,7 @@ def main():
     raw=self.rfile.read(size) if size else b""
     payload=json.loads(raw.decode("utf-8")) if raw else {}
     if not isinstance(payload,dict): raise RuntimeError("Request body must be a JSON object.")
-    if self.path=="/api/arm": engine.arm(); self.json(200,{"ok":True,"status":engine.snapshot()})
+    if self.path=="/api/arm": engine.arm(force_start=payload.get("forceStart") is True); self.json(200,{"ok":True,"status":engine.snapshot()})
     elif self.path=="/api/cashout":
      cashout_result=engine.cashout()
      self.json(200,{"ok":True,**cashout_result,"status":engine.snapshot()})
