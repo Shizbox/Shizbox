@@ -319,7 +319,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 agent_module.APP_DIR = Path(temp_dir)
                 agent_module.SETTINGS_PATH = Path(temp_dir) / "settings.json"
                 agent_module.SETTINGS_PATH.write_text(
-                    json.dumps({"schema_version": 5, "take_profit_bps": 10225, "slippage_bps": 4}),
+                    json.dumps({"schema_version": 5, "take_profit_bps": 10225, "slippage_bps": 4, "enabled_assets": {"PCOCK": False, "PNS": False, "DEX": True, "LEND": True, "HEX": False}}),
                     encoding="utf-8",
                 )
                 engine = Engine.__new__(Engine)
@@ -338,8 +338,11 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 self.assertEqual(engine.take_profit_bps, 10225)
                 self.assertFalse(engine.stop_loss_enabled)
                 self.assertEqual(engine.stop_loss_bps, 100)
-                self.assertEqual(persisted["schema_version"], 6)
+                self.assertEqual(persisted["schema_version"], 7)
                 self.assertFalse(persisted["stop_loss_enabled"])
+                self.assertTrue(engine.enabled_assets["PCOCK"])
+                self.assertFalse(engine.enabled_assets["PNS"])
+                self.assertFalse(engine.enabled_assets["HEX"])
                 self.assertEqual(persisted["take_profit_bps"], 10225)
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
