@@ -95,6 +95,32 @@ class ProfitChasingControlsTests(unittest.TestCase):
             {"PCOCK": False, "PNS": True, "DEX": False, "LEND": True, "HEX": True},
         )
 
+    def test_schema_eight_respects_asset_choices_after_all_on_migration(self):
+        engine = Engine.__new__(Engine)
+        engine.enabled_assets = normalize_enabled_assets({"PCOCK": False, "HEX": False})
+        self.assertEqual(engine.enabled_assets,
+            {"PCOCK": False, "PNS": True, "DEX": True, "LEND": True, "HEX": False})
+
+    def test_partial_market_feed_failure_preserves_other_asset_feeds(self):
+        engine = Engine.__new__(Engine)
+        engine.market_feed_duration_ms = 0
+        engine.market_feed_errors = {}
+        engine.log = lambda *_args, **_kwargs: None
+        def pair_rows(symbol, session=None):
+            if symbol == "PNS":
+                raise RuntimeError("simulated PNS feed timeout")
+            return [{"symbol": symbol}]
+        engine.pair_rows = pair_rows
+
+        bridge, targets = Engine.fetch_market_feeds(engine, ["PCOCK", "PNS", "DEX"])
+
+        self.assertEqual(bridge, [{"symbol": "WPLS"}])
+        self.assertEqual(targets["PCOCK"], [{"symbol": "PCOCK"}])
+        self.assertEqual(targets["PNS"], [])
+        self.assertEqual(targets["DEX"], [{"symbol": "DEX"}])
+        self.assertIn("simulated PNS feed timeout", engine.market_feed_errors["PNS"])
+        self.assertEqual(set(engine.market_feed_errors), {"PNS"})
+
     def test_asset_toggle_can_be_changed_while_autopilot_is_armed_and_persists(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
@@ -294,7 +320,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 persisted = json.loads(agent_module.SETTINGS_PATH.read_text(encoding="utf-8"))
                 self.assertEqual(engine.take_profit_bps, 10225)
                 self.assertEqual(persisted["take_profit_bps"], 10225)
-                self.assertEqual(persisted["schema_version"], 7)
+                self.assertEqual(persisted["schema_version"], 8)
 
                 agent_module.SETTINGS_PATH.write_text(
                     json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4, "enabled_assets": {"DEX": False}}),
@@ -311,8 +337,8 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 custom.log = lambda *_args, **_kwargs: None
                 Engine.load_settings(custom)
                 self.assertEqual(custom.take_profit_bps, 10375)  # +5.00% scaled down 25%
-                self.assertFalse(custom.enabled_assets["DEX"])
-                self.assertTrue(custom.enabled_assets["PNS"])
+                self.assertEqual(custom.enabled_assets,
+                    {"PCOCK": True, "PNS": True, "DEX": True, "LEND": True, "HEX": True})
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
 
@@ -342,11 +368,10 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 self.assertEqual(engine.take_profit_bps, 10225)
                 self.assertFalse(engine.stop_loss_enabled)
                 self.assertEqual(engine.stop_loss_bps, 100)
-                self.assertEqual(persisted["schema_version"], 7)
+                self.assertEqual(persisted["schema_version"], 8)
                 self.assertFalse(persisted["stop_loss_enabled"])
-                self.assertTrue(engine.enabled_assets["PCOCK"])
-                self.assertFalse(engine.enabled_assets["PNS"])
-                self.assertFalse(engine.enabled_assets["HEX"])
+                self.assertEqual(engine.enabled_assets,
+                    {"PCOCK": True, "PNS": True, "DEX": True, "LEND": True, "HEX": True})
                 self.assertEqual(persisted["take_profit_bps"], 10225)
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
