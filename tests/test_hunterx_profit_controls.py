@@ -239,7 +239,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 persisted = json.loads(agent_module.SETTINGS_PATH.read_text(encoding="utf-8"))
                 self.assertEqual(engine.take_profit_bps, 10225)
                 self.assertEqual(persisted["take_profit_bps"], 10225)
-                self.assertEqual(persisted["schema_version"], 5)
+                self.assertEqual(persisted["schema_version"], 6)
 
                 agent_module.SETTINGS_PATH.write_text(
                     json.dumps({"schema_version": 2, "take_profit_bps": 10500, "slippage_bps": 4, "enabled_assets": {"DEX": False}}),
@@ -258,6 +258,38 @@ class ProfitChasingControlsTests(unittest.TestCase):
                 self.assertEqual(custom.take_profit_bps, 10375)  # +5.00% scaled down 25%
                 self.assertFalse(custom.enabled_assets["DEX"])
                 self.assertTrue(custom.enabled_assets["PNS"])
+        finally:
+            agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
+
+    def test_schema_v5_target_is_not_scaled_again_and_stop_loss_migrates_off(self):
+        old_app_dir, old_settings_path = agent_module.APP_DIR, agent_module.SETTINGS_PATH
+        try:
+            with tempfile.TemporaryDirectory() as temp_dir:
+                agent_module.APP_DIR = Path(temp_dir)
+                agent_module.SETTINGS_PATH = Path(temp_dir) / "settings.json"
+                agent_module.SETTINGS_PATH.write_text(
+                    json.dumps({"schema_version": 5, "take_profit_bps": 10225, "slippage_bps": 4}),
+                    encoding="utf-8",
+                )
+                engine = Engine.__new__(Engine)
+                engine.take_profit_bps = TP_BPS
+                engine.slippage_bps = 4
+                engine.entry_pct = 90
+                engine.max_deployment_pct = 90
+                engine.min_liquidity_usd = Decimal("1500")
+                engine.min_5m_turnover_pct = Decimal("0.05")
+                engine.min_score = Decimal("40")
+                engine.log = lambda *_args, **_kwargs: None
+
+                Engine.load_settings(engine)
+
+                persisted = json.loads(agent_module.SETTINGS_PATH.read_text(encoding="utf-8"))
+                self.assertEqual(engine.take_profit_bps, 10225)
+                self.assertFalse(engine.stop_loss_enabled)
+                self.assertEqual(engine.stop_loss_bps, 100)
+                self.assertEqual(persisted["schema_version"], 6)
+                self.assertFalse(persisted["stop_loss_enabled"])
+                self.assertEqual(persisted["take_profit_bps"], 10225)
         finally:
             agent_module.APP_DIR, agent_module.SETTINGS_PATH = old_app_dir, old_settings_path
 
