@@ -73,16 +73,14 @@ LOW_VOLUME_MODE_MAX_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_MAX_TURNOVER_PCT=Decimal("0.05")
 LOW_VOLUME_MODE_NORMAL_VOLUME_USD=Decimal("100")
 LOW_VOLUME_MODE_NORMAL_TURNOVER_PCT=Decimal("0.05")
-LOW_VOLUME_TARGET_WEAK_BPS=10100
-LOW_VOLUME_TARGET_STRONG_BPS=10150
+LOW_VOLUME_TARGET_WEAK_BPS=10075
+LOW_VOLUME_TARGET_STRONG_BPS=10113
 LOW_VOLUME_MAX_FLAT_ROUNDTRIP_LOSS_BPS=100
 NORMAL_MAX_FLAT_ROUNDTRIP_LOSS_BPS=250
 TP_ADAPTIVE_FLOOR_BPS=10113
 TP_ADAPTIVE_MID_BPS=10188
-LOW_VOLUME_TARGET_WEAK_BPS=10075
-LOW_VOLUME_TARGET_STRONG_BPS=10113
 TRAIL_START_PROFIT_BPS=225
-TRAIL_GIVEBACK_BPS=100
+TRAIL_GIVEBACK_BPS=75
 TRAIL_LOCK_PROFIT_BPS=113
 STOP_LOSS_BPS=100
 STOP_LOSS_ENABLED=True
@@ -2315,13 +2313,13 @@ class Engine:
    some_up=r1>0 or r5>0 or r15>0
    if self.market_regime.get("mode")=="LOW_VOLUME":
     bps=LOW_VOLUME_TARGET_STRONG_BPS if score>=0.68 and rising and pressure>=0.55 else LOW_VOLUME_TARGET_WEAK_BPS
-    band="LOW-VOLUME FLOW CHASE · +1.50%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE · +1.00%"
+    band="LOW-VOLUME FLOW CHASE · +1.13%" if bps==LOW_VOLUME_TARGET_STRONG_BPS else "LOW-VOLUME BASE · +0.75%"
    elif score>=0.68 and rising and pressure>=0.52:
     bps=self.take_profit_bps;band="STRONG FLOW · full configured ceiling"
    elif score>=0.42 and some_up:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS);band="BUILDING FLOW · +2.50% target"
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_MID_BPS);band="BUILDING FLOW · +1.88% target"
    else:
-    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS);band="MIXED FLOW · +1.50% target"
+    bps=min(self.take_profit_bps,TP_ADAPTIVE_FLOOR_BPS);band="MIXED FLOW · +1.13% target"
    reason=(band+" · score "+format(score*100,".1f")+"/100 · 5m turnover "+
     format(turnover_pct,".3f")+"% · 1m "+str(market.get("r1"))+"% · 5m "+
     str(market.get("r5"))+"% · 15m "+str(market.get("r15"))+
@@ -2409,7 +2407,9 @@ class Engine:
   stop_loss_floor=economic_cost*(10000-STOP_LOSS_BPS)//10000 if economic_cost>0 else 0
   stop_loss_triggered=bool(STOP_LOSS_ENABLED and gas_ready and economic_cost>0 and
    net_after_exit_gas<=stop_loss_floor)
-  if stop_loss_triggered:exit_reason="STOP_LOSS_1PCT_NET_OF_GAS"
+  if stop_loss_triggered:
+   exit_reason="STOP_LOSS_1PCT_NET_OF_GAS"
+   threshold=stop_loss_floor
   trailing_triggered=False;peak_net=0;peak_return_bps=0;trailing_floor=economic_cost*(10000+TRAIL_LOCK_PROFIT_BPS)//10000
   if gas_ready and economic_cost>0 and position:
    previous_peak=max(economic_cost,int(position.get("peak_net_quote_raw") or economic_cost))
@@ -2426,7 +2426,7 @@ class Engine:
     net_after_exit_gas<=pullback_floor and net_after_exit_gas>=trailing_floor)
    if trailing_triggered:
     threshold=trailing_floor
-    exit_reason="TRAILING_PROFIT_LOCK_AFTER_3PCT_PEAK"
+    exit_reason="TRAILING_PROFIT_LOCK_AFTER_2_25PCT_PEAK"
   pct=(Decimal(net_after_exit_gas)/Decimal(economic_cost)-Decimal(1))*Decimal(100) if gas_ready and economic_cost>0 else Decimal(0)
   eligible=bool(gas_ready and (net_after_exit_gas>=threshold or trailing_triggered or stop_loss_triggered))
   profit=net_after_exit_gas-economic_cost if gas_ready else None
@@ -2489,7 +2489,8 @@ class Engine:
   exit_route,quote,route_name=self.best_exit_route(target,amount,p)
   self.record_exit_check(target,quote,cost)
   if not (self.exit_status or {}).get("eligible"):return
-  self.operation_gas_cost_pls_raw=0;self.exit_approval_gas_pls_raw=0
+  self.operation_gas_cost_pls_raw=0
+  self.exit_approval_gas_pls_raw=int(p.get("exit_prep_gas_pls_raw",0) or 0)
   before_pls=self.pls();before_quote_token=self.balance(quote_asset);before_target=self.balance(target)
   approved_spender=self.current_exit_spender
   self.approve_exact(target,amount,approved_spender)
@@ -2497,7 +2498,10 @@ class Engine:
   fresh_route,fresh,route_name=self.best_exit_route(target,amount,p)
   if self.current_exit_spender.lower()!=approved_spender.lower():
    self.approve_exact(target,amount,self.current_exit_spender)
-  self.exit_approval_gas_pls_raw=int(self.operation_gas_cost_pls_raw)
+  self.exit_approval_gas_pls_raw+=int(self.operation_gas_cost_pls_raw)
+  if self.exit_approval_gas_pls_raw:
+   p["exit_prep_gas_pls_raw"]=str(self.exit_approval_gas_pls_raw)
+   self.save_position()
   _,threshold=self.record_exit_check(target,fresh,cost)
   latest_status=self.exit_status or {}
   if not latest_status.get("eligible"):return
@@ -2516,10 +2520,11 @@ class Engine:
    else self.balance(quote_asset)-before_quote_token)
   sold=before_target-self.balance(target)
   actual_exit_gas_quote=self.convert_pls_raw_to_quote(quote_asset,actual_exit_gas_pls)
+  prep_gas_quote=self.convert_pls_raw_to_quote(quote_asset,int(p.get("exit_prep_gas_pls_raw",0) or 0))
   entry_gas_quote=self.ensure_entry_gas_basis(p)
   if received<min_out or sold<amount:raise RuntimeError("Sell confirmed but configured quote output/full quantity was not verified.")
-  net_profit=(received-cost-int(actual_exit_gas_quote)-int(entry_gas_quote)
-   if actual_exit_gas_quote is not None and entry_gas_quote is not None else None)
+  net_profit=(received-cost-int(actual_exit_gas_quote)-int(prep_gas_quote or 0)-int(entry_gas_quote)
+   if actual_exit_gas_quote is not None and prep_gas_quote is not None and entry_gas_quote is not None else None)
   gross_profit=received-cost
   self.last_trade={"side":"SELL","target":target,"quote_asset":quote_asset,"tx":tx,
    "sold_amount":units(amount,self.decimals_for(target)),"spent_quote":units(cost,self.decimals_for(quote_asset)),
@@ -2530,7 +2535,9 @@ class Engine:
    "realized_net_profit_pct":(format((Decimal(net_profit)/Decimal(int(cost)+int(entry_gas_quote or 0))-Decimal(1))*100,".3f")
     if net_profit is not None and int(cost)+int(entry_gas_quote or 0)>0 else "unavailable"),
    "exit_reason":exit_reason,"stop_loss_bps":STOP_LOSS_BPS,"stop_loss_triggered":exit_reason.startswith("STOP_LOSS_"),
-   "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),"route":fresh_route,
+   "entry_gas_pls_raw":str(p.get("entry_gas_pls_raw","0")),"exit_gas_pls_raw":str(actual_exit_gas_pls),
+   "exit_prep_gas_pls_raw":str(p.get("exit_prep_gas_pls_raw","0")),
+   "exit_prep_gas_quote_raw":str(prep_gas_quote or 0),"route":fresh_route,
    **trade_entry_audit_fields(p)}
   self.record_completed_trade(self.last_trade)
   if p.get("entry_regime")=="LOW_VOLUME":self.low_volume_round_trips+=1;self.persist_market_regime(force=True)
@@ -2816,7 +2823,25 @@ class Engine:
    if route.get("kind") in ("pulsex_v1","pulsex_v2"):
     spender=self.exit_route_spender(route)
     allowance=int(self.token(target).functions.allowance(self.address,spender).call())
-    if allowance>=amount:quote=self.simulate_pulsex_tax_output(route,amount)
+    if allowance<amount:
+     # Exact exit-only approval lets us measure receiver output after transfer tax.
+     # No unlimited allowance is issued; the position amount is the exact cap.
+     with self.lock:cashout_pending=bool(self.cashout_requested)
+     if not cashout_pending:
+      self.operation_gas_cost_pls_raw=0
+      self.approve_exact(target,amount,spender)
+      prep_gas=int(self.operation_gas_cost_pls_raw)
+      with self.lock:
+       current=self.position
+       if current and current.get("entry_tx")==position.get("entry_tx") and not self.cashout_requested:
+        prep_total=int(current.get("exit_prep_gas_pls_raw",0) or 0)+prep_gas
+        current["exit_prep_gas_pls_raw"]=str(prep_total)
+        self.exit_approval_gas_pls_raw=prep_total
+        self.save_position()
+      allowance=int(self.token(target).functions.allowance(self.address,spender).call())
+    if allowance>=amount:
+     quote=self.simulate_pulsex_tax_output(route,amount)
+     with self.lock:self.exit_approval_gas_pls_raw=int((self.position or {}).get("exit_prep_gas_pls_raw",0) or 0)
     else:quote_is_measured=False
    with self.lock:
     current=self.position
