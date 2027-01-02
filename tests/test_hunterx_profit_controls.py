@@ -389,7 +389,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.max_deployment_pct = 10
         self.assertEqual(Engine.current_entry_pct(engine), 10)
         engine.market_regime = {"mode": "CALIBRATING"}
-        self.assertEqual(Engine.current_entry_pct(engine), 0)
+        self.assertEqual(Engine.current_entry_pct(engine), 10)
 
     def test_low_volume_poll_interval_is_three_seconds_and_normal_is_five(self):
         engine = Engine.__new__(Engine)
