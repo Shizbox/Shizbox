@@ -523,6 +523,105 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertIsNone(error)
         self.assertIsNone(engine.valuation_error)
 
+    def test_exit_check_uses_each_lots_own_cost_hold_policy_and_recovery_state(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        selected = {
+            "target": "DEX", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "5000", "opened_at": time.time() - 20,
+            "entry_gas_quote_raw": "0", "entry_tx": "0xdex",
+            "entry_regime": "NORMAL"
+        }
+        other = {
+            "target": "PNS", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "1000", "opened_at": time.time() - 420,
+            "entry_gas_quote_raw": "0", "entry_tx": "0xpns",
+            "entry_regime": "LOW_VOLUME"
+        }
+        engine.position = selected
+        engine.positions = [selected, other]
+        engine.market_regime = {"mode": "NORMAL"}
+        engine.stop_loss_enabled = False
+        engine.stop_loss_bps = 100
+        engine.slippage_bps = 4
+        engine.current_exit_gas_estimate = 0
+        engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
+        engine.exit_approval_gas_pls_raw = 0
+        engine.last_exit_log = time.time()
+        engine.save_position = lambda: None
+        engine.ensure_entry_gas_basis = lambda _position: 0
+        engine.approval_gas_estimate = lambda *_args: 0
+        engine.convert_pls_raw_to_quote = lambda *_args: 0
+        engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
+        engine.adaptive_exit_target = lambda _target, position=None: (TP_BPS, "test target")
+        engine.decimals_for = lambda _symbol: 0
+        engine.log = lambda *_args, **_kwargs: None
+        active_status = {"target": "DEX", "eligible": False}
+        engine.exit_status = active_status
+
+        Engine.record_exit_check(engine, "PNS", 1200, 1000, position=other)
+
+        self.assertIs(engine.exit_status, active_status)
+        self.assertEqual(other["last_exit_status"]["target"], "PNS")
+        self.assertEqual(other["last_exit_status"]["max_hold_seconds"], LOW_VOLUME_HOLD_MAX_SECONDS)
+        self.assertGreaterEqual(other["last_exit_status"]["hold_seconds"], 420)
+        self.assertTrue(other["hold_recovery_mode"])
+        self.assertNotIn("last_exit_status", selected)
+
+    def test_adaptive_exit_timing_uses_supplied_nonselected_lot(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        active = {
+            "target": "DEX", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "5000", "opened_at": time.time() - 15,
+            "entry_tx": "0xdex", "entry_regime": "NORMAL"
+        }
+        other = {
+            "target": "PNS", "quote_asset": "WPLS", "amount_raw": "100",
+            "cost_raw": "1000", "opened_at": time.time() - 240,
+            "entry_tx": "0xpns", "entry_regime": "LOW_VOLUME"
+        }
+        engine.position = active
+        engine.positions = [active, other]
+        engine.adaptive_market_cache = {
+            "target": "PNS", "at": time.time(), "base_bps": LOW_VOLUME_TARGET_STRONG_BPS,
+            "market_reason": "cached PNS market signal"
+        }
+        engine.take_profit_bps = TP_BPS
+        engine.active_take_profit_bps = TP_BPS
+        engine.adaptive_target_reason = ""
+        engine.time_taper_status = {}
+        active_target, _reason = Engine.adaptive_exit_target(engine, "PNS", position=other)
+        self.assertEqual(engine.time_taper_status["hold_seconds"], 240)
+        self.assertEqual(engine.time_taper_status["max_hold_seconds"], LOW_VOLUME_HOLD_MAX_SECONDS)
+        self.assertEqual(other["target"], "PNS")
+        self.assertGreaterEqual(active_target, 10000)
+
+    def test_exact_exit_allowance_can_be_prepared_for_nonselected_lot(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        selected = {"target": "DEX", "entry_tx": "0xdex", "amount_raw": "200",
+                    "exit_prep_gas_pls_raw": "7"}
+        other = {"target": "PNS", "entry_tx": "0xpns", "amount_raw": "100",
+                 "exit_prep_gas_pls_raw": "11"}
+        engine.position = selected
+        engine.positions = [selected, other]
+        engine.cashout_requested = False
+        engine.operation_gas_cost_pls_raw = 0
+        engine.address = "0x0000000000000000000000000000000000000001"
+        spender = "0x0000000000000000000000000000000000000002"
+        engine.approve_exact = lambda _target, _amount, _spender: setattr(engine, "operation_gas_cost_pls_raw", 13)
+        engine.token = lambda _target: SimpleNamespace(functions=SimpleNamespace(
+            allowance=lambda _owner, _spender: SimpleNamespace(call=lambda: 100)
+        ))
+        engine.save_position = lambda: None
+
+        allowance = Engine.ensure_exact_exit_allowance(engine, other, "PNS", 100, spender)
+
+        self.assertEqual(allowance, 100)
+        self.assertEqual(other["exit_prep_gas_pls_raw"], "24")
+        self.assertEqual(selected["exit_prep_gas_pls_raw"], "7")
+
     def test_position_balance_snapshot_records_error_only_for_same_open_position(self):
         engine = bare_engine()
         engine.valuation_error = None
@@ -556,7 +655,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.approval_gas_estimate = lambda *_args: 0
         engine.convert_pls_raw_to_quote = lambda *_args: 0
         engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
-        engine.adaptive_exit_target = lambda _target: (TP_BPS, "test target")
+        engine.adaptive_exit_target = lambda _target, position=None: (TP_BPS, "test target")
         engine.decimals_for = lambda _symbol: 0
         engine.log = lambda *_args, **_kwargs: None
 
@@ -589,7 +688,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.approval_gas_estimate = lambda *_args: 0
         engine.convert_pls_raw_to_quote = lambda *_args: 0
         engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
-        engine.adaptive_exit_target = lambda _target: (TP_BPS, "test target")
+        engine.adaptive_exit_target = lambda _target, position=None: (TP_BPS, "test target")
         engine.decimals_for = lambda _symbol: 0
         engine.log = lambda *_args, **_kwargs: None
 
@@ -619,7 +718,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.approval_gas_estimate = lambda *_args: 0
         engine.convert_pls_raw_to_quote = lambda *_args: 0
         engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
-        engine.adaptive_exit_target = lambda _target: (TP_BPS, "test target")
+        engine.adaptive_exit_target = lambda _target, position=None: (TP_BPS, "test target")
         engine.decimals_for = lambda _symbol: 0
         engine.log = lambda *_args, **_kwargs: None
 
@@ -844,7 +943,7 @@ class ProfitChasingControlsTests(unittest.TestCase):
         engine.approval_gas_estimate = lambda *_args: 0
         engine.convert_pls_raw_to_quote = lambda *_args: 0
         engine.gas_cost_in_quote = lambda *_args: {"quote_raw": 1}
-        engine.adaptive_exit_target = lambda _target: (TP_ADAPTIVE_FLOOR_BPS, "test adaptive target")
+        engine.adaptive_exit_target = lambda _target, position=None: (TP_ADAPTIVE_FLOOR_BPS, "test adaptive target")
         engine.decimals_for = lambda _symbol: 0
         engine.log = lambda *_args, **_kwargs: None
 
