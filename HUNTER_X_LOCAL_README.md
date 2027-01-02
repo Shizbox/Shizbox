@@ -1,8 +1,8 @@
-# HUNTER X 2.5.1 — Manual Stop-Loss + Adjustable 1%–10% Guard
+# HUNTER X 2.6.0 — Five-Times-Faster Low-Volume Rotation + Manual Stop-Loss
 
-**Status: HUNTER X 2.5.1 engineering release. GitHub Actions pull-request run #633 passed: Python compilation, all 73 unit tests, route-safety and five-cent route selection, dashboard JavaScript syntax, optional market-tile tolerance, and the signer/strategy/reserve smoke test. This validates software only—not live fills or profitability. AUTO remains OFF by default, and the manual stop-loss also defaults OFF. No trade or wallet transaction was submitted by this update.**
+**Status: HUNTER X 2.6.0 engineering patch. CI verification is in progress; use the launcher only after the new 2.6.0 workflow passes. This software change does not guarantee profitability or a $1,000 return. AUTO remains OFF by default, and the manual stop-loss also defaults OFF.**
 
-## HUNTER X 2.5.1 · manual stop-loss, persistent controls and migration safety
+## HUNTER X 2.6.0 · faster capital rotation and manual stop-loss
 
 ### Corrected global asset switches
 The five global trade-universe controls (PCOCK, PNS, DEX, LEND and HEX) now use explicit click listeners attached inside the dashboard's private JavaScript scope. The old inline `onclick` handlers could not resolve the IIFE-scoped toggle function, so clicks did nothing. The listeners update the persistent signer setting through the local API. OFF continues to mean monitoring ON / new buys OFF; tracked-position exit and Cash Out remain available. CI asserts all five listeners exist and the old inline handler is absent.
@@ -10,7 +10,7 @@ The five global trade-universe controls (PCOCK, PNS, DEX, LEND and HEX) now use 
 ### Profit schedule scaled 25% lower
 - Default configured ceiling: **+2.25%** (from +3.00%).
 - Adaptive floor / middle: **+1.13% / +1.88%**.
-- LOW_VOLUME exit targets: **+0.75% / +1.13%**.
+- LOW_VOLUME exit targets: **+0.50% / +0.75% net**.
 - Trailing activation: **+2.25% peak**, 0.75% giveback, +1.13% net lock.
 - Thirty-minute recovery floor: **+0.38%**.
 - Target controls now adjust in 0.01% increments and accept +0.38% through +11.25%.
@@ -31,6 +31,19 @@ The exit report now identifies whether the manual stop-loss is armed, its select
 
 This is software risk control, not proof of profitable trading. The 117-bps PNS route remains blocked against the 100-bps LOW_VOLUME friction ceiling; that guard was deliberately not loosened. A stale wallet-shortfall valuation warning is cleared once the tracked position is confirmed closed, while a genuine shortfall on an open position still blocks selling until reconciliation. AUTO remains OFF by default.
 
+
+### Five-times-faster LOW_VOLUME rotation
+- Low-volume exit timing is **2 minutes at base, 3 minutes at half-target, and a 6-minute breakeven-recovery checkpoint**, five times shorter than the former 30-minute recovery window.
+- Low-volume targets are **+0.50% / +0.75% net** before the time taper reaches the +0.38% floor. At the 6-minute checkpoint, underwater positions seek net breakeven; the bot does not force a loss sale.
+- Normal-regime positions retain the existing 10 / 15 / 30-minute schedule.
+- Low-volume tickets increase from **18% to 30%** of available quote inventory, bounded by the 90% aggregate cap. The existing 100-bps low-volume flat-round-trip friction ceiling, route simulation, gas conversion, and slippage checks are unchanged.
+- The low-volume loop interval is **3 seconds** (normal remains 15 seconds). While a position is open, the signer no longer spends each exit cycle scanning unrelated entry routes; entry discovery resumes after the position closes.
+- Faster polling and target/recovery logic do not guarantee that a market will reach a target within six minutes. If a position is underwater at the checkpoint, it can remain open while it waits for breakeven because automatic stop-loss remains OFF unless manually armed.
+
+### $1,000 goal and current evidence
+The report marks the portfolio at about **$48.50**. Reaching $1,000 profit from that value requires roughly **21.6× total value** (about $1,048.50), before price changes or additional deposits. The retained trade ledger is net negative and its USD coverage is partial. Faster cycling cannot manufacture an edge; compare complete USD marks and net-of-gas fills over a meaningful sample before taking more risk.
+
+The supplied report has PCOCK, PNS and HEX disabled. PCOCK was the only target showing meaningful five-minute volume in that snapshot, so the saved asset filters can exclude the strongest active lane. The signer continues to respect those switches; enable the markets you intend it to trade in the cockpit.
 
 ## HUNTER X 2.4.0 · global asset controls and evidence-grade trade reporting
 
@@ -103,7 +116,7 @@ For a given target, HUNTER X compares up to three strongest direct Liberty candi
 
 The route selector converts **$0.05 USD** into native PLS base units using the latest PLS/USD value. If Umbra's net round-trip advantage is below five cents, the simpler direct route wins. At or above five cents, the higher net-return Umbra route may win. If the PLS/USD conversion is unavailable, the direct verified route wins. The threshold is only a route-complexity tie-breaker; it is not a minimum-profit target and does not make an otherwise unprofitable trade eligible.
 
-The existing market gates and risk settings are preserved. The 90% configured entry allocation remains subject to the 90% aggregate ceiling; low-volume mode continues using sequential 18% tickets; only one tracked position can be open. The liquidity, turnover, score, buy-flow, slippage, gas-conversion and flat-round-trip-friction controls are not loosened to create more trades.
+The existing market gates and risk settings are preserved. The 90% configured entry allocation remains subject to the 90% aggregate ceiling; low-volume mode now uses 30% tickets and a 3-second cycle interval; only one tracked position can be open. The liquidity, turnover, score, buy-flow, slippage, gas-conversion and flat-round-trip-friction controls are not loosened to create more trades.
 
 ## Umbra execution safety
 
