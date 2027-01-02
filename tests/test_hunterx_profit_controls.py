@@ -380,6 +380,40 @@ class ProfitChasingControlsTests(unittest.TestCase):
         self.assertFalse(engine.busy)
         self.assertFalse(engine.position_valuation_active)
 
+    def test_auto_exit_uses_tax_measured_pulsex_quote_before_trigger_check(self):
+        engine = Engine.__new__(Engine)
+        engine.lock = threading.RLock()
+        engine.address = "0x0000000000000000000000000000000000000001"
+        engine.position = {
+            "target":"PNS", "quote_asset":"WPLS", "amount_raw":"1000",
+            "cost_raw":"10000", "opened_at":int(time.time()), "entry_tx":"0xauto-pulse",
+            "exit_prep_gas_pls_raw":"0",
+        }
+        engine.armed = True
+        engine.cashout_requested = False
+        engine.current_exit_spender = "0x0000000000000000000000000000000000000002"
+        route = {"kind":"pulsex_v2","tokens":["PNS","WPLS"],"fees":[],"pairs":["0xpulse-pool"]}
+        engine.best_exit_route = lambda *_args: (route, 9500, "PulseX v2")
+        engine.exit_route_spender = lambda _route: engine.current_exit_spender
+        engine.balance = lambda symbol: 1000 if symbol=="PNS" else 0
+        engine.token = lambda _target: SimpleNamespace(functions=SimpleNamespace(
+            allowance=lambda *_args: SimpleNamespace(call=lambda: 1000)
+        ))
+        measured = []
+        engine.simulate_pulsex_tax_output = lambda candidate, amount: (
+            measured.append((candidate,amount)) or 8800
+        )
+        checked = []
+        def record_check(target, quote, cost):
+            checked.append((target,quote,cost))
+            engine.exit_status = {"eligible":False}
+        engine.record_exit_check = record_check
+
+        Engine.manage_exit(engine)
+
+        self.assertEqual(measured, [(route,1000)])
+        self.assertEqual(checked, [("PNS",8800,10000)])
+
     def test_stop_loss_dispatches_when_auto_is_off(self):
         engine = Engine.__new__(Engine)
         engine.lock = threading.RLock()
