@@ -793,7 +793,7 @@ body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opac
 <div class="app">
  <div class="hunter-core-module" id="hunterCoreModule">
  <header class="top">
-  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · FIVE-ASSET ADAPTIVE MARKET ENGINE</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>Five markets enabled by default · PLS / WPLS quote inventory · protected PLS gas reserve</p></div></div>
+  <div class="brand"><div class="logo">H</div><div><div class="eyebrow">PULSECHAIN · OBSIDIAN LIQUID CORE · 2.8.0</div><h1>HUNTER X <span style="color:var(--lime)">LOCAL</span></h1><p>Five markets enabled by default · PLS / WPLS quote inventory · protected PLS gas reserve</p></div></div>
   <div class="topright">
    <div class="status"><i class="dot" id="liveDot"></i><span id="engineStatus">CONNECTING TO MARKET FEEDS</span></div>
    <button class="btn secondary" id="snapshotBtn" type="button" aria-label="Copy compact HUNTER X report for ChatGPT">Copy chat report</button>
@@ -2640,6 +2640,9 @@ function applyAgentStatus(data){
  state.activity=(data.events||[]).map(e=>({at:Number(e.at)*1000,msg:e.message,kind:e.level}));
  renderAll();
 }
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden&&!state.localMode&&!state.signerRetryPromise)refreshLocalAgent(false);
+});
 function scheduleSignerRetry(){
  if(state.signerRetryTimer||document.hidden)return;
  const seconds=Math.min(30,2*Math.pow(2,Math.min(4,state.signerRetryCount)));
@@ -2649,7 +2652,7 @@ function scheduleSignerRetry(){
  setText("connectBtn","Retry signer now");
  setText("walletError","Local signer connection unavailable. Retrying automatically in "+seconds+"s. If its terminal was closed, start START_HUNTER_X_LOCAL.bat; this page cannot launch the process.");
 }
-async function refreshLocalAgent(manual=true){
+async function refreshLocalAgent(manual=false){
  if(manual){state.signerRetryCount=0;if(state.signerRetryTimer){clearTimeout(state.signerRetryTimer);state.signerRetryTimer=null;}}
  if(state.signerRetryPromise)return state.signerRetryPromise;
  state.signerRetryPromise=(async()=>{
