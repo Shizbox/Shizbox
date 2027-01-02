@@ -1,10 +1,10 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/774159ec22c06c7a69a444f757f0400545b31884/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/774159ec22c06c7a69a444f757f0400545b31884/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/774159ec22c06c7a69a444f757f0400545b31884/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/774159ec22c06c7a69a444f757f0400545b31884/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/296ed618a40c0770211f8ba347b6399dd97b9807/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/296ed618a40c0770211f8ba347b6399dd97b9807/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/296ed618a40c0770211f8ba347b6399dd97b9807/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/296ed618a40c0770211f8ba347b6399dd97b9807/requirements_hunterx.txt"
 echo.
 echo ==========================================
 echo       HUNTER X 2.10.0 - ALIEN FLIGHT DECK · FIXED ONE-SCREEN COCKPIT
