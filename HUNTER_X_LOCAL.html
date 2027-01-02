@@ -3249,6 +3249,9 @@ function scheduleSignerRetry(){
  setText("walletError","Local signer connection unavailable. Retrying automatically in "+seconds+"s. If its terminal was closed, start START_HUNTER_X_LOCAL.bat; this page cannot launch the process.");
 }
 async function refreshLocalAgent(manual=false){
+ // Do not let a new status poll race a Force Start POST. The start handler
+ // applies its exact POST status, then requests a fresh status after it clears.
+ if(state.armRequestActive)return state.signerRetryPromise||null;
  if(manual){state.signerRetryCount=0;if(state.signerRetryTimer){clearTimeout(state.signerRetryTimer);state.signerRetryTimer=null;}}
  if(state.signerRetryPromise)return state.signerRetryPromise;
  state.signerRetryPromise=(async()=>{
@@ -3377,8 +3380,13 @@ async function startAutomation(){
   setText("walletError","");log("NORMAL OVERRIDE ARMED · 90% per qualified entry · one position · normal 5-second cadence.","good");
  }catch(e){
   const message=String(e&&e.message||e).slice(0,220);state.lastArmError=message;
-  setText("walletError","FORCE START FAILED · "+message);log("Force Start rejected · "+message,"bad");await refreshLocalAgent(false);
- }finally{state.armRequestActive=false;renderAutoPanel();renderAlienCockpit();}
+  setText("walletError","FORCE START FAILED · "+message);log("Force Start rejected · "+message,"bad");
+ }finally{
+  if(previousPoll){try{await previousPoll;}catch(_){}}
+  state.armRequestActive=false;
+  await refreshLocalAgent(false);
+  renderAutoPanel();renderAlienCockpit();
+ }
 }
 async function stopAutomation(){await localAgentAction("/stop");}
 async function adjustTakeProfit(delta){
