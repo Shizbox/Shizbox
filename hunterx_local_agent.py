@@ -17,7 +17,7 @@ from web3 import Web3
 from hunterx_multidex import UmbraClient, UMBRA_ROUTER, ZERO_ADDRESS, choose_route_candidate
 
 # 6h aggregate/per-pool regime memory · 60s pool sampling · 30s atomic persistence.
-AGENT_VERSION="2.9.0"
+AGENT_VERSION="2.10.0"
 CHAIN_ID=369
 RPC_URLS=("https://pulsechain-rpc.publicnode.com","https://rpc.libertyswap.finance","https://rpc.pulsechain.com")
 RPC_DIAGNOSTIC_ENDPOINTS=(
@@ -156,6 +156,19 @@ def percentile_rank(value,values):
  if not finite: return None
  return sum(1 for x in finite if x<=float(value))/len(finite)
 
+def dip_recovery_signal(m):
+ """Identify a deep one-hour retrace that has stopped accelerating down and shows real buyer absorption."""
+ try:
+  hourly=float(m.get("r1h"))
+  short=float(m.get("r5"))
+  pressure=float(m.get("pressure",0) or 0)
+  buys=int(m.get("buys",0) or 0)
+  txns=int(m.get("txns",0) or 0)
+ except (TypeError,ValueError):
+  return False
+ return bool(hourly<=-4.0 and short>=-0.20 and pressure>=0.55 and buys>=2 and txns>=3)
+
+
 def market_intelligence_score(m,max_volume,min_liquidity):
  """Transparent 0..1 score from live volume, turnover, multi-horizon trend, buy pressure, activity and depth."""
  def clamp(value,low=0.0,high=1.0):
@@ -187,8 +200,11 @@ def market_intelligence_score(m,max_volume,min_liquidity):
   "buyPressure":round(pressure,4),
   "transactionConfidence":round(transaction_confidence,4),
   "depth":round(depth_strength,4)}
+ dip_absorption=1.0 if dip_recovery_signal(m) else 0.0
+ components["hourlyDipAbsorption"]=dip_absorption
  score=(relative_volume*0.30+turnover_strength*0.24+momentum_strength*0.22+
-  pressure*0.14+transaction_confidence*0.06+depth_strength*0.04)
+  pressure*0.14+transaction_confidence*0.06+depth_strength*0.04+
+  dip_absorption*0.06)
  return Decimal(str(round(clamp(score),6))),components
 
 def gas_price_with_premium(base_gas_price):
@@ -803,7 +819,10 @@ class Engine:
   return dict(self.market_regime)
  def current_entry_pct(self):
   mode=self.market_regime.get("mode","CALIBRATING")
-  if mode=="CALIBRATING": return 0
+  if mode=="CALIBRATING":
+   # Use a conservative, single-position startup probe while the rolling regime baseline forms.
+   # This avoids a multi-minute dead start but does not arm autopilot or bypass route/safety gates.
+   return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
   if mode=="LOW_VOLUME": return min(LOW_VOLUME_ENTRY_PCT,self.max_deployment_pct)
   return min(self.entry_pct,self.max_deployment_pct)
  def persist_settings(self):
@@ -1204,12 +1223,13 @@ class Engine:
    r15=((float(target_usd)/prior15[1]-1)*100) if prior15 and prior15[1]>0 else None
    changes=p.get("priceChange") or {}
    r5=float(changes["m5"]) if changes.get("m5") is not None else None
+   r1h=float(changes["h1"]) if changes.get("h1") is not None else None
    acceleration=(r1-r5/5) if r1 is not None and r5 is not None else None
    turnover=vol/liq if liq>0 else Decimal("0")
    rows.append({"target":target,"quoteSymbol":quote_symbol,"pairAddress":Web3.to_checksum_address(p["pairAddress"]),
     "priceUsd":str(target_usd),"liquidity":liq,"volume5m":vol,"buys":buys,"sells":sells,
     "txns":total,"pressure":pressure,"turnover":turnover,"dexId":str(p.get("dexId") or "unknown"),
-    "r1":r1,"r5":r5,"r15":r15,"acceleration":acceleration})
+    "r1":r1,"r5":r5,"r15":r15,"r1h":r1h,"acceleration":acceleration})
    self.persist_market_history()
   return rows
  def encode_route_path(self,route):
@@ -1749,6 +1769,7 @@ class Engine:
    self.market_board=[];self.market_board_at=time.time();return []
   max_vol=max(m["volume5m"] for m in rows);ranked=[]
   for m in rows:
+   m["dipRecovery"]=dip_recovery_signal(m)
    score,components=market_intelligence_score(m,max_vol,self.min_liquidity_usd)
    m["rankScore"]=score;m["scoreComponents"]=components
    m["volumeLeader"]=m["volume5m"]==max_vol
@@ -1758,7 +1779,8 @@ class Engine:
    m["tradeBlockReason"]=None if m["autoEligible"] else ("ASSET_DISABLED" if not m["tradingEnabled"] else "SCORE_BELOW_MINIMUM")
    if m["autoEligible"]:ranked.append(m)
    r1=float(m.get("r1") or 0);r5=float(m.get("r5") or 0)
-   if r1>0 and r5>0 and m["pressure"]>=Decimal("0.55") and score>=Decimal("0.72"):m["signal"]="SURGE"
+   if m["dipRecovery"]:m["signal"]="DIP ABSORPTION"
+   elif r1>0 and r5>0 and m["pressure"]>=Decimal("0.55") and score>=Decimal("0.72"):m["signal"]="SURGE"
    elif r1>0 or r5>0 or (m.get("r15") is not None and m.get("r15")>0):m["signal"]="BUILD"
    elif r1<0 and r5<0 and m["pressure"]<Decimal("0.50"):m["signal"]="COOLING"
    else:m["signal"]="WATCH"
@@ -1775,7 +1797,8 @@ class Engine:
    "flatRoundtripLossBps":m.get("flatRoundtripLossBps"),"maxFlatRoundtripLossBps":m.get("maxFlatRoundtripLossBps"),
    "roundTripGasQuoteRaw":str((m.get("costModel") or {}).get("gas_cost_quote_raw","")),
    "volume5m":str(m["volume5m"]),"buys":m["buys"],"sells":m["sells"],"txns":m["txns"],
-   "r1":m["r1"],"r5":m["r5"],"r15":m.get("r15"),"acceleration":m.get("acceleration"),
+   "r1":m["r1"],"r5":m["r5"],"r15":m.get("r15"),"r1h":m.get("r1h"),
+   "dipRecovery":bool(m.get("dipRecovery")),"acceleration":m.get("acceleration"),
    "pressure":str(m["pressure"]),"scoreComponents":m["scoreComponents"],"rankScore":str(m["rankScore"]),
    "autoEligible":m["autoEligible"],"volumeLeader":m["volumeLeader"],"upward":m["upward"],"signal":m["signal"]
   } for m in sorted(rows,key=lambda x:(x["rankScore"],x["volume5m"],x["liquidity"]),reverse=True)]
@@ -2222,8 +2245,9 @@ class Engine:
   bought=self.balance(m["target"])-before_target
   if spent<=0 or bought<=0:raise RuntimeError("Buy confirmed but wallet balance deltas were invalid.")
   entry_gas_quote=self.convert_pls_raw_to_quote(quote_asset,self.operation_gas_cost_pls_raw)
+  entry_trigger="DIP_ABSORPTION" if m.get("dipRecovery") else "AUTOPILOT"
   position={"wallet":self.address,"target":m["target"],"quote_asset":quote_asset,
-   **build_entry_audit(m,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,"AUTOPILOT",entry_autopilot_armed),
+   **build_entry_audit(m,self.market_regime.get("mode","NORMAL"),pct,inventory_before_entry,entry_trigger,entry_autopilot_armed),
    "amount_raw":str(bought),"cost_raw":str(spent),
    "baseline_target_balance_raw":str(before_target),"pair":m.get("pairAddress"),"fee":m.get("fee",0),
    "route":route,"entry_tx":tx,"opened_at":int(time.time()),
@@ -2244,7 +2268,8 @@ class Engine:
    self.log("LOW-VOLUME TICKET "+str((self.low_volume_round_trips%5)+1)+"/5 opened · "+m["target"]+
     " · "+str(pct)+"% allocation · native-PLS multi-DEX reverse quote verified.","good")
   else:
-   self.log("Bought "+m["target"]+" via "+m["routeName"]+" · actual cost "+
+   label="DIP ABSORPTION BUY" if m.get("dipRecovery") else "Bought"
+   self.log(label+" "+m["target"]+" via "+m["routeName"]+" · actual cost "+
     units(spent,self.decimals_for(quote_asset))+" "+quote_asset+" · "+str(pct)+"% entry allocation.","good")
  def force_buy(self,target):
   target=str(target or "").upper()
