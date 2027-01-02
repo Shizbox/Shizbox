@@ -1,17 +1,17 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/76fbcd18a1333937ba64a5c7f012b6b12a76e21c/hunterx_local_agent.py"
-set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/76fbcd18a1333937ba64a5c7f012b6b12a76e21c/HUNTER_X_LOCAL.html"
-set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/76fbcd18a1333937ba64a5c7f012b6b12a76e21c/hunterx_multidex.py"
-set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/76fbcd18a1333937ba64a5c7f012b6b12a76e21c/requirements_hunterx.txt"
+set "AGENT=https://raw.githubusercontent.com/Shizbox/Shizbox/905a9bb7eba842205a880b73001eb086b3ce0318/hunterx_local_agent.py"
+set "DASH=https://raw.githubusercontent.com/Shizbox/Shizbox/905a9bb7eba842205a880b73001eb086b3ce0318/HUNTER_X_LOCAL.html"
+set "MULTIDEX=https://raw.githubusercontent.com/Shizbox/Shizbox/905a9bb7eba842205a880b73001eb086b3ce0318/hunterx_multidex.py"
+set "REQS=https://raw.githubusercontent.com/Shizbox/Shizbox/905a9bb7eba842205a880b73001eb086b3ce0318/requirements_hunterx.txt"
 echo.
 echo ==========================================
-echo       HUNTER X 2.11.0 - ALIEN FLIGHT DECK · FIXED ONE-SCREEN COCKPIT
+echo       HUNTER X 2.12.0 - ALIEN FLIGHT DECK · FIXED ONE-SCREEN COCKPIT
 echo ==========================================
 echo.
-echo This installs the HUNTER X 2.11.0 local trading process.
-echo ALIEN FLIGHT DECK: one fixed, full-screen black-metal cockpit with reflective chrome, smoked glass and no mouse-driven tilt or floating panel. Five standing 3D liquid vials animate from live pool depth, five-minute volume and buy pressure. Market intelligence, portfolio, wallet, routes and all execution controls stay visible together without desktop scrolling. FORCE START AUTOPILOT is an explicit user action: it arms immediately after chain/router/reserve preflight, does not wait for an entry candidate, and continues searching until stopped or a safety halt occurs.
+echo This installs the HUNTER X 2.12.0 local trading process.
+echo ALIEN FLIGHT DECK: one fixed full-screen black-metal 3D cockpit with a native WebGL animated reactor, orbital mechanisms and five glass liquid vials driven by real pool depth, five-minute flow and buy pressure. Wallet, route intelligence, momentum, portfolio P/L and labelled execution controls stay in one viewport with no scrolling or floating cards. FORCE START NORMAL MODE · 90% is an explicit user action: it can upgrade an already-running adaptive loop, uses one tracked position and the normal 5-second cycle, and does not require a visible market candidate to arm. Each buy still needs a fully verified route and after-cost edge.
 echo Trade targets: PCOCK, PNS, DEX, LEND and HEX use common PLS/WPLS accounting; PCOCK and pDAI are route hubs.
 echo Direct Liberty V3 WPLS/PCOCK/pDAI paths remain independently verified. Umbra challenges native-PLS routes across PulseX, 9mm and other supported DEX liquidity.
 echo PulseX v1 and v2 exits are challenged separately with generation-specific Router02/Factory/pair checks, exact allowance and read-only fee-on-transfer output simulation before signing. V1 is legacy; it is only used if the on-chain route and simulation pass.
@@ -24,11 +24,11 @@ echo Optional stop-loss is OFF by default. Manually arm it in the cockpit and ch
 echo A manually armed stop is a trigger, not a guaranteed maximum realized loss; stale/unverified routes are not force-sold.
 echo No token is preselected; autopilot ranks only enabled targets. LOW_VOLUME supports up to three distinct open assets; NORMAL supports one. Every lot keeps independent cost, route, gas, recovery, timing, adaptive market cache and exit accounting; the local signer serializes transactions. One lot route failure does not starve others, but any unresolved exit error blocks new entries until a clean check. Cash Out sells only the currently active lot. The 90% exposure ceiling remains aggregate.
 echo Existing target-token balances do not block new tracked entries.
-echo Evidence-rich HUNTER X 2.11.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
+echo Evidence-rich HUNTER X 2.12.0 ChatGPT report is capped at 14,000 characters and records actual entry allocation plus staged Cash Out state; no private keys or provider API credentials are included.
 echo Saved signer-profile controls and route readiness checks are included.
 echo Cash Out queues behind AUTOPILOT_CYCLE, POSITION_EXIT_QUOTE or ROUTE_SCAN; it targets the active tracked lot only and never interrupts a pending/uncertain transaction. Sale completion requires receipt and wallet-delta verification. Other tracked lots remain saved and managed.
 echo If another HUNTER X signer is already running at 127.0.0.1:8765, the new signer refuses to start before asking for your keystore. Close the old terminal first.
-echo Dashboard and signer must both report version 2.9.0. AUTO remains OFF on launch; verify the live cockpit before arming.
+echo Dashboard and signer must both report version 2.12.0. AUTO remains OFF on launch; verify the live cockpit before arming.
 echo Your wallet key and keystore password are entered only in this terminal's hidden prompts.
 echo Never paste your key or recovery phrase into a website or chat.
 echo.

@@ -1,6 +1,6 @@
 # HUNTER X 2.12.0 — Alien Flight Deck · NORMAL 90% Override
 
-**Status: 2.12.0 candidate on draft PR #8.** Signer and dashboard are version 2.12.0. The Windows launcher is pinned to the release commit. PR #8 remains the review path.
+**Status: 2.12.0 candidate on draft PR #8.** Signer and dashboard are version 2.12.0. The Windows launcher downloads the matching runtime files from source commit 905a9bb7eba842205a880b73001eb086b3ce0318. PR #8 remains the review path.
 
 ## 2.12.0 release fixes
 
